@@ -270,6 +270,121 @@
       "key": "staffPassword",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "publicationRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "publishedVersionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "candidateValidationStatus",
+      "value": "INVALID",
+      "type": "string"
+    },
+    {
+      "key": "candidateSaveStatus",
+      "value": "UNSAVED",
+      "type": "string"
+    },
+    {
+      "key": "usageScope",
+      "value": "BOTH",
+      "type": "string"
+    },
+    {
+      "key": "templateVersionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "sourceTitle",
+      "value": "UTBK 2026 Paket A",
+      "type": "string"
+    },
+    {
+      "key": "imageFileId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "selectedOptionIdsJson",
+      "value": "[]",
+      "type": "string"
+    },
+    {
+      "key": "position",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "uploadBatchId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "uploadRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "uploadChangeReason",
+      "value": "Bersihkan unggahan testing",
+      "type": "string"
+    },
+    {
+      "key": "studentSourceId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "studentSubtestId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "collectionSearch",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reviewVersionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reviewRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "adminCreateKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminVersionKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminPackageCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "blueprintRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "adminExpectedActiveVersionJson",
+      "value": "null",
+      "type": "string"
     }
   ],
   "item": [
@@ -3912,7 +4027,7 @@
             "description": "Reaktivasi memerlukan active version dan stok cukup. Archive menghentikan start baru; sesi/history lama tetap dapat dibaca.\n\nRole: PLATFORM_ADMIN. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. managedUserId harus dipilih eksplisit; tidak mengambil ID admin yang sedang login. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"status\": \"ARCHIVED\",\n  \"reason\": \"{{operationReason}}\"\n}",
+              "raw": "{\n  \"status\": \"ARCHIVED\",\n  \"reason\": \"{{operationReason}}\",\n  \"expectedRevision\": {{blueprintRevision}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4421,6 +4536,15 @@
                 "exec": [
                   "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
                   "pm.test('Request correlation ID', function () { pm.expect(pm.response.headers.get('X-Request-ID')).to.be.ok; });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(pm.response.code===200){const d=pm.response.json(); pm.collectionVariables.set('blueprintRevision',d.blueprint.revision); pm.collectionVariables.set('adminExpectedActiveVersionJson',JSON.stringify(d.blueprint.activeVersionId));}"
                 ]
               }
             }
@@ -5064,7 +5188,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/staff/question-sets?examTypeId={{examTypeId}}&limit=20&offset=0",
-            "description": "Filter examTypeId, sourceYear, status, search, offset dan limit 1..100 (default 20). publishedCount menghitung master dengan versi terbit yang memenuhi kelengkapan pool, bukan jumlah seluruh revisi.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+            "description": "Filter examTypeId, sourceYear, status, search, offset dan limit 1..100 (default 20). publishedCount menghitung master dengan versi terbit yang memenuhi kelengkapan pool, bukan jumlah seluruh revisi. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
           },
           "event": [
             {
@@ -5084,7 +5208,7 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/staff/question-sets?examTypeId={{examTypeId}}&limit=20&offset=0",
-                "description": "Filter examTypeId, sourceYear, status, search, offset dan limit 1..100 (default 20). publishedCount menghitung master dengan versi terbit yang memenuhi kelengkapan pool, bukan jumlah seluruh revisi.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+                "description": "Filter examTypeId, sourceYear, status, search, offset dan limit 1..100 (default 20). publishedCount menghitung master dengan versi terbit yang memenuhi kelengkapan pool, bukan jumlah seluruh revisi. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
               },
               "status": "OK",
               "code": 200,
@@ -5096,7 +5220,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000100\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"code\": \"UTBK_2025_A\",\n      \"sourceYear\": 2025,\n      \"title\": \"Sumber UTBK 2025 paket A\",\n      \"status\": \"ACTIVE\",\n      \"questionCount\": 100,\n      \"publishedCount\": 80\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000100\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"code\": \"UTBK_2025_A\",\n      \"sourceYear\": 2025,\n      \"title\": \"Sumber UTBK 2025 paket A\",\n      \"status\": \"ACTIVE\",\n      \"questionCount\": 100,\n      \"publishedCount\": 80,\n      \"usageScope\": \"BOTH\"\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
             }
           ]
         },
@@ -5115,10 +5239,10 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/staff/question-sets?examTypeId={{examTypeId}}&limit=20&offset=0",
-            "description": "Identitas jenis ujian, kode dan tahun immutable. Upload koreksi menggunakan source ID yang sama. Kode global unik; tidak membuat tabel baru per tahun/sheet.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
+            "description": "Identitas jenis ujian, kode dan tahun immutable. Upload koreksi menggunakan source ID yang sama. Kode global unik; tidak membuat tabel baru per tahun/sheet. usageScope=PRACTICE|TRYOUT|BOTH wajib eksplisit; immutable. Master hasil save mewarisi scope. Membership harus memiliki scope sama persis, tidak dapat melewati pemisahan lewat sumber lain.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"examTypeId\": \"{{examTypeId}}\",\n  \"code\": \"{{questionSetCode}}\",\n  \"sourceYear\": {{sourceYear}},\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"reason\": \"{{operationReason}}\"\n}",
+              "raw": "{\n  \"examTypeId\": \"{{examTypeId}}\",\n  \"code\": \"{{questionSetCode}}\",\n  \"sourceYear\": {{sourceYear}},\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"reason\": \"{{operationReason}}\",\n  \"usageScope\": \"BOTH\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5154,10 +5278,10 @@
                   }
                 ],
                 "url": "{{baseUrl}}/api/v1/staff/question-sets?examTypeId={{examTypeId}}&limit=20&offset=0",
-                "description": "Identitas jenis ujian, kode dan tahun immutable. Upload koreksi menggunakan source ID yang sama. Kode global unik; tidak membuat tabel baru per tahun/sheet.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
+                "description": "Identitas jenis ujian, kode dan tahun immutable. Upload koreksi menggunakan source ID yang sama. Kode global unik; tidak membuat tabel baru per tahun/sheet. usageScope=PRACTICE|TRYOUT|BOTH wajib eksplisit; immutable. Master hasil save mewarisi scope. Membership harus memiliki scope sama persis, tidak dapat melewati pemisahan lewat sumber lain.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"examTypeId\": \"{{examTypeId}}\",\n  \"code\": \"{{questionSetCode}}\",\n  \"sourceYear\": {{sourceYear}},\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"reason\": \"{{operationReason}}\"\n}",
+                  "raw": "{\n  \"examTypeId\": \"{{examTypeId}}\",\n  \"code\": \"{{questionSetCode}}\",\n  \"sourceYear\": {{sourceYear}},\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"reason\": \"{{operationReason}}\",\n  \"usageScope\": \"BOTH\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -5175,7 +5299,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\"\n}"
             }
           ]
         },
@@ -5217,7 +5341,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\"\n}"
             }
           ]
         },
@@ -5295,7 +5419,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\"\n}"
             }
           ]
         },
@@ -5415,7 +5539,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\"\n}"
             }
           ]
         },
@@ -5494,7 +5618,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/staff/workbook-imports",
-            "description": "Multipart file XLSX dan metadata JSON WorkbookMetadata. File disimpan privat dan job IMPORT_XLSX diproses worker. 202 bukan jaminan workbook valid. Dedup berdasarkan actor, checksum file, source dan pemetaan sheet; replay mengembalikan batch lama. Format/header/sheet invalid gagal dengan kode aman; row error tetap tersedia untuk review.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
+            "description": "Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Multi-jawaban dan benar-salah ditandai invalid, bukan dipaksa MCQ.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -5537,7 +5661,7 @@
                   }
                 ],
                 "url": "{{baseUrl}}/api/v1/staff/workbook-imports",
-                "description": "Multipart file XLSX dan metadata JSON WorkbookMetadata. File disimpan privat dan job IMPORT_XLSX diproses worker. 202 bukan jaminan workbook valid. Dedup berdasarkan actor, checksum file, source dan pemetaan sheet; replay mengembalikan batch lama. Format/header/sheet invalid gagal dengan kode aman; row error tetap tersedia untuk review.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
+                "description": "Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Multi-jawaban dan benar-salah ditandai invalid, bukan dipaksa MCQ.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -5566,7 +5690,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000101\",\n  \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n  \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n  \"inputFormat\": \"XLSX\",\n  \"status\": \"READY\",\n  \"candidateCount\": 2,\n  \"validCount\": 2,\n  \"invalidCount\": 0,\n  \"errorCode\": null,\n  \"jobStatus\": \"SUCCEEDED\",\n  \"createdAt\": \"2026-11-21T07:00:00Z\",\n  \"sheets\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sheetIndex\": 0,\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"invalidCount\": 0\n    }\n  ]\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000101\",\n  \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n  \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n  \"inputFormat\": \"XLSX\",\n  \"status\": \"READY\",\n  \"candidateCount\": 2,\n  \"validCount\": 2,\n  \"invalidCount\": 0,\n  \"errorCode\": null,\n  \"jobStatus\": \"SUCCEEDED\",\n  \"createdAt\": \"2026-11-21T07:00:00Z\",\n  \"sheets\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sheetIndex\": 0,\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"invalidCount\": 0\n    }\n  ],\n  \"templateVersionId\": \"00000000-0000-4000-8000-000000000120\"\n}"
             }
           ]
         },
@@ -5608,7 +5732,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000101\",\n      \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n      \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n      \"inputFormat\": \"XLSX\",\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"validCount\": 2,\n      \"invalidCount\": 0,\n      \"errorCode\": null,\n      \"jobStatus\": \"SUCCEEDED\",\n      \"createdAt\": \"2026-11-21T07:00:00Z\",\n      \"sheets\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000102\",\n          \"sheetName\": \"NUMERIK\",\n          \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n          \"sheetIndex\": 0,\n          \"status\": \"READY\",\n          \"candidateCount\": 2,\n          \"invalidCount\": 0\n        }\n      ]\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000101\",\n      \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n      \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n      \"inputFormat\": \"XLSX\",\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"validCount\": 2,\n      \"invalidCount\": 0,\n      \"errorCode\": null,\n      \"jobStatus\": \"SUCCEEDED\",\n      \"createdAt\": \"2026-11-21T07:00:00Z\",\n      \"sheets\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000102\",\n          \"sheetName\": \"NUMERIK\",\n          \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n          \"sheetIndex\": 0,\n          \"status\": \"READY\",\n          \"candidateCount\": 2,\n          \"invalidCount\": 0\n        }\n      ],\n      \"templateVersionId\": \"00000000-0000-4000-8000-000000000120\"\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
             }
           ]
         },
@@ -5650,7 +5774,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000101\",\n  \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n  \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n  \"inputFormat\": \"XLSX\",\n  \"status\": \"READY\",\n  \"candidateCount\": 2,\n  \"validCount\": 2,\n  \"invalidCount\": 0,\n  \"errorCode\": null,\n  \"jobStatus\": \"SUCCEEDED\",\n  \"createdAt\": \"2026-11-21T07:00:00Z\",\n  \"sheets\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sheetIndex\": 0,\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"invalidCount\": 0\n    }\n  ]\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000101\",\n  \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n  \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n  \"inputFormat\": \"XLSX\",\n  \"status\": \"READY\",\n  \"candidateCount\": 2,\n  \"validCount\": 2,\n  \"invalidCount\": 0,\n  \"errorCode\": null,\n  \"jobStatus\": \"SUCCEEDED\",\n  \"createdAt\": \"2026-11-21T07:00:00Z\",\n  \"sheets\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sheetIndex\": 0,\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"invalidCount\": 0\n    }\n  ],\n  \"templateVersionId\": \"00000000-0000-4000-8000-000000000120\"\n}"
             }
           ]
         },
@@ -5660,7 +5784,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{workbookBatchId}}/candidates?offset=0&limit=20",
-            "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+            "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
           },
           "event": [
             {
@@ -5681,7 +5805,7 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{workbookBatchId}}/candidates?offset=0&limit=20",
-                "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+                "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
               },
               "status": "OK",
               "code": 200,
@@ -5693,7 +5817,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000103\",\n      \"sheetId\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sourceRow\": 2,\n      \"sourceItemCode\": \"PU_Q001\",\n      \"topicId\": null,\n      \"difficulty\": \"MEDIUM\",\n      \"extractedContent\": {\n        \"stemText\": \"Berapa hasil 2 + 3?\",\n        \"options\": [\n          {\n            \"code\": \"A\",\n            \"text\": \"4\",\n            \"correct\": false,\n            \"weight\": 0\n          },\n          {\n            \"code\": \"B\",\n            \"text\": \"5\",\n            \"correct\": true,\n            \"weight\": 1\n          }\n        ],\n        \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n        \"shuffleAllowed\": false\n      },\n      \"draftContent\": null,\n      \"validationErrors\": [],\n      \"expectedVersionId\": null,\n      \"resolvedQuestionId\": null,\n      \"resolvedVersionId\": null\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000103\",\n      \"sheetId\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sourceRow\": 2,\n      \"sourceItemCode\": \"PU_Q001\",\n      \"topicId\": null,\n      \"difficulty\": \"MEDIUM\",\n      \"extractedContent\": {\n        \"stemText\": \"Berapa hasil 2 + 3?\",\n        \"options\": [\n          {\n            \"code\": \"A\",\n            \"text\": \"4\",\n            \"correct\": false,\n            \"weight\": 0\n          },\n          {\n            \"code\": \"B\",\n            \"text\": \"5\",\n            \"correct\": true,\n            \"weight\": 1\n          }\n        ],\n        \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n        \"shuffleAllowed\": false,\n        \"images\": []\n      },\n      \"draftContent\": null,\n      \"validationErrors\": [],\n      \"expectedVersionId\": null,\n      \"resolvedQuestionId\": null,\n      \"resolvedVersionId\": null\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20,\n  \"summary\": {\n    \"validCount\": 1,\n    \"invalidCount\": 0,\n    \"savedCount\": 0,\n    \"unsavedCount\": 1\n  }\n}"
             }
           ]
         },
@@ -5715,7 +5839,7 @@
             "description": "Memperbaiki kode/topik/difficulty/konten sebelum simpan. Topik harus aktif dan sesuai subtes sheet. Kandidat tersimpan tidak dapat diedit. Mengubah konten saja tidak memperbarui expectedVersionId untuk melewati konflik.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sourceItemCode\": \"{{workbookSourceItemCode}}\",\n  \"topicId\": {{workbookTopicIdJson}},\n  \"difficulty\": \"MEDIUM\",\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false\n  }\n}",
+              "raw": "{\n  \"sourceItemCode\": \"{{workbookSourceItemCode}}\",\n  \"topicId\": {{workbookTopicIdJson}},\n  \"difficulty\": \"MEDIUM\",\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": []\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5753,7 +5877,7 @@
                 "description": "Memperbaiki kode/topik/difficulty/konten sebelum simpan. Topik harus aktif dan sesuai subtes sheet. Kandidat tersimpan tidak dapat diedit. Mengubah konten saja tidak memperbarui expectedVersionId untuk melewati konflik.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"sourceItemCode\": \"{{workbookSourceItemCode}}\",\n  \"topicId\": {{workbookTopicIdJson}},\n  \"difficulty\": \"MEDIUM\",\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false\n  }\n}",
+                  "raw": "{\n  \"sourceItemCode\": \"{{workbookSourceItemCode}}\",\n  \"topicId\": {{workbookTopicIdJson}},\n  \"difficulty\": \"MEDIUM\",\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": []\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -5771,7 +5895,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000103\",\n  \"sheetId\": \"00000000-0000-4000-8000-000000000102\",\n  \"sheetName\": \"NUMERIK\",\n  \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n  \"sourceRow\": 2,\n  \"sourceItemCode\": \"PU_Q001\",\n  \"topicId\": null,\n  \"difficulty\": \"MEDIUM\",\n  \"extractedContent\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false\n  },\n  \"draftContent\": null,\n  \"validationErrors\": [],\n  \"expectedVersionId\": null,\n  \"resolvedQuestionId\": null,\n  \"resolvedVersionId\": null\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000103\",\n  \"sheetId\": \"00000000-0000-4000-8000-000000000102\",\n  \"sheetName\": \"NUMERIK\",\n  \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n  \"sourceRow\": 2,\n  \"sourceItemCode\": \"PU_Q001\",\n  \"topicId\": null,\n  \"difficulty\": \"MEDIUM\",\n  \"extractedContent\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": []\n  },\n  \"draftContent\": null,\n  \"validationErrors\": [],\n  \"expectedVersionId\": null,\n  \"resolvedQuestionId\": null,\n  \"resolvedVersionId\": null\n}"
             }
           ]
         },
@@ -5850,7 +5974,7 @@
                 }
               ],
               "cookie": [],
-              "body": "[\n  {\n    \"id\": \"00000000-0000-4000-8000-000000000007\",\n    \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n    \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n    \"version\": 1,\n    \"status\": \"DRAFT\",\n    \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n    \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n    \"sourceYear\": 2026,\n    \"sourceTitle\": \"Contoh PDF PastiSiap\",\n    \"sourcePage\": 1,\n    \"content\": {\n      \"stemText\": \"Berapa hasil 2 + 3?\",\n      \"options\": [\n        {\n          \"code\": \"A\",\n          \"text\": \"4\",\n          \"correct\": false,\n          \"weight\": 0\n        },\n        {\n          \"code\": \"B\",\n          \"text\": \"5\",\n          \"correct\": true,\n          \"weight\": 1\n        }\n      ],\n      \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n      \"shuffleAllowed\": false\n    }\n  }\n]"
+              "body": "[\n  {\n    \"id\": \"00000000-0000-4000-8000-000000000007\",\n    \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n    \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n    \"version\": 1,\n    \"status\": \"DRAFT\",\n    \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n    \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n    \"sourceYear\": 2026,\n    \"sourceTitle\": \"Contoh PDF PastiSiap\",\n    \"sourcePage\": 1,\n    \"content\": {\n      \"stemText\": \"Berapa hasil 2 + 3?\",\n      \"options\": [\n        {\n          \"code\": \"A\",\n          \"text\": \"4\",\n          \"correct\": false,\n          \"weight\": 0\n        },\n        {\n          \"code\": \"B\",\n          \"text\": \"5\",\n          \"correct\": true,\n          \"weight\": 1\n        }\n      ],\n      \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n      \"shuffleAllowed\": false,\n      \"images\": []\n    }\n  }\n]"
             }
           ]
         },
@@ -5860,7 +5984,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/admin/question-sets?examTypeId={{examTypeId}}&limit=20&offset=0",
-            "description": "Admin membaca metadata/stok sumber untuk menyusun blueprint; tidak mendapat akses file, kandidat atau kunci soal.\n\nRole: PLATFORM_ADMIN. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+            "description": "Admin membaca metadata/stok sumber untuk menyusun blueprint; tidak mendapat akses file, kandidat atau kunci soal. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.\n\nRole: PLATFORM_ADMIN. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
           },
           "event": [
             {
@@ -5880,7 +6004,7 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/admin/question-sets?examTypeId={{examTypeId}}&limit=20&offset=0",
-                "description": "Admin membaca metadata/stok sumber untuk menyusun blueprint; tidak mendapat akses file, kandidat atau kunci soal.\n\nRole: PLATFORM_ADMIN. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+                "description": "Admin membaca metadata/stok sumber untuk menyusun blueprint; tidak mendapat akses file, kandidat atau kunci soal. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.\n\nRole: PLATFORM_ADMIN. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
               },
               "status": "OK",
               "code": 200,
@@ -5892,7 +6016,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000100\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"code\": \"UTBK_2025_A\",\n      \"sourceYear\": 2025,\n      \"title\": \"Sumber UTBK 2025 paket A\",\n      \"status\": \"ACTIVE\",\n      \"questionCount\": 100,\n      \"publishedCount\": 80\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000100\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"code\": \"UTBK_2025_A\",\n      \"sourceYear\": 2025,\n      \"title\": \"Sumber UTBK 2025 paket A\",\n      \"status\": \"ACTIVE\",\n      \"questionCount\": 100,\n      \"publishedCount\": 80,\n      \"usageScope\": \"BOTH\"\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
             }
           ]
         },
@@ -5934,7 +6058,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\"\n}"
             }
           ]
         }
@@ -6039,6 +6163,1082 @@
                   "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
                   "if(pm.response.code===200){ const user=pm.response.json().user; pm.test('Exact internal role',()=>{pm.expect(user.userType).to.eql('INTERNAL');pm.expect(user.roles).to.eql(['QUESTION_STAFF']);}); }",
                   "// Login rotates the CSRF token: fetch GET /csrf again before the next mutation."
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Question staff - publication and action queue",
+      "description": "Login petugas dan ambil CSRF. Baca publication sebelum unpublish/republish. Mutasi dijalankan satu per satu; jangan Run Folder untuk mengubah semua target.",
+      "item": [
+        {
+          "name": "GET Status publikasi dan revision",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/questions/{{questionId}}/publication",
+            "header": [],
+            "description": "Status master terpisah dari status konten versi. publishedVersionId dapat null untuk master yang belum terbit. affectedBlueprintCount menghitung paket aktif yang sesuai subtes, tujuan, topic/year dan sumber; bukan jumlah paket yang pasti kekurangan stok."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const s=pm.response.json();pm.collectionVariables.set('publicationRevision',String(s.revision));pm.collectionVariables.set('publishedVersionId',s.publishedVersionId||'');}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Tarik publikasi soal",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/staff/questions/{{questionId}}/unpublish",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Wajib versi publikasi/revisi terbaru dan alasan. Menarik seluruh versi master dari pool baru, tanpa fallback versi lama. Snapshot dan scoring sesi lama tetap. Konflik stale 409 PUBLICATION_STALE.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedPublishedVersionId\": \"{{publishedVersionId}}\",\n  \"expectedRevision\": {{publicationRevision}},\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const s=pm.response.json();pm.collectionVariables.set('publicationRevision',String(s.revision));pm.collectionVariables.set('publishedVersionId',s.publishedVersionId||'');}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Terbitkan kembali soal yang ditarik",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/staff/questions/{{questionId}}/republish",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Wajib membaca publication lagi setelah unpublish. Pemeriksaan versi/revisi dan alasan; clear penarikan dan publish versi terkini atomik. Normal publish menolak master ditarik dengan QUESTION_WITHDRAWN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedPublishedVersionId\": \"{{publishedVersionId}}\",\n  \"expectedRevision\": {{publicationRevision}},\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Antrean perlu tindakan",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/action-queue?offset=0&limit=20",
+            "header": [],
+            "description": "Filter actionCode=IMPORT_FAILED|CANDIDATE_INVALID|CANDIDATE_UNSAVED|DRAFT_REVIEW; offset>=0, limit1..100. Satu entri per impor dengan prioritas gagal lalu invalid lalu unsaved, ditambah draft master terbaru. Urutan updatedAt,resourceId,itemType stabil."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Retry workbook gagal sementara",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{workbookBatchId}}/retry",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Hanya FAILED dengan WORKBOOK_EXTRACTION_FAILED dan tanpa kandidat review; memakai job lama. Invalid/unsupported file atau kandidat existing menghasilkan 409; upload ulang file yang diperbaiki. Retry berulang saat queued/berjalan ditolak tanpa job ganda. Aturan sama berlaku melalui endpoint retry legacy.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Filter workbook candidates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{workbookBatchId}}/candidates?validationStatus={{candidateValidationStatus}}&saveStatus={{candidateSaveStatus}}&offset=0&limit=20",
+            "description": "summary mengikuti batch/sheet, total mengikuti filter. Hapus query status untuk semua kandidat."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Question staff - automatic template upload and images",
+      "description": "Login petugas, pilih examTypeId, baca template, unduh dan isi. Upload XLSX/XLSM tanpa mapping manual. Tinjau kandidat dan gambar sebelum save/publish.",
+      "item": [
+        {
+          "name": "GET Official templates",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/workbook-templates?examTypeId={{examTypeId}}",
+            "header": [],
+            "description": "Pilih jenis ujian dari taxonomy; respons mengisi versi terbaru."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200&&pm.response.json().length)pm.collectionVariables.set('templateVersionId',pm.response.json()[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Fixed template definition",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/workbook-templates/{{templateVersionId}}",
+            "header": [],
+            "description": "Nama/urutan sheet dan subtes dikelola backend."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Download official template",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/workbook-templates/{{templateVersionId}}/download",
+            "header": [],
+            "description": "Gunakan Send and Download. Tempel gambar PNG/JPEG ke sel baris soal yang sesuai."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Upload with automatic source and mapping",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/staff/workbook-imports",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "description": "Pilih file .xlsx atau .xlsm; metadata tidak memerlukan sheets/questionSetId. Untuk revisi sumber existing, tambahkan questionSetId dengan metadata yang sama.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "metadata",
+                  "type": "text",
+                  "contentType": "application/json",
+                  "value": "{\"examTypeId\":\"{{examTypeId}}\",\"templateVersionId\":\"{{templateVersionId}}\",\"sourceYear\":{{sourceYear}},\"sourceTitle\":\"{{sourceTitle}}\",\"usageScope\":\"{{usageScope}}\"}"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 202',()=>pm.response.to.have.status(202));",
+                  "if(pm.response.code===202){const b=pm.response.json();pm.collectionVariables.set('workbookBatchId',b.id);pm.collectionVariables.set('questionSetId',b.questionSetId);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Private question image",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/assets/{{imageFileId}}",
+            "header": [],
+            "description": "imageFileId berasal dari content.images.fileId pada kandidat/master. Bukan ID file sumber."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Multiple answers and safe key refresh",
+      "description": "Pilihan ganda kompleks memakai UUID opsi snapshot, bukan huruf. Benar bila seluruh pilihan tepat sama dengan kunci. Login dan ambil ulang CSRF sebelum mutasi.",
+      "item": [
+        {
+          "name": "POST Refresh original Excel keys",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{workbookBatchId}}/refresh-answer-keys",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Baca ulang kunci Excel setelah dukungan multi-jawaban\"\n}"
+            },
+            "description": "Login petugas. Kandidat yang sudah diedit atau disimpan dilewati. Teks dan gambar tetap. Tidak publish."
+          }
+        },
+        {
+          "name": "PUT Save multiple selections",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/v1/users/current/attempts/{{attemptId}}/answers/{{position}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"selectedOptionIds\": {{selectedOptionIdsJson}},\n  \"flagged\": false,\n  \"expectedRevision\": {{expectedRevision}}\n}"
+            },
+            "description": "Login siswa. Isi selectedOptionIdsJson dengan array UUID dari options respons soal aktif. [] mengosongkan pilihan. Jangan kirim selectedOptionId bersamaan. Kirim semua pilihan saat mengubah flagged."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('expectedRevision',pm.response.json().revision);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Upload history - trash and restore",
+      "description": "Login petugas pemilik unggahan atau admin. Ambil revision dari daftar terbaru. Soft delete, tidak menghapus master/sesi. Sejak V16, master terkait unggahan di trash tidak diambil untuk sesi baru; restore mengembalikan kelayakan soal terbit. Tidak ada purge permanen.",
+      "item": [
+        {
+          "name": "GET Active uploads",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/upload-history?trashed=false&offset=0&limit=20",
+            "description": "PDF dan Excel bersama; format=PDF atau EXCEL opsional. Baca id, revision, permissions, originalName dan uploader.",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Trash",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/upload-history?trashed=true&offset=0&limit=20",
+            "description": "Tempat sampah; baca revision terkini sebelum restore.",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Trash PDF",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/staff/imports/{{uploadBatchId}}/trash",
+            "description": "Isi uploadBatchId dan uploadRevision dari daftar. Gunakan endpoint sesuai format. Alasan wajib. 409 bila busy/stale atau konflik upload ulang.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": {{uploadRevision}},\n  \"reason\": \"{{uploadChangeReason}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('uploadRevision',pm.response.json().revision);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Restore PDF",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/staff/imports/{{uploadBatchId}}/restore",
+            "description": "Isi uploadBatchId dan uploadRevision dari daftar. Gunakan endpoint sesuai format. Alasan wajib. 409 bila busy/stale atau konflik upload ulang.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": {{uploadRevision}},\n  \"reason\": \"{{uploadChangeReason}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('uploadRevision',pm.response.json().revision);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Trash Excel",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{uploadBatchId}}/trash",
+            "description": "Isi uploadBatchId dan uploadRevision dari daftar. Gunakan endpoint sesuai format. Alasan wajib. 409 bila busy/stale atau konflik upload ulang.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": {{uploadRevision}},\n  \"reason\": \"{{uploadChangeReason}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('uploadRevision',pm.response.json().revision);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Restore Excel",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{uploadBatchId}}/restore",
+            "description": "Isi uploadBatchId dan uploadRevision dari daftar. Gunakan endpoint sesuai format. Alasan wajib. 409 bila busy/stale atau konflik upload ulang.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": {{uploadRevision}},\n  \"reason\": \"{{uploadChangeReason}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('uploadRevision',pm.response.json().revision);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Student - real uploaded question sources",
+      "description": "CUSTOMER session. Only reviewed, published questions appear. Source tryout uses all available published subtests; practice selects one subtest. Continue with existing answer/finalize/result/review requests.",
+      "item": [
+        {
+          "name": "List published tryout sources",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/catalog/question-sets?mode=TRYOUT&limit=12&offset=0",
+            "description": "Optional category, examTypeId, sourceYear and search. Empty items is valid. No dummy fallback.",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200 && pm.response.json().items.length) pm.collectionVariables.set('studentSourceId',pm.response.json().items[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List published practice sources",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/catalog/question-sets?mode=PRACTICE&limit=12&offset=0",
+            "description": "Only PRACTICE/BOTH sources containing published questions.",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200 && pm.response.json().items.length) pm.collectionVariables.set('studentSourceId',pm.response.json().items[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Source and subtests",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/catalog/question-sets/{{studentSourceId}}?mode=PRACTICE",
+            "description": "Returns published counts, subtests and timing. No answer keys or original workbook.",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200 && pm.response.json().sections.length) pm.collectionVariables.set('studentSubtestId',pm.response.json().sections[0].subtestId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start source tryout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/question-sets/{{studentSourceId}}/attempts",
+            "description": "Uses all published questions, 120 seconds/question, binary index 0-100. Daily quota and UNSEEN_TODAY apply. Clear startKey for a new session. A partial source is a practice tryout, not a complete official exam.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{startKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"TRYOUT\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.collectionVariables.get('startKey')) pm.collectionVariables.set('startKey',pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200) pm.collectionVariables.set('attemptId',pm.response.json().attemptId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start source practice",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/question-sets/{{studentSourceId}}/attempts",
+            "description": "Select one subtest; questionCount 1-50 or omit for min(10,stock). RECYCLE_OLDEST, no tryout quota. Clear startKey after using a different request.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{startKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"PRACTICE\",\n  \"subtestId\": \"{{studentSubtestId}}\",\n  \"questionCount\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.collectionVariables.get('startKey')) pm.collectionVariables.set('startKey',pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200) pm.collectionVariables.set('attemptId',pm.response.json().attemptId);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Staff - collection summary and reviewed publish",
+      "description": "V17. QUESTION_STAFF session. Summary counts all sheets; draft/published use the latest master version and differ from pool eligibility. Mutations require CSRF.",
+      "item": [
+        {
+          "name": "Collection stages and metadata",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/uploads/{{uploadBatchId}}/summary",
+            "description": "One consistent snapshot: invalidUnsavedCount, validUnsavedCount, draftCount, publishedCount, poolEligibleCount, snapshotToken. revision is import revision for trash; it is not a question revision. A trashed collection returns 410.",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Global upload history search",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/upload-history?search={{collectionSearch}}&stage=READY&trashed=false&offset=0&limit=20",
+            "description": "Search source/file across all pages. Optional examTypeId and stage=CORRECTION|READY|DRAFT|PUBLISHED. Returns stage counts on each card.",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read reviewed draft token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/staff/questions/{{questionId}}/draft",
+            "description": "Review the actual contents before publishing; revision 0 is valid.",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json(); pm.collectionVariables.set('reviewVersionId',d.question.versionId); pm.collectionVariables.set('reviewRevision',d.revision);}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish reviewed version atomically",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/staff/questions/{{questionId}}/publish",
+            "description": "Checks the supplied version and revision while locked. 409 REVISION_CONFLICT means reload and review again. No body/empty object remains legacy for backward compatibility.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersionId\": \"{{reviewVersionId}}\",\n  \"expectedRevision\": {{reviewRevision}},\n  \"reason\": \"Isi, kunci dan pembahasan telah diperiksa\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Strict reviewed publish",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/staff/questions/{{questionId}}/publish-reviewed",
+            "description": "Same atomic operation, but tokens and reason are always required. Exact replay does not duplicate review audit.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersionId\": \"{{reviewVersionId}}\",\n  \"expectedRevision\": {{reviewRevision}},\n  \"reason\": \"Isi, kunci dan pembahasan telah diperiksa\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin - catalog preview visibility and replay",
+      "description": "V18. PLATFORM_ADMIN session. Fill taxonomy/source/policy IDs from the existing admin lists. Preview does not save a version. Retain keys and bodies for timeout retries; clear the relevant key for a new action. Status now requires revision.",
+      "item": [
+        {
+          "name": "Create curated package with replay protection",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/blueprints",
+            "description": "Key same + body same returns the original response. Clear adminCreateKey for a new package; the prerequest script sets a unique code. 409 on key/body mismatch.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminCreateKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examTypeId\": \"{{examTypeId}}\",\n  \"code\": \"{{adminPackageCode}}\",\n  \"title\": \"Paket {{adminPackageCode}}\",\n  \"reason\": \"Membuat paket kurasi admin\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.collectionVariables.get('adminCreateKey')){const key=pm.variables.replaceIn('{{$guid}}');pm.collectionVariables.set('adminCreateKey',key);pm.collectionVariables.set('adminPackageCode','ADMIN_'+key.replace(/-/g,''));pm.collectionVariables.set('adminVersionKey','');}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201){const d=pm.response.json();pm.collectionVariables.set('blueprintId',d.id);pm.collectionVariables.set('blueprintRevision',d.revision);pm.collectionVariables.set('adminExpectedActiveVersionJson',JSON.stringify(d.activeVersionId));}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preview unsaved composition",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/blueprints/{{blueprintId}}/preview-readiness",
+            "description": "Read only. Returns ready, available/shortage/reasons per subtest plus policy/source metadata. Does not write a new version. Global stock, not personal repeat/quota eligibility.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"durationSeconds\": 600,\n  \"scoringPolicyId\": \"{{policyId}}\",\n  \"sections\": [\n    {\n      \"subtestId\": \"{{subtestId}}\",\n      \"questionCount\": 2,\n      \"questionSetIds\": [\n        \"{{questionSetId}}\"\n      ],\n      \"difficultyQuotas\": [],\n      \"repeatPolicy\": \"RECYCLE_OLDEST\"\n    }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save version with replay protection",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/blueprints/{{blueprintId}}/versions",
+            "description": "Use the exact body/key for a retry. Clear adminVersionKey when changing composition.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{adminVersionKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"durationSeconds\": 600,\n  \"scoringPolicyId\": \"{{policyId}}\",\n  \"sections\": [\n    {\n      \"subtestId\": \"{{subtestId}}\",\n      \"questionCount\": 2,\n      \"questionSetIds\": [\n        \"{{questionSetId}}\"\n      ],\n      \"difficultyQuotas\": [],\n      \"repeatPolicy\": \"RECYCLE_OLDEST\"\n    }\n  ],\n  \"reason\": \"Menyimpan komposisi setelah preview\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if(!pm.collectionVariables.get('adminVersionKey'))pm.collectionVariables.set('adminVersionKey',pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201',()=>pm.response.to.have.status(201));",
+                  "if(pm.response.code===201)pm.collectionVariables.set('blueprintVersionId',pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read package metadata and current revision",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/blueprints/{{blueprintId}}",
+            "description": "Always reload after replay or 409 before another mutation. Policy/source metadata are included in versions.",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json(); pm.collectionVariables.set('blueprintRevision',d.blueprint.revision); pm.collectionVariables.set('adminExpectedActiveVersionJson',JSON.stringify(d.blueprint.activeVersionId));}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Diagnose visibility and global pool",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/blueprints/{{blueprintId}}/visibility",
+            "description": "visibleInCatalog follows base catalog conditions, globalPoolReady is separate, personallyChecked is false. Inspect root reasons and per-section reasons/shortages.",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish saved package version",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/admin/blueprints/{{blueprintId}}/versions/{{blueprintVersionId}}/publish",
+            "description": "Checks expected active pointer and live stock again.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedActiveVersionId\": {{adminExpectedActiveVersionJson}},\n  \"reason\": \"Menerbitkan paket setelah pemeriksaan stok\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json(); pm.collectionVariables.set('blueprintRevision',d.blueprint.revision); pm.collectionVariables.set('adminExpectedActiveVersionJson',JSON.stringify(d.blueprint.activeVersionId));}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Archive package with revision check",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/blueprints/{{blueprintId}}/status",
+            "description": "Missing token: 400. Stale revision: 409 REVISION_CONFLICT. Reload; do not silently overwrite another admin change.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ARCHIVED\",\n  \"expectedRevision\": {{blueprintRevision}},\n  \"reason\": \"Mengarsipkan paket secara eksplisit\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200){const d=pm.response.json(); pm.collectionVariables.set('blueprintRevision',d.blueprint.revision); pm.collectionVariables.set('adminExpectedActiveVersionJson',JSON.stringify(d.blueprint.activeVersionId));}"
                 ]
               }
             }

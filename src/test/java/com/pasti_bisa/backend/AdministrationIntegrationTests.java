@@ -12,6 +12,7 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import com.pasti_bisa.backend.modules.content.adapter.out.demo.DemoDataSeeder;
+import com.pasti_bisa.backend.modules.exam.application.ExamService;
 import static org.assertj.core.api.Assertions.*;
 
 @ActiveProfiles("demo")
@@ -21,6 +22,7 @@ class AdministrationIntegrationTests {
     @LocalServerPort int port;
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired ExamService exams;
     Browser admin;
     private class Browser {
         final HttpClient client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
@@ -133,6 +135,9 @@ class AdministrationIntegrationTests {
     }
     @Test void taxonomyPriceAndBlueprintVersioningProtectOldSnapshots() throws Exception {
         var taxonomy=admin.send("GET","/api/v1/admin/taxonomy",null,200);
+        assertThat(taxonomy.get("examTypes").toString()).doesNotContain("\"DEMO\"","Tes Numerik Contoh");
+        assertThat(admin.send("GET","/api/v1/admin/blueprints?search=DEMO_TRYOUT",null,200).get("total").asLong()).isZero();
+        assertThat(admin.send("GET","/api/v1/admin/scoring-policies?search=DEMO_BINARY",null,200).get("total").asLong()).isZero();
         // Demo IDs are stable, avoiding dependence on list order.
         UUID typeId=jdbc.queryForObject("SELECT exam_type_id FROM blueprint WHERE id=?",UUID.class,demo("UTBK:blueprint"));
         UUID subtest=jdbc.queryForObject("SELECT subtest_id FROM blueprint_section WHERE blueprint_version_id=(SELECT active_version_id FROM blueprint WHERE id=?) LIMIT 1",UUID.class,demo("UTBK:blueprint"));
@@ -165,7 +170,58 @@ class AdministrationIntegrationTests {
         // Hierarchy cannot be moved after creation, even when it has no FK consumers yet.
         UUID otherSubtest=jdbc.queryForObject("SELECT subtest_id FROM topic WHERE id=?",UUID.class,demo("CPNS:topic"));
         admin.send("PATCH","/api/v1/admin/topics/"+topicId,body(Map.of("subtestId",otherSubtest,"name","Wrong scope","active",true,"reason","Cross-scope test")),409);
-        admin.send("PATCH","/api/v1/admin/blueprints/"+id+"/status","{\"status\":\"ARCHIVED\",\"reason\":\"Hide test catalog from independent demo fixtures\"}",200);
+        long revision=admin.send("GET","/api/v1/admin/blueprints/"+id,null,200).get("blueprint").get("revision").asLong();
+        admin.send("PATCH","/api/v1/admin/blueprints/"+id+"/status",body(Map.of("status","ARCHIVED","reason","Hide test catalog from independent demo fixtures","expectedRevision",revision)),200);
+    }
+    @Test void previewVisibilityStatusRevisionAndCatalogIdempotency() throws Exception {
+        String code="CAT_"+UUID.randomUUID().toString().replace("-","").toUpperCase();
+        var create=Map.of("examTypeId",demo("UTBK:type"),"code",code,"title","Admin safety "+code,"reason","Verify catalog safety");
+        String createKey=UUID.randomUUID().toString();
+        var master=admin.send("POST","/api/v1/admin/blueprints",body(create),201,createKey);String id=master.get("id").asString();
+        assertThat(admin.send("POST","/api/v1/admin/blueprints",body(create),201,createKey)).isEqualTo(master);
+        var changed=new HashMap<String,Object>(create);changed.put("title","Different");
+        admin.send("POST","/api/v1/admin/blueprints",body(changed),409,createKey);
+        var hidden=admin.send("GET","/api/v1/admin/blueprints/"+id+"/visibility",null,200);
+        assertThat(hidden.get("visibleInCatalog").asBoolean()).isFalse();
+        assertThat(hidden.get("reasons").toString()).contains("NO_ACTIVE_VERSION");
+        var composition=new HashMap<String,Object>();composition.put("durationSeconds",600);composition.put("scoringPolicyId",demo("policy"));
+        composition.put("sections",List.of(Map.of("subtestId",demo("UTBK:subtest"),"questionCount",2,"repeatPolicy","RECYCLE_OLDEST")));
+        long before=jdbc.queryForObject("SELECT count(*) FROM blueprint_version WHERE blueprint_id=?",Long.class,UUID.fromString(id));
+        var preview=admin.send("POST","/api/v1/admin/blueprints/"+id+"/preview-readiness",body(composition),200);
+        assertThat(preview.get("ready").asBoolean()).isTrue();
+        assertThat(preview.get("validationIssues").isEmpty()).isTrue();
+        assertThat(preview.get("sections").get(0).get("difficultyReadiness").size()).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM blueprint_version WHERE blueprint_id=?",Long.class,UUID.fromString(id))).isEqualTo(before);
+        var invalidComposition=new HashMap<String,Object>(composition);
+        invalidComposition.put("sections",List.of(Map.of("subtestId",demo("UTBK:subtest"),"questionCount",2,
+                "difficultyQuotas",List.of(Map.of("difficulty","EASY","count",1)),"repeatPolicy","RECYCLE_OLDEST")));
+        var invalidPreview=admin.send("POST","/api/v1/admin/blueprints/"+id+"/preview-readiness",body(invalidComposition),200);
+        assertThat(invalidPreview.get("ready").asBoolean()).isFalse();
+        assertThat(invalidPreview.get("validationIssues").toString()).contains("DIFFICULTY_TOTAL_MISMATCH");
+        invalidComposition.put("reason","Reject mismatched difficulty total");
+        var invalidVersion=admin.send("POST","/api/v1/admin/blueprints/"+id+"/versions",body(invalidComposition),400,UUID.randomUUID().toString());
+        assertThat(invalidVersion.get("code").asString()).isEqualTo("INVALID_DIFFICULTY_ALLOCATION");
+        assertThat(invalidVersion.get("fieldErrors").has("sections[0].difficultyQuotas")).isTrue();
+        composition.put("reason","Verify safe version creation");String versionKey=UUID.randomUUID().toString();
+        var version=admin.send("POST","/api/v1/admin/blueprints/"+id+"/versions",body(composition),201,versionKey);
+        assertThat(admin.send("POST","/api/v1/admin/blueprints/"+id+"/versions",body(composition),201,versionKey)).isEqualTo(version);
+        assertThat(version.get("scoringPolicy").get("code").asString()).isEqualTo("DEMO_BINARY");
+        assertThat(version.get("sections").get(0).get("available").asLong()).isEqualTo(preview.get("sections").get(0).get("available").asLong());
+        var published=admin.send("POST","/api/v1/admin/blueprints/"+id+"/versions/"+version.get("id").asString()+"/publish",reason(),200);
+        var visible=admin.send("GET","/api/v1/admin/blueprints/"+id+"/visibility",null,200);
+        assertThat(visible.get("visibleInCatalog").asBoolean()).isTrue();assertThat(visible.get("globalPoolReady").asBoolean()).isTrue();
+        assertThat(visible.get("personallyChecked").asBoolean()).isFalse();
+        String statusPath="/api/v1/admin/blueprints/"+id+"/status";
+        admin.send("PATCH",statusPath,body(Map.of("status","ARCHIVED","reason","Missing token")),400);
+        admin.send("PATCH",statusPath,body(Map.of("status","ARCHIVED","reason","Stale view","expectedRevision",master.get("revision").asLong())),409);
+        var archived=admin.send("PATCH",statusPath,body(Map.of("status","ARCHIVED","reason","Archive fixture","expectedRevision",published.get("blueprint").get("revision").asLong())),200);
+        assertThat(archived.get("blueprint").get("revision").asLong()).isGreaterThan(published.get("blueprint").get("revision").asLong());
+        UUID source=UUID.randomUUID(),automatic=UUID.randomUUID();
+        jdbc.update("INSERT INTO question_set(id,exam_type_id,code,source_year,title) VALUES(?,?,?,2026,'Internal source fixture')",source,demo("UTBK:type"),"SRC_"+source);
+        jdbc.update("INSERT INTO blueprint(id,exam_type_id,code,title,source_question_set_id) VALUES(?,?,?,'Internal source session',?)",automatic,demo("UTBK:type"),"AUTO_"+automatic,source);
+        assertThat(admin.send("GET","/api/v1/admin/blueprints?search=AUTO_"+automatic,null,200).get("total").asInt()).isZero();
+        admin.send("GET","/api/v1/admin/blueprints/"+automatic,null,404);
+        new Browser().register().send("GET","/api/v1/admin/blueprints/"+id+"/visibility",null,403);
     }
     @Test void financeReadAndRefundRequestsNeverFakeGatewaySuccess() throws Exception {
         Browser buyer=new Browser().register();UUID planId=UUID.randomUUID(),order=UUID.randomUUID();
@@ -184,6 +240,45 @@ class AdministrationIntegrationTests {
         var dashboard=admin.send("GET","/api/v1/admin/dashboard",null,200);assertThat(dashboard.get("paymentProviderConfigured").asBoolean()).isFalse();
         for(var revenue:dashboard.get("revenue")) if(revenue.get("currency").asString().equals("IDR")) assertThat(revenue.get("refundedMinor").asLong()).isZero();
         admin.send("GET","/api/v1/admin/subscriptions",null,200);admin.send("GET","/api/v1/admin/jobs",null,200);admin.send("GET","/api/v1/admin/audit?limit=1",null,200);
+    }
+    @Test void initialAssessmentUsesTwelvePublishedMasterQuestionsAndCanOnlyCompleteOnce() throws Exception {
+        Browser staff=new Browser().register();jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'QUESTION_STAFF')",staff.id);staff.login();
+        var scope=staff.send("GET","/api/v1/staff/taxonomy",null,200).get(0);
+        String subtest=scope.get("subtestId").asString(),topic=scope.get("topicId").asString();
+        String marker="Assessment "+UUID.randomUUID();var versionIds=new ArrayList<String>();
+        for(int index=1;index<=12;index++){
+            var created=staff.send("POST","/api/v1/staff/questions",body(Map.of(
+                "subtestId",subtest,"topicId",topic,"sourceTitle",marker,"sourceYear",2026,
+                "content",content(marker+" question "+index))),201);
+            staff.send("POST","/api/v1/staff/questions/"+created.get("id").asString()+"/publish",null,200);
+            versionIds.add(created.get("versionId").asString());
+        }
+        var options=admin.send("GET","/api/v1/admin/initial-assessments/question-options?search="+URLEncoder.encode(marker,java.nio.charset.StandardCharsets.UTF_8)+"&limit=20",null,200);
+        assertThat(options.get("total").asInt()).isEqualTo(12);assertThat(options.get("items")).hasSize(12);
+        var invalid=admin.send("POST","/api/v1/admin/initial-assessments",body(Map.of(
+            "title","Invalid assessment","durationSeconds",900,"scoringPolicyId",demo("policy"),
+            "questionVersionIds",versionIds.subList(0,11),"reason","Validate exact question count")),400);
+        assertThat(invalid.get("code").asString()).isEqualTo("VALIDATION_FAILED");
+        var created=admin.send("POST","/api/v1/admin/initial-assessments",body(Map.of(
+            "title","Initial assessment","durationSeconds",900,"scoringPolicyId",demo("policy"),
+            "questionVersionIds",versionIds,"reason","Publish assessment fixture")),201);
+        String assessmentId=created.get("id").asString();assertThat(created.get("questions")).hasSize(12);
+        admin.send("POST","/api/v1/admin/initial-assessments/"+assessmentId+"/publish",body(Map.of(
+            "expectedRevision",created.get("revision").asLong(),"reason","Activate assessment fixture")),200);
+        Browser student=new Browser().register();
+        assertThat(student.send("GET","/api/v1/users/current/initial-assessment",null,200).get("status").asString()).isEqualTo("NOT_STARTED");
+        String key=UUID.randomUUID().toString();var attempt=student.send("POST","/api/v1/initial-assessments/attempts",null,200,key);
+        String attemptId=attempt.get("attemptId").asString();assertThat(attempt.get("questions")).hasSize(12);
+        assertThat(student.send("POST","/api/v1/initial-assessments/attempts",null,200,key).get("attemptId").asString()).isEqualTo(attemptId);
+        var question=student.send("GET","/api/v1/users/current/attempts/"+attemptId+"/questions/1",null,200);
+        student.send("PUT","/api/v1/initial-assessments/attempts/"+attemptId+"/answers/1",body(Map.of(
+            "selectedOptionId",question.get("options").get(0).get("id").asString(),"expectedRevision",0,"flagged",false)),200);
+        student.send("POST","/api/v1/initial-assessments/attempts/"+attemptId+"/finalize",null,200);
+        exams.score(UUID.fromString(attemptId));
+        var status=student.send("GET","/api/v1/users/current/initial-assessment",null,200);
+        assertThat(status.get("status").asString()).isEqualTo("COMPLETED");assertThat(status.get("result")).isNotNull();
+        student.send("GET","/api/v1/initial-assessments/attempts/"+attemptId+"/result",null,200);
+        assertThat(student.send("POST","/api/v1/initial-assessments/attempts",null,409,UUID.randomUUID().toString()).get("code").asString()).isEqualTo("ASSESSMENT_ALREADY_COMPLETED");
     }
     @Test void failedImportRetryKeepsDedupAndRejectsActiveLease() throws Exception {
         Browser staff=new Browser().register();jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'QUESTION_STAFF')",staff.id);staff.login();

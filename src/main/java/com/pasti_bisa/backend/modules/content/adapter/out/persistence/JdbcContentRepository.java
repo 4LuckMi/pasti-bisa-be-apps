@@ -22,14 +22,15 @@ import com.pasti_bisa.backend.shared.web.BusinessException;
 public class JdbcContentRepository implements ContentRepository {
     private final NamedParameterJdbcTemplate jdbc;
     private final JsonMapper json;
-    public JdbcContentRepository(NamedParameterJdbcTemplate jdbc,JsonMapper json) { this.jdbc=jdbc;this.json=json; }
+    private final com.pasti_bisa.backend.modules.content.application.QuestionImageRepository imageFiles;
+    public JdbcContentRepository(NamedParameterJdbcTemplate jdbc,JsonMapper json,com.pasti_bisa.backend.modules.content.application.QuestionImageRepository imageFiles) { this.jdbc=jdbc;this.json=json;this.imageFiles=imageFiles; }
     private MapSqlParameterSource p(String key,Object value) { return new MapSqlParameterSource(key,value); }
     @Override public List<TaxonomyResponse> taxonomy() {
         return jdbc.query("""
                 SELECT c.id AS category_id,c.code AS category_code,c.name AS category_name,
                        e.id AS type_id,e.code AS type_code,e.name AS type_name,
                        s.id AS subtest_id,s.name AS subtest_name,t.id AS topic_id,t.name AS topic_name
-                FROM exam_category c JOIN exam_type e ON e.category_id=c.id AND e.active
+                FROM exam_category c JOIN exam_type e ON e.category_id=c.id AND e.active AND e.code<>'DEMO'
                 JOIN subtest s ON s.exam_type_id=e.id AND s.active
                 LEFT JOIN topic t ON t.subtest_id=s.id AND t.active WHERE c.active
                 ORDER BY c.code,e.code,s.name,t.name
@@ -52,9 +53,9 @@ public class JdbcContentRepository implements ContentRepository {
     @Override public Optional<UUID> duplicate(UUID actor,String hash,ImportMetadata metadata) {
         return jdbc.query("""
                 SELECT b.id FROM import_batch b JOIN stored_file f ON f.id=b.file_id
-                WHERE f.uploaded_by=:actor AND f.sha256=:hash AND f.purpose='IMPORT_SOURCE'
-                  AND b.subtest_id=:subtest AND b.topic_id IS NOT DISTINCT FROM :topic::uuid ORDER BY b.created_at LIMIT 1
-                """,p("actor",actor).addValue("hash",hash).addValue("subtest",metadata.subtestId()).addValue("topic",metadata.topicId()),
+                WHERE b.deleted_at IS NULL AND f.uploaded_by=:actor AND f.sha256=:hash AND f.purpose='IMPORT_SOURCE'
+                  AND b.usage_scope=:usage AND b.subtest_id=:subtest AND b.topic_id IS NOT DISTINCT FROM :topic::uuid ORDER BY b.created_at LIMIT 1
+                """,p("actor",actor).addValue("hash",hash).addValue("subtest",metadata.subtestId()).addValue("topic",metadata.topicId()).addValue("usage",metadata.usageScope()==null?"BOTH":metadata.usageScope()),
                 (rs,row)->rs.getObject(1,UUID.class)).stream().findFirst();
     }
     @Override public UUID createImport(UUID actor,StoredUpload file,ImportMetadata metadata) {
@@ -62,14 +63,14 @@ public class JdbcContentRepository implements ContentRepository {
         var params=p("id",id).addValue("fileId",file.id()).addValue("actor",actor).addValue("path",file.path())
                 .addValue("size",file.size()).addValue("hash",file.sha256()).addValue("name",file.originalName())
                 .addValue("subtest",metadata.subtestId()).addValue("topic",metadata.topicId()).addValue("title",metadata.sourceTitle().trim())
-                .addValue("year",metadata.sourceYear(),java.sql.Types.INTEGER);
+                .addValue("year",metadata.sourceYear(),java.sql.Types.INTEGER).addValue("usage",metadata.usageScope()==null?"BOTH":metadata.usageScope());
         jdbc.update("""
                 INSERT INTO stored_file(id,relative_path,sha256,size_bytes,mime_type,uploaded_by,original_name,purpose)
                 VALUES (:fileId,:path,:hash,:size,'application/pdf',:actor,:name,'IMPORT_SOURCE')
                 """,params);
         jdbc.update("""
-                INSERT INTO import_batch(id,file_id,uploader_id,status,subtest_id,topic_id,source_title,source_year)
-                VALUES (:id,:fileId,:actor,'QUEUED',:subtest,:topic,:title,:year)
+                INSERT INTO import_batch(id,file_id,uploader_id,status,subtest_id,topic_id,source_title,source_year,usage_scope)
+                VALUES (:id,:fileId,:actor,'QUEUED',:subtest,:topic,:title,:year,:usage)
                 """,params);
         jdbc.update("""
                 INSERT INTO job(id,type,dedup_key,payload) VALUES (gen_random_uuid(),'IMPORT_PDF',:key,jsonb_build_object('batchId',:batchId::text))
@@ -85,11 +86,11 @@ public class JdbcContentRepository implements ContentRepository {
             rs.getObject("file_id",UUID.class),rs.getObject("subtest_id",UUID.class),rs.getObject("topic_id",UUID.class),rs.getString("source_title"),
             rs.getObject("source_year",Integer.class),rs.getObject("page_count",Integer.class),rs.getInt("candidate_count"),rs.getInt("valid_count"),
             rs.getInt("invalid_count"),rs.getString("error_code"),rs.getString("job_status"),rs.getString("job_error"),rs.getTimestamp("created_at").toInstant());
-    @Override public ImportResponse importById(UUID id) { return jdbc.queryForObject(IMPORT_SELECT+" WHERE b.id=:id",p("id",id),importMapper); }
+    @Override public ImportResponse importById(UUID id) { ImportBatchGuard.active(jdbc,id,false);return jdbc.queryForObject(IMPORT_SELECT+" WHERE b.id=:id",p("id",id),importMapper); }
     @Override public List<ImportResponse> imports(int offset,int limit) {
-        return jdbc.query(IMPORT_SELECT+" ORDER BY b.created_at DESC LIMIT :limit OFFSET :offset",p("limit",limit).addValue("offset",offset),importMapper);
+        return jdbc.query(IMPORT_SELECT+" WHERE b.deleted_at IS NULL ORDER BY b.created_at DESC LIMIT :limit OFFSET :offset",p("limit",limit).addValue("offset",offset),importMapper);
     }
-    @Override public ImportWork work(UUID id) {
+    @Override public ImportWork work(UUID id) { ImportBatchGuard.active(jdbc,id,false);
         return jdbc.queryForObject("""
                 SELECT b.id,f.relative_path,b.subtest_id,b.topic_id FROM import_batch b JOIN stored_file f ON f.id=b.file_id WHERE b.id=:id
                 """,p("id",id),(rs,row)->new ImportWork(id,rs.getString("relative_path"),rs.getObject("subtest_id",UUID.class),rs.getObject("topic_id",UUID.class)));
@@ -132,7 +133,7 @@ public class JdbcContentRepository implements ContentRepository {
         requirePdf(batchId);
         return jdbc.queryForObject("SELECT * FROM import_candidate WHERE batch_id=:batch AND id=:id FOR UPDATE",p("batch",batchId).addValue("id",id),this::candidate);
     }
-    private void requirePdf(UUID id){
+    private void requirePdf(UUID id){ ImportBatchGuard.active(jdbc,id,true);
         String format=jdbc.queryForObject("SELECT input_format FROM import_batch WHERE id=:id",p("id",id),String.class);
         if(!"PDF".equals(format))throw new BusinessException(409,"WORKBOOK_ENDPOINT_REQUIRED","Use workbook-imports endpoints for Excel candidates");
     }
@@ -141,8 +142,9 @@ public class JdbcContentRepository implements ContentRepository {
         if(candidate.questionId()!=null) return question(candidate.questionId());
         var batch=importById(batchId);
         var content=candidate.draftContent()==null?candidate.extractedContent():candidate.draftContent();
-        var question=createQuestion(actor,new CreateQuestionRequest(batch.subtestId(),batch.topicId(),batch.sourceTitle(),batch.sourceYear(),content),candidateId,candidate.sourcePage());
+        var question=createQuestion(actor,new CreateQuestionRequest(batch.subtestId(),batch.topicId(),batch.sourceTitle(),batch.sourceYear(),content,jdbc.queryForObject("SELECT usage_scope FROM import_batch WHERE id=:id",p("id",batchId),String.class)),candidateId,candidate.sourcePage());
         jdbc.update("UPDATE import_candidate SET resolved_question_id=:question WHERE id=:id",p("question",question.id()).addValue("id",candidateId));
+        jdbc.update("UPDATE import_batch SET updated_at=now() WHERE id=:id",p("id",batchId));
         return question;
     }
     @Override public QuestionResponse createQuestion(UUID actor,CreateQuestionRequest request,UUID candidateId,Integer sourcePage) {
@@ -150,7 +152,7 @@ public class JdbcContentRepository implements ContentRepository {
         UUID id=UUID.randomUUID();
         var params=p("id",id).addValue("subtest",request.subtestId()).addValue("topic",request.topicId())
                 .addValue("candidate",candidateId).addValue("code","Q-"+id);
-        jdbc.update("INSERT INTO question(id,subtest_id,topic_id,candidate_id,code) VALUES (:id,:subtest,:topic,:candidate,:code)",params);
+        jdbc.update("INSERT INTO question(id,subtest_id,topic_id,candidate_id,code,usage_scope) VALUES (:id,:subtest,:topic,:candidate,:code,:usage)",params.addValue("usage",request.usageScope()==null?"BOTH":request.usageScope()));
         insertVersion(actor,id,1,request.content(),request.sourceYear(),request.sourceTitle(),sourcePage);
         audit(actor,"QUESTION_DRAFT_CREATED",id);
         return question(id);
@@ -162,15 +164,16 @@ public class JdbcContentRepository implements ContentRepository {
                 .addValue("stem",json.writeValueAsString(stem)).addValue("explanation",content.explanation()).addValue("shuffle",content.shuffleAllowed())
                 .addValue("year",year,java.sql.Types.INTEGER).addValue("title",title).addValue("page",page,java.sql.Types.INTEGER);
         jdbc.update("""
-                INSERT INTO question_version(id,question_id,version,stem,explanation,source_year,status,shuffle_allowed,created_by,source_title,source_page)
-                VALUES (:id,:questionId,:number,:stem::jsonb,:explanation,:year,'DRAFT',:shuffle,:actor,:title,:page)
-                """,params);
+                INSERT INTO question_version(id,question_id,version,stem,explanation,source_year,status,shuffle_allowed,created_by,source_title,source_page,answer_type)
+                VALUES (:id,:questionId,:number,:stem::jsonb,:explanation,:year,'DRAFT',:shuffle,:actor,:title,:page,:answerType)
+                """,params.addValue("answerType",content.answerType()));
         int position=1;
         if(content.options()!=null) for(var option:content.options()) jdbc.update("""
                 INSERT INTO question_option(id,question_version_id,option_code,content,original_position,correct_key,score_weight)
                 VALUES (gen_random_uuid(),:version,:code,:content::jsonb,:position,:correct,:weight)
                 """,p("version",version).addValue("code",option.code()).addValue("content",json.writeValueAsString(json.createObjectNode().put("text",option.text())))
                     .addValue("position",position++).addValue("correct",option.correct()).addValue("weight",option.weight()==null?java.math.BigDecimal.ZERO:option.weight()));
+        imageFiles.bind(version,content.images());
     }
     @Override public QuestionResponse question(UUID id) {
         return readQuestion(id,null);
@@ -179,15 +182,15 @@ public class JdbcContentRepository implements ContentRepository {
     private QuestionResponse readQuestion(UUID id,UUID versionId) {
         var question=jdbc.queryForObject("""
                 SELECT q.id,q.code,q.subtest_id,q.topic_id,v.id AS version_id,v.version,v.status,v.source_year,v.source_title,v.source_page,
-                       v.stem->>'text' AS stem,v.explanation,v.shuffle_allowed FROM question q
+                       v.stem->>'text' AS stem,v.explanation,v.shuffle_allowed,v.answer_type FROM question q
                 JOIN LATERAL (SELECT * FROM question_version WHERE question_id=q.id AND (:versionId::uuid IS NULL OR id=:versionId::uuid) ORDER BY version DESC LIMIT 1) v ON TRUE WHERE q.id=:id
                 """,p("id",id).addValue("versionId",versionId),(rs,row)->new QuestionResponse(id,rs.getObject("version_id",UUID.class),rs.getString("code"),rs.getInt("version"),rs.getString("status"),
                     rs.getObject("subtest_id",UUID.class),rs.getObject("topic_id",UUID.class),rs.getObject("source_year",Integer.class),rs.getString("source_title"),
-                    rs.getObject("source_page",Integer.class),new QuestionContent(rs.getString("stem"),List.of(),rs.getString("explanation"),rs.getBoolean("shuffle_allowed"))));
+                    rs.getObject("source_page",Integer.class),new QuestionContent(rs.getString("stem"),List.of(),rs.getString("explanation"),rs.getBoolean("shuffle_allowed"),List.of(),rs.getString("answer_type"))));
         var options=jdbc.query("SELECT * FROM question_option WHERE question_version_id=:id ORDER BY original_position",p("id",question.versionId()),
                 (rs,row)->new OptionDraft(rs.getString("option_code"),json.readTree(rs.getString("content")).get("text").asString(),rs.getBoolean("correct_key"),rs.getBigDecimal("score_weight")));
         return new QuestionResponse(id,question.versionId(),question.code(),question.version(),question.status(),question.subtestId(),question.topicId(),question.sourceYear(),
-                question.sourceTitle(),question.sourcePage(),new QuestionContent(question.content().stemText(),options,question.content().explanation(),question.content().shuffleAllowed()));
+                question.sourceTitle(),question.sourcePage(),new QuestionContent(question.content().stemText(),options,question.content().explanation(),question.content().shuffleAllowed(),imageFiles.images(question.versionId()),question.content().answerType()));
     }
     @Override public List<QuestionResponse> questions(UUID subtest,String search,int offset,int limit) {
         return jdbc.query("""
@@ -208,19 +211,23 @@ public class JdbcContentRepository implements ContentRepository {
         return question(id);
     }
     @Override public QuestionResponse publish(UUID actor,UUID id) {
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock(149243)",new MapSqlParameterSource(),Object.class);
         jdbc.queryForObject("SELECT id FROM question WHERE id=:id AND archived_at IS NULL FOR UPDATE",p("id",id),UUID.class);
         var current=question(id);
+        if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT withdrawn_at IS NOT NULL FROM question WHERE id=:id",p("id",id),Boolean.class)))throw new BusinessException(409,"QUESTION_WITHDRAWN","Use guarded republish after reviewing the publication state");
         if(current.status().equals("PUBLISHED")) return current;
         var errors=new ArrayList<>(QuestionValidator.publicationErrors(current.content().toDomain()));
         if(current.sourceTitle()==null||current.sourceTitle().isBlank()) errors.add("SOURCE_MISSING");
         if(!errors.isEmpty()) throw new BusinessException(409,"QUESTION_INCOMPLETE","Cannot publish: "+String.join(", ",errors));
         jdbc.update("UPDATE question_version SET status='PUBLISHED' WHERE id=:id AND status='DRAFT'",p("id",current.versionId()));
+        jdbc.update("UPDATE question SET publication_revision=publication_revision+1 WHERE id=:id",p("id",id));
         audit(actor,"QUESTION_PUBLISHED",id);
         return question(id);
     }
     @Override public void archive(UUID actor,UUID id) {
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock(149243)",new MapSqlParameterSource(),Object.class);
         jdbc.queryForObject("SELECT id FROM question WHERE id=:id FOR UPDATE",p("id",id),UUID.class);
-        jdbc.update("UPDATE question SET archived_at=COALESCE(archived_at,now()) WHERE id=:id",p("id",id));
+        jdbc.update("UPDATE question SET publication_revision=publication_revision+1,archived_at=COALESCE(archived_at,now()) WHERE id=:id",p("id",id));
         audit(actor,"QUESTION_ARCHIVED",id);
     }
     @Override public String sourcePath(UUID id) { return work(id).path(); }

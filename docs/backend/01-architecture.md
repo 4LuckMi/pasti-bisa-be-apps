@@ -344,3 +344,7 @@ dan kebutuhan pool petugas memakai function question_section_available, sehingga
 taksonomi, sumber dan difficulty konsisten. View read-only menyatukan versi terbit terbaru yang valid.
 Pemilihan tetap mengutamakan exposure terlama dan pengacakan dalam kelompok; snapshot attempt tetap sumber
 utama ketika membaca soal sesi. Seluruh alur rinci dan batas format tersedia pada panduan learning API.
+
+## Upload workbook otomatis dan gambar V11
+
+Template resmi per jenis ujian dibekukan di database. Petugas tidak mengirim mapping manual pada flow utama. Import menyimpan versi template dan snapshot sheet, lalu worker memvalidasi struktur, membaca teks serta gambar anchored tanpa mengevaluasi formula atau menjalankan VBA. Gambar PNG/JPEG disimpan privat di storage/assets dan direferensikan kandidat/versi lewat ID. Save/publish terpisah; siswa hanya dapat membaca asset pada versi dalam attempt miliknya. Gambar pembahasan diblokir sampai scoring selesai. Kontrak legacy tetap ada untuk file dengan nama sheet lama, tanpa menebak subtes dari isi soal.

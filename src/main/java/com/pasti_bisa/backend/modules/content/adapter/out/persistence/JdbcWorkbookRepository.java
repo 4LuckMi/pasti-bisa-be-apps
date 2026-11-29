@@ -27,10 +27,10 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
             FROM question_set qs
             """;
     private final RowMapper<QuestionSource> sourceMapper=(r,n)->new QuestionSource(r.getObject("id",UUID.class),r.getObject("exam_type_id",UUID.class),
-            r.getString("code"),r.getInt("source_year"),r.getString("title"),r.getString("status"),r.getLong("question_count"),r.getLong("published_count"));
+            r.getString("code"),r.getInt("source_year"),r.getString("title"),r.getString("status"),r.getLong("question_count"),r.getLong("published_count"),r.getString("usage_scope"));
     @Override public PageResponse<QuestionSource> sources(SourceQuery q){
-        var params=p("type",q.examTypeId()).addValue("year",q.sourceYear()).addValue("status",q.status()).addValue("search",q.search()).addValue("offset",q.offset()).addValue("limit",q.limit());
-        String scope=" WHERE (:type::uuid IS NULL OR qs.exam_type_id=:type) AND (:year::int IS NULL OR qs.source_year=:year) AND (:status::varchar IS NULL OR qs.status=:status) AND (:search::varchar IS NULL OR position(lower(:search) in lower(qs.title||' '||qs.code))>0)";
+        var params=p("usage",q.usageScope()).addValue("type",q.examTypeId()).addValue("year",q.sourceYear()).addValue("status",q.status()).addValue("search",q.search()).addValue("offset",q.offset()).addValue("limit",q.limit());
+        String scope=" WHERE (:usage::text IS NULL OR qs.usage_scope=:usage) AND (:type::uuid IS NULL OR qs.exam_type_id=:type) AND (:year::int IS NULL OR qs.source_year=:year) AND (:status::varchar IS NULL OR qs.status=:status) AND (:search::varchar IS NULL OR position(lower(:search) in lower(qs.title||' '||qs.code))>0)";
         return new PageResponse<>(jdbc.query(SOURCE_SELECT+scope+" ORDER BY qs.source_year DESC,qs.code,qs.id LIMIT :limit OFFSET :offset",params,sourceMapper),
             jdbc.queryForObject("SELECT count(*) FROM question_set qs"+scope,params,Long.class),q.offset(),q.limit());
     }
@@ -42,8 +42,8 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
     }
     @Override public QuestionSource createSource(UUID actor,SourceRequest body){
         require(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM exam_type e JOIN exam_category c ON c.id=e.category_id WHERE e.id=:id AND e.active AND c.active)",p("id",body.examTypeId()),Boolean.class)),"INVALID_CONTENT_SCOPE","Exam type/category must be active");
-        UUID id=UUID.randomUUID();jdbc.update("INSERT INTO question_set(id,exam_type_id,code,source_year,title,created_by) VALUES(:id,:type,:code,:year,:title,:actor)",
-            p("id",id).addValue("type",body.examTypeId()).addValue("code",body.code()).addValue("year",body.sourceYear()).addValue("title",body.title().trim()).addValue("actor",actor));
+        UUID id=UUID.randomUUID();jdbc.update("INSERT INTO question_set(id,exam_type_id,code,source_year,title,created_by,usage_scope) VALUES(:id,:type,:code,:year,:title,:actor,:usage)",
+            p("id",id).addValue("type",body.examTypeId()).addValue("code",body.code()).addValue("year",body.sourceYear()).addValue("title",body.title().trim()).addValue("actor",actor).addValue("usage",body.usageScope()));
         audit(actor,"QUESTION_SOURCE_CREATED",id,body.reason());return source(id);
     }
     @Override public QuestionSource status(UUID actor,UUID id,SourceStatus body){
@@ -80,7 +80,7 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
     }
     @Override public Optional<UUID> duplicate(UUID actor,String hash,UUID source,String mappingHash){
         return jdbc.query("""
-            SELECT b.id FROM import_batch b JOIN stored_file f ON f.id=b.file_id WHERE b.input_format='XLSX'
+            SELECT b.id FROM import_batch b JOIN stored_file f ON f.id=b.file_id WHERE b.deleted_at IS NULL AND b.input_format='XLSX'
             AND b.uploader_id=:actor AND b.question_set_id=:source AND b.mapping_hash=:mapping AND f.sha256=:hash ORDER BY b.created_at,b.id LIMIT 1
             """,p("actor",actor).addValue("hash",hash).addValue("source",source).addValue("mapping",mappingHash),(r,n)->r.getObject(1,UUID.class)).stream().findFirst();
     }
@@ -92,26 +92,26 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
         }
         UUID id=UUID.randomUUID();var params=p("id",id).addValue("file",file.id()).addValue("path",file.path()).addValue("hash",file.sha256())
             .addValue("size",file.size()).addValue("actor",actor).addValue("name",file.originalName()).addValue("source",source.id()).addValue("title",source.title())
-            .addValue("year",source.sourceYear()).addValue("mapping",mappingHash);
+            .addValue("year",source.sourceYear()).addValue("mapping",mappingHash).addValue("usage",source.usageScope());
         jdbc.update("""
             INSERT INTO stored_file(id,relative_path,sha256,size_bytes,mime_type,uploaded_by,original_name,purpose)
-            VALUES(:file,:path,:hash,:size,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',:actor,:name,'IMPORT_SOURCE')
-            """,params);
+            VALUES(:file,:path,:hash,:size,:mime,:actor,:name,'IMPORT_SOURCE')
+            """,params.addValue("mime",file.originalName().toLowerCase(Locale.ROOT).endsWith(".xlsm")?"application/vnd.ms-excel.sheet.macroEnabled.12":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
         jdbc.update("""
-            INSERT INTO import_batch(id,file_id,uploader_id,question_set_id,input_format,mapping_hash,status,source_title,source_year)
-            VALUES(:id,:file,:actor,:source,'XLSX',:mapping,'QUEUED',:title,:year)
+            INSERT INTO import_batch(id,file_id,uploader_id,question_set_id,input_format,mapping_hash,status,source_title,source_year,usage_scope)
+            VALUES(:id,:file,:actor,:source,'XLSX',:mapping,'QUEUED',:title,:year,:usage)
             """,params);
         for(var mapping:metadata.sheets())jdbc.update("INSERT INTO import_sheet(batch_id,subtest_id,sheet_name) VALUES(:batch,:subtest,:name)",p("batch",id).addValue("subtest",mapping.subtestId()).addValue("name",mapping.sheetName()));
         jdbc.update("INSERT INTO job(id,type,dedup_key,payload) VALUES(gen_random_uuid(),'IMPORT_XLSX',:key,jsonb_build_object('batchId',:id::text))",p("key","import:"+id).addValue("id",id.toString()));
         audit(actor,"WORKBOOK_UPLOADED",id,"WORKBOOK_IMPORT");return id;
     }
-    @Override public WorkbookImport get(UUID id){
+    @Override public WorkbookImport get(UUID id){ ImportBatchGuard.active(jdbc,id,false);
         var sheets=jdbc.query("""
             SELECT s.*,(SELECT count(*) FROM import_candidate c WHERE c.sheet_id=s.id AND c.validation_errors<>'[]'::jsonb) AS invalid_count
             FROM import_sheet s WHERE s.batch_id=:id ORDER BY s.sheet_index NULLS LAST,s.sheet_name
             """,p("id",id),(r,n)->new WorkbookSheet(r.getObject("id",UUID.class),r.getString("sheet_name"),r.getObject("subtest_id",UUID.class),r.getObject("sheet_index",Integer.class),r.getString("status"),r.getInt("candidate_count"),r.getInt("invalid_count")));
-        return jdbc.queryForObject("SELECT b.*,j.status AS job_status FROM import_batch b LEFT JOIN job j ON j.dedup_key='import:'||b.id::text WHERE b.id=:id AND b.input_format='XLSX'",p("id",id),
-            (r,n)->new WorkbookImport(id,r.getObject("question_set_id",UUID.class),r.getObject("file_id",UUID.class),r.getString("input_format"),r.getString("status"),r.getInt("candidate_count"),r.getInt("valid_count"),r.getInt("invalid_count"),r.getString("error_code"),r.getString("job_status"),r.getTimestamp("created_at").toInstant(),sheets));
+        return jdbc.queryForObject("SELECT b.*,f.original_name,u.display_name,CASE WHEN lower(f.original_name) LIKE '%.xlsm' THEN 'XLSM' ELSE 'XLSX' END AS workbook_format,j.status AS job_status FROM import_batch b JOIN stored_file f ON f.id=b.file_id LEFT JOIN app_user u ON u.id=b.uploader_id LEFT JOIN job j ON j.dedup_key='import:'||b.id::text WHERE b.id=:id AND b.input_format='XLSX'",p("id",id),
+            (r,n)->new WorkbookImport(id,r.getObject("question_set_id",UUID.class),r.getObject("file_id",UUID.class),r.getString("workbook_format"),r.getString("status"),r.getInt("candidate_count"),r.getInt("valid_count"),r.getInt("invalid_count"),r.getString("error_code"),r.getString("job_status"),r.getTimestamp("created_at").toInstant(),sheets,r.getObject("template_version_id",UUID.class),r.getString("original_name"),new com.pasti_bisa.backend.modules.content.application.dto.UploadLifecycleDtos.UploadUploader(r.getObject("uploader_id",UUID.class),java.util.Objects.toString(r.getString("display_name"),"Akun tidak tersedia"))));
     }
     @Override public WorkbookWork work(UUID id){
         var info=get(id);var source=source(info.questionSetId());String path=jdbc.queryForObject("SELECT relative_path FROM stored_file WHERE id=:id",p("id",info.fileId()),String.class);
@@ -119,7 +119,7 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
     }
     @Override public PageResponse<WorkbookImport> imports(WorkbookQuery q){
         var params=p("source",q.questionSetId()).addValue("status",q.status()).addValue("offset",q.offset()).addValue("limit",q.limit());
-        String filter=" FROM import_batch WHERE input_format='XLSX' AND (:source::uuid IS NULL OR question_set_id=:source) AND (:status::varchar IS NULL OR status=:status)";
+        String filter=" FROM import_batch WHERE deleted_at IS NULL AND input_format='XLSX' AND (:source::uuid IS NULL OR question_set_id=:source) AND (:status::varchar IS NULL OR status=:status)";
         var values=jdbc.query("SELECT id"+filter+" ORDER BY created_at DESC,id DESC LIMIT :limit OFFSET :offset",params,(r,n)->r.getObject(1,UUID.class)).stream().map(this::get).toList();
         return new PageResponse<>(values,jdbc.queryForObject("SELECT count(*)"+filter,params,Long.class),q.offset(),q.limit());
     }
@@ -159,6 +159,8 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
                     """,p("batch",work.id()).addValue("sheet",mapped.id()).addValue("row",row.row()).addValue("code",row.code()).addValue("topic",topic).addValue("difficulty",row.difficulty())
                         .addValue("content",json.writeValueAsString(row.content())).addValue("errors",json.writeValueAsString(errors.stream().distinct().toList()))
                         .addValue("expected",baseline.immutable()));
+                for(var image:row.content().images())jdbc.update("INSERT INTO import_candidate_asset(candidate_id,file_id,target,option_code,position) SELECT id,:file,:target,:code,:position FROM import_candidate WHERE batch_id=:batch AND sheet_id=:sheet AND source_row=:row",
+                    p("batch",work.id()).addValue("sheet",mapped.id()).addValue("row",row.row()).addValue("file",image.fileId()).addValue("target",image.target()).addValue("code",image.optionCode()).addValue("position",image.position()));
             }
             jdbc.update("UPDATE import_sheet SET sheet_index=:index WHERE id=:id",p("id",mapped.id()).addValue("index",sheet.index()));
         }
@@ -178,7 +180,10 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
         return new PageResponse<>(jdbc.query(CANDIDATE+filter+" ORDER BY s.sheet_index,c.source_row,c.id LIMIT :limit OFFSET :offset",params,candidateMapper),
             jdbc.queryForObject("SELECT count(*) FROM import_candidate c"+filter,params,Long.class),offset,limit);
     }
-    private ExcelCandidate lock(UUID batch,UUID id){return jdbc.queryForObject(CANDIDATE+" WHERE c.id=:id AND c.batch_id=:batch FOR UPDATE OF c",p("id",id).addValue("batch",batch),candidateMapper);}
+    @Override public List<ExcelCandidate> candidatesByIds(UUID batch,List<UUID> ids){
+        return jdbc.query(CANDIDATE+" WHERE c.batch_id=:batch AND c.id IN (:ids) ORDER BY s.sheet_index NULLS LAST,s.sheet_name,c.source_row,c.id",p("batch",batch).addValue("ids",ids),candidateMapper);
+    }
+    private ExcelCandidate lock(UUID batch,UUID id){ImportBatchGuard.active(jdbc,batch,true);return jdbc.queryForObject(CANDIDATE+" WHERE c.id=:id AND c.batch_id=:batch FOR UPDATE OF c",p("id",id).addValue("batch",batch),candidateMapper);}
     @Override public ExcelCandidate correct(UUID actor,UUID batch,UUID id,CandidateCorrection body){
         var source=active(get(batch).questionSetId(),true);var current=lock(batch,id);
         require(current.resolvedVersionId()==null,"CANDIDATE_ALREADY_SAVED","Create a new import or question revision");content.validateScope(current.subtestId(),body.topicId());
@@ -205,7 +210,7 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
             require(Objects.equals(currentVersion,c.expectedVersionId()),"CANDIDATE_STALE","Question changed after workbook extraction; upload or review a fresh revision");
             QuestionResponse saved;
             if(currentVersion==null){
-                saved=content.createQuestion(actor,new CreateQuestionRequest(c.subtestId(),c.topicId(),source.title(),source.sourceYear(),draft),id,null);
+                saved=content.createQuestion(actor,new CreateQuestionRequest(c.subtestId(),c.topicId(),source.title(),source.sourceYear(),draft,source.usageScope()),id,null);
                 jdbc.update("INSERT INTO question_set_item(question_set_id,question_id,exam_type_id,subtest_id,source_item_code) VALUES(:source,:question,:type,:subtest,:code)",
                     p("source",source.id()).addValue("question",saved.id()).addValue("type",source.examTypeId()).addValue("subtest",c.subtestId()).addValue("code",c.sourceItemCode()));
             }else{
@@ -224,6 +229,7 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
             jdbc.update("UPDATE import_candidate SET resolved_question_id=:question,resolved_version_id=:version WHERE id=:id",p("id",id).addValue("question",saved.id()).addValue("version",saved.versionId()));
             audit(actor,"WORKBOOK_CANDIDATE_SAVED",id,body.reason());result.add(content.questionVersion(saved.id(),saved.versionId()));
         }
+        jdbc.update("UPDATE import_batch SET updated_at=now() WHERE id=:id",p("id",batch));
         return result;
     }
     private void refresh(UUID batch){
@@ -238,10 +244,32 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
             """,p("batch",batch));
     }
     private static boolean sameContent(QuestionContent a,QuestionContent b){
-        if(!Objects.equals(a.stemText(),b.stemText())||!Objects.equals(a.explanation(),b.explanation())||a.shuffleAllowed()!=b.shuffleAllowed()||a.options().size()!=b.options().size())return false;
+        if(!a.answerType().equals(b.answerType())||!a.images().equals(b.images())||!Objects.equals(a.stemText(),b.stemText())||!Objects.equals(a.explanation(),b.explanation())||a.shuffleAllowed()!=b.shuffleAllowed()||a.options().size()!=b.options().size())return false;
         for(int n=0;n<a.options().size();n++){
             var x=a.options().get(n);var y=b.options().get(n);
-            if(!x.code().equals(y.code())||!x.text().equals(y.text())||x.correct()!=y.correct()||x.weight().compareTo(y.weight())!=0)return false;
+            if(!x.code().equals(y.code())||!Objects.equals(x.text(),y.text())||x.correct()!=y.correct()||x.weight().compareTo(y.weight())!=0)return false;
         }return true;
+    }
+    @Override public KeyRefreshReport refreshAnswerKeys(UUID actor,UUID batch,List<ParsedSheet> parsed,String reason){
+        ImportBatchGuard.active(jdbc,batch,true);var info=get(batch);active(info.questionSetId(),true);
+        require(List.of("READY","NEEDS_INPUT").contains(info.status()),"IMPORT_NOT_REVIEWABLE","Wait until import processing has finished");
+        int updated=0,unchanged=0,saved=0,edited=0;
+        for(var sheet:parsed)for(var row:sheet.rows()){
+            var ids=jdbc.query("SELECT c.id FROM import_candidate c JOIN import_sheet s ON s.id=c.sheet_id WHERE c.batch_id=:batch AND s.sheet_name=:sheet AND c.source_row=:row",p("batch",batch).addValue("sheet",sheet.name()).addValue("row",row.row()),(r,n)->r.getObject(1,UUID.class));
+            if(ids.isEmpty())continue;var current=lock(batch,ids.getFirst());
+            if(current.resolvedQuestionId()!=null){saved++;continue;}
+            if(current.draftContent()!=null||!current.sourceItemCode().equals(row.code())){edited++;continue;}
+            var original=current.extractedContent();
+            if(original==null){unchanged++;continue;}
+            var options=original.options().isEmpty()?row.content().options():original.options().stream().map(o->{var key=row.content().options().stream().filter(n->n.code().equals(o.code())).findFirst();return key.map(k->new OptionDraft(o.code(),o.text(),k.correct(),k.weight())).orElse(o);}).toList();
+            var content=new QuestionContent(original.stemText(),options,original.explanation(),original.shuffleAllowed(),original.images(),row.content().answerType());
+            var errors=new java.util.LinkedHashSet<>(current.validationErrors());
+            errors.removeAll(List.of("INVALID_ANSWER_KEY","ANSWER_KEY_MISSING_OR_AMBIGUOUS","OPTIONS_INCOMPLETE"));
+            errors.addAll(row.errors());errors.addAll(QuestionValidator.publicationErrors(content.toDomain()));
+            if(content.equals(original)&&new HashSet<>(current.validationErrors()).equals(errors)){unchanged++;continue;}
+            jdbc.update("UPDATE import_candidate SET extracted_content=:content::jsonb,validation_errors=:errors::jsonb WHERE id=:id",p("id",current.id()).addValue("content",json.writeValueAsString(content)).addValue("errors",json.writeValueAsString(List.copyOf(errors))));updated++;
+        }
+        refresh(batch);audit(actor,"WORKBOOK_KEYS_REFRESHED",batch,reason);
+        return new KeyRefreshReport(batch,updated,unchanged,saved,edited);
     }
 }

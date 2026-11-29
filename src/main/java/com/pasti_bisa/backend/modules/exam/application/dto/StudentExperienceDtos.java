@@ -55,10 +55,15 @@ public final class StudentExperienceDtos {
     public record ScorePoint(UUID attemptId,Instant completedAt,BigDecimal score) {}
     public record ScoreGroup(UUID examTypeId,String examType,String policyVersion,long count,BigDecimal average,
             List<ScorePoint> trend) {}
+    public record DailyGoal(int targetQuestions,int answeredQuestions,boolean completed) {}
+    public record WeeklyGoal(int targetSessions,int completedSessions,LocalDate periodStart,LocalDate periodEnd,boolean completed) {}
+    public record PointsSummary(int balance,Instant updatedAt) {}
+    public record Recommendation(String resourceType,UUID resourceId,String title,String reasonCode,String reasonLabel) {}
     @io.swagger.v3.oas.annotations.media.Schema(name="StudentDashboard")
     public record Dashboard(String category,String mode,long totalTryouts,long totalPractices,long completed,
             long elapsedSeconds,int currentStreakDays,List<ScoreGroup> scoreGroups,List<HistoryEntry> recentActivity,
-            StudentLearningDtos.QuotaResponse quota,Membership membership) {}
+            StudentLearningDtos.QuotaResponse quota,Membership membership,DailyGoal dailyGoal,WeeklyGoal weeklyGoal,
+            PointsSummary points,Recommendation recommendation) {}
     public record Benefits(boolean fullLeaderboard) {}
     public record Plan(UUID id,String code,String familyCode,int revision,String name,int months,
             long amountMinor,String currency,Benefits benefits) {}
@@ -67,13 +72,14 @@ public final class StudentExperienceDtos {
             Benefits benefits,int leaderboardPreviewLimit,int dailyTryoutLimit) {}
     public record TryoutCard(UUID id,String code,String title,String category,UUID examTypeId,String examType,
             UUID blueprintVersionId,int durationSeconds,int questionCount,boolean ready,long attemptCount,
-            BigDecimal latestScore,Instant latestCompletedAt) {}
+            BigDecimal latestScore,Instant latestCompletedAt,Integer packageNumber,Integer editionYear,String description) {}
     public record TopicCard(UUID id,String topic,UUID subtestId,String subtestCode,String subtest,
             UUID examTypeId,String examType,String category,long questionCount,boolean ready) {}
     public record Cohort(UUID id,String title,String category,UUID examTypeId,UUID formId,UUID scoringPolicyId,
             Instant periodStart,Instant periodEnd,String attemptPolicy,boolean ended) {}
     public record RankingEntry(int rank,String displayName,BigDecimal totalScore,String targetKind,
-            String targetInstitution,String targetProgram,boolean currentUser) {}
+            String targetInstitution,String targetProgram,boolean currentUser,Integer previousRank,Integer rankDelta,
+            BigDecimal previousTotalScore,BigDecimal scoreDelta,Instant comparisonAt) {}
     public record Rankings(Cohort cohort,String accessTier,boolean leaderboardOptIn,long totalParticipants,
             long accessibleTotal,int offset,int limit,List<RankingEntry> items,RankingEntry ownRank) {}
     private static String normalize(String value){return value==null||value.isBlank()?null:value.trim().toUpperCase(java.util.Locale.ROOT);}

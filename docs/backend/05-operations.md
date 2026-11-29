@@ -133,12 +133,13 @@ Untuk akun password existing, gunakan `PUT /admin/users/{id}/roles`. User type d
 
 ### Menjalankan endpoint internal
 
-Saat ini ada **39 operasi petugas** yang dijaga role QUESTION_STAFF pada `/api/v1/staff/**`:
+Saat ini ada **48 operasi petugas** yang dijaga role QUESTION_STAFF pada `/api/v1/staff/**`:
 
 | Controller | Operasi | Cakupan |
 |---|---:|---|
 | ContentController | 14 | Taxonomy read, upload/status/sumber PDF, review kandidat, save, master/detail/versi/publish/arsip |
 | QuestionBankController | 11 | Dashboard, filter bank soal, versi/detail, draft/revision, history/retry/bulk save, audit, stok pool |
+| StaffRevisionController | 5 | Publikasi/read revision, unpublish, republish, antrean tindakan, retry workbook |
 | WorkbookImportController | 14 | Sumber jenis/tahun dan item, status, mapping/template Excel, upload/list/status, review/koreksi/save kandidat |
 
 Kontrak request/response tiap operasi tersedia pada [referensi API](03-api-reference.md) dan collection Postman.
@@ -242,3 +243,82 @@ Pasang library pada renderRoot jika belum tersedia. target/ diabaikan Git. Jika 
 macet setelah ruang tersedia, ikuti [panduan disk WSL Microsoft](https://learn.microsoft.com/en-us/windows/wsl/disk-space).
 Penghentian seluruh WSL juga memutus distribusi Linux lain yang berjalan; simpan pekerjaan dan pastikan
 persetujuan pemilik proses sebelum melakukannya. Reset/format/delete volume bukan langkah diagnosis awal.
+
+
+## Revisi bank soal V10
+
+1. Login petugas, ambil CSRF. Sumber Excel baru wajib usageScope=PRACTICE/TRYOUT/BOTH.
+2. Upload XLSX, poll status, lalu review kandidat menggunakan sheetId, validationStatus dan saveStatus.
+3. summary kandidat mengikuti batch/sheet; total mengikuti semua filter. Save tetap atomik, tidak otomatis publish.
+4. Untuk menarik soal, GET /staff/questions/{id}/publication lalu POST /unpublish dengan expectedPublishedVersionId, expectedRevision dan reason.
+5. Untuk menerbitkan kembali, baca publication terbaru lalu POST /republish dengan baseline tersebut. Normal /publish tidak dapat melewati penarikan.
+6. Antrean GET /staff/action-queue mendukung actionCode dan pagination. Satu impor muncul sekali menurut prioritas gagal, invalid, kemudian belum disimpan; draft terbaru muncul terpisah.
+7. POST /staff/workbook-imports/{id}/retry hanya untuk kegagalan ekstraksi sementara tanpa kandidat existing. File invalid/unsupported perlu upload ulang. Jalur retry lama memakai penjagaan yang sama.
+
+Jalankan docker compose up --build -d untuk memakai kode dan migration terbaru. V10 dijalankan Flyway otomatis; tidak perlu menghapus volume.
+Field usageScope pada endpoint PDF/manual opsional demi kompatibilitas, default BOTH. Klien baru harus mengirim tujuan eksplisit.
+Tujuan master/sumber tidak dapat diubah setelah dibuat; klasifikasi ulang legacy BOTH dilakukan melalui sumber/master baru, bukan SQL massal.
+affectedBlueprintCount adalah jumlah paket aktif yang cocok dengan lingkup/subtes/topic/year/sumber, bukan jumlah yang pasti gagal readiness.
+Pada V11 format MCQ menerima XLSX/XLSM dan gambar PNG/JPEG anchored. VBA tidak dijalankan; OLE, rich in-cell image dan essay belum didukung. File asli diteruskan tanpa mengganti ekstensi.
+
+Postman: folder Question staff - publication and action queue menambahkan GET state, unpublish, republish, retry dan filter kandidat.
+Laporan tes lokal ada di target/staff-revision-tests-final.log. Tidak ada credential baru dalam collection publik.
+
+
+## Template otomatis dan gambar V11
+
+Alur utama: pilih jenis ujian → unduh template resmi → isi teks/gambar → upload → review → save draft → publish.
+GET /staff/workbook-templates?examTypeId=... mengembalikan versi dan urutan sheet. GET /staff/workbook-templates/{id}/download mengunduh XLSX.
+POST /staff/workbook-imports menerima file XLSX/XLSM dan metadata {examTypeId,templateVersionId,sourceYear,sourceTitle,usageScope}.
+Untuk revisi, questionSetId boleh ditambahkan bila metadata sama; jangan kirim sheets bersama templateVersionId.
+Identitas sumber otomatis memakai jenis, tahun, scope dan judul yang dipangkas spasinya; judul berbeda berarti sumber berbeda.
+Mapping legacy questionSetId+sheets tetap tersedia untuk file lama; nama sheet yang tidak cocok tidak ditebak oleh alur template resmi.
+
+Tempel PNG/JPEG sebagai gambar Excel biasa pada sel question_text/question_image, option_a sampai option_e, atau explanation/explanation_image.
+Anchor harus pada baris data soal yang sama, bukan header atau baris kosong. Sel bisa berisi teks sekaligus gambar atau gambar saja.
+Gambar identik dalam satu sheet memakai satu file privat dan beberapa referensi posisi. Maksimum 20 gambar per soal, 500 per workbook, 4 MiB dan 16 megapiksel per gambar; expanded workbook tetap maksimum 16 MiB.
+VBA dipertahankan dalam file asli tetapi tidak dijalankan. Formula menjadi error review; OLE, ActiveX, external references, in-cell rich images, SVG dan format non-PNG/JPEG ditolak.
+QuestionContent.images memuat fileId,target,optionCode,position. GET /staff/assets/{fileId} dipakai petugas untuk preview privat.
+Respons soal sesi memuat images dengan assetId dan URL milik sesi; stem/option.content.assetIds tetap ada untuk kompatibilitas.
+Gambar pembahasan tidak dikirim dan tidak dapat diunduh siswa sebelum scoring selesai. Asset dari attempt orang lain menghasilkan 404.
+
+Pada verifikasi awal V11, contoh XLSM pengguna terbaca read-only: 160 baris, 52 penempatan, 23 gambar unik. Saat itu 94 baris perlu review. Setelah V13, 50 kunci multi-jawaban diterima, sehingga tersisa 44 baris benar-salah dengan opsi belum terstruktur. Tidak ada OCR/tebakan opsi atau kunci otomatis.
+Tes eksternal dijalankan eksplisit dengan WORKBOOK_SAMPLE; suite standar tidak memerlukan file pribadi pengguna.
+FE upload/review/sesi dan allowlist proxy telah diselaraskan. Postman memakai folder Question staff - automatic template upload and images.
+
+
+## Standar SNBT V12
+
+Jenis ujian UTBK-SNBT (7 Subtes), code SNBT di kategori UTBK, memiliki template tetap dengan urutan PU, PPU, PBM, PK, LBI, LBE, PM.
+Template ini disediakan migration, bukan mengikuti urutan alfabet saat GET pertama; referensi subtes dan posisi dibekukan setelah PUBLISHED.
+Daftar kandidat workbook juga diurutkan mengikuti sheet_index, kemudian nomor baris, bukan UUID acak sheet.
+File contoh TO9 memakai 30/20/20/20/30/20/20 soal per sheet sesuai blok sumber. SourceItemCode mempertahankan nomor global 1–160.
+legacy_score adalah kolom kompatibilitas opsional yang diterima parser untuk mempertahankan nilai asli. Jangan menambah sheet panduan ke file impor.
+Source, teks, opsi, kunci, pembahasan, bobot dan hash 52 penempatan gambar sudah dibandingkan melalui tes file read-only.
+Pada V12 terdapat 94 baris perlu review; V13 menambahkan dukungan kunci multi-jawaban eksplisit sehingga tersisa 44 baris benar-salah yang belum memiliki opsi terstruktur.
+
+## V13: kunci dan jawaban jamak
+
+Kunci Excel eksplisit seperti `B, C, D` dipetakan ke `MULTIPLE_CHOICE`; satu huruf menjadi `SINGLE_CHOICE`. Tidak menyimpulkan kunci dari pembahasan. Opsi tetap 2–5 kode A–E. Format matriks benar-salah belum didukung.
+
+`question_version.answer_type` mengikuti versi konten. `answer_selection` menyimpan himpunan UUID opsi per `attempt_item`, dengan FK ke `answer` dan `question_option`. Trigger menjaga versi snapshot, batas satu opsi untuk single, dan menutup perubahan setelah sesi berakhir. Jawaban tunggal lama dibackfill; `selected_option_id` dipertahankan untuk kompatibilitas single.
+
+API baca soal mengirim `answerType` dan `selectedOptionIds`. Autosave multi mengirim `selectedOptionIds`, `flagged`, `expectedRevision`; jangan mengirim legacy `selectedOptionId` bersamaan. Daftar kosong menghapus pilihan. BINARY memakai kecocokan himpunan penuh, tanpa nilai parsial; pool OPTION_WEIGHT mengecualikan multi-jawaban. Kunci dan gambar pembahasan tetap tertutup sampai hasil siap.
+
+Petugas dapat memakai `POST /api/v1/staff/workbook-imports/{id}/refresh-answer-keys` dengan alasan untuk membaca ulang kunci file asli. Teks/gambar dipertahankan; kandidat yang diedit/disimpan dilewati, tidak otomatis publish. Tombol FE: **Baca ulang kunci Excel**.
+
+Verifikasi file TO9: 160 kandidat, **116 valid dan 44 invalid** setelah 50 kunci multi dipulihkan. Kandidat PU pertama memiliki kunci B, C, D. 44 lainnya memerlukan dukungan matriks benar-salah/opsi terstruktur. Pengujian backend 56 lulus; frontend typecheck dan 81 tes lulus.
+
+## Tempat sampah unggahan V14
+
+Halaman **Riwayat Unggahan** menyediakan **Hapus unggahan**, **Tempat sampah**, dan **Pulihkan unggahan**. Nama file, sumber, tanggal WIB dan nama pengunggah berasal dari backend. FE memakai `GET /api/v1/staff/upload-history` dengan filter `format=PDF|EXCEL`, `status`, `trashed`, `offset`, `limit`; endpoint riwayat legacy tetap tersedia dan mengecualikan tempat sampah.
+
+Mutasi PDF: `POST /api/v1/staff/imports/{id}/trash` atau `/restore`. Excel: `POST /api/v1/staff/workbook-imports/{id}/trash` atau `/restore`. Body `{expectedRevision,reason}` wajib, bersama session dan CSRF. Response `UploadHistoryItem` memuat revision/permissions terbaru. Petugas hanya unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua melalui endpoint ini tanpa mendapat akses umum ke kunci/file staff.
+
+Batch harus READY/NEEDS_INPUT/FAILED dan job SUCCEEDED/FAILED. QUEUED/PROCESSING/RETRY_WAIT, lease atau transaksi bersamaan ditolak 409 IMPORT_BUSY. Revision stale ditolak IMPORT_STALE. Pengulangan dengan revision lama juga ditolak. Pembacaan dan mutasi kandidat/file sumber batch terbuang menghasilkan 410 IMPORT_TRASHED, termasuk retry job lewat admin. Restore ditolak ACTIVE_UPLOAD_EXISTS bila file identik sudah diunggah ulang dalam lingkup yang sama.
+
+`import_batch` menambah deleted_at, deleted_by, delete_reason dan revision. Trigger menambah revision pada perubahan batch; koreksi dan simpan kandidat juga memperbarui batch. Mutasi mengunci batch/job tanpa menunggu serta mencatat actor, alasan, waktu dan requestId dalam audit. Soft delete tidak mengubah status ekstraksi. Batch terbuang dikeluarkan dari daftar aktif, statistik impor dan antrean tindakan; master draft yang telah dibuat tetap dapat masuk antrean review master.
+
+Master soal, seluruh versi, koleksi sumber, relasi provenance, gambar terpakai, blueprint, snapshot sesi, jawaban dan hasil tidak dihapus. Preview gambar staging terbuang ditutup kecuali file tersebut masih digunakan master. Upload ulang tidak memakai batch yang berada di tempat sampah.
+
+**Batas implementasi:** belum ada purge fisik, penghapusan master, penjadwalan retensi, atau kedaluwarsa restore. Data masih tersimpan di database/storage sampai fitur purge berbasis pemeriksaan referensi dibuat. Usulan retensi 30 hari belum diaktifkan. Tidak ada pembersihan massal unggahan pengguna.

@@ -1,5 +1,6 @@
 HELP.md
 target/
+outputs/
 storage/
 .env
 .env.*

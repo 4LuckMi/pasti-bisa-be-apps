@@ -162,6 +162,8 @@ public class JdbcAdministrationRepository implements AdministrationRepository {
         var job=jdbc.queryForObject("SELECT * FROM job WHERE id=:id FOR UPDATE",p("id",id),jobMapper);
         if(!job.status().equals("FAILED")) throw new BusinessException(409,"JOB_NOT_RETRYABLE","Only failed jobs can be manually retried");
         if(!List.of("IMPORT_PDF","IMPORT_XLSX","SCORE_ATTEMPT").contains(job.type())) throw new BusinessException(409,"UNSUPPORTED_JOB_TYPE","This job type cannot be retried here");
+        if(job.type().startsWith("IMPORT_")&&Boolean.TRUE.equals(jdbc.queryForObject("SELECT deleted_at IS NOT NULL FROM import_batch WHERE id=(SELECT (payload->>'batchId')::uuid FROM job WHERE id=:id) FOR UPDATE",p("id",id),Boolean.class)))
+            throw new BusinessException(410,"IMPORT_TRASHED","Restore the upload before retrying its job");
         jdbc.update("UPDATE job SET status='QUEUED',retry_count=0,lease_token=NULL,lease_until=NULL,lease_owner=NULL,last_error=NULL,run_after=now() WHERE id=:id",p("id",id));
         if(job.type().startsWith("IMPORT_")) jdbc.update("UPDATE import_batch SET status='QUEUED',error_code=NULL,updated_at=now() WHERE id=(SELECT (payload->>'batchId')::uuid FROM job WHERE id=:id)",p("id",id));
         if(job.type().equals("IMPORT_XLSX"))jdbc.update("UPDATE import_sheet SET status='QUEUED' WHERE status='FAILED' AND batch_id=(SELECT (payload->>'batchId')::uuid FROM job WHERE id=:id)",p("id",id));
@@ -188,7 +190,7 @@ public class JdbcAdministrationRepository implements AdministrationRepository {
         return new Dashboard(Instant.now(),from,to,count("SELECT count(*) FROM app_user WHERE status='ACTIVE'",p),count("SELECT count(*) FROM app_user WHERE created_at>=:from AND created_at<:to",p),
             count("SELECT count(*) FROM attempt WHERE status='COMPLETED' AND finalized_at>=:from AND finalized_at<:to",p),
             count("SELECT count(*) FROM question q WHERE archived_at IS NULL AND EXISTS(SELECT 1 FROM question_version v WHERE v.question_id=q.id AND v.status='PUBLISHED')",p),
-            count("SELECT count(*) FROM job WHERE status='FAILED'",p),count("SELECT count(*) FROM import_batch WHERE status IN ('QUEUED','NEEDS_INPUT','FAILED')",p),
+            count("SELECT count(*) FROM job WHERE status='FAILED'",p),count("SELECT count(*) FROM import_batch WHERE deleted_at IS NULL AND status IN ('QUEUED','NEEDS_INPUT','FAILED')",p),
             count("SELECT count(*) FROM stored_file",p),count("SELECT COALESCE(sum(size_bytes),0) FROM stored_file",p),revenue,false);
     }
     @Override public void recordAudit(UUID actor,String action,String entityType,UUID id,String reason,String requestId,Object before,Object after) {

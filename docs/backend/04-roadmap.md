@@ -10,7 +10,7 @@ pada seluruh skenario produksi, seluruh format PDF atau seluruh provider ekstern
 | Area | Implementasi | Bukti/acuan |
 |---|---|---|
 | Runtime | Java 25, Spring Boot, PostgreSQL, Docker API/worker | Dockerfile, compose.yaml |
-| Migrasi | Flyway V1–V9, 45 tabel dan view pool; FK scope sumber/sheet/master serta snapshot immutable | Migration dan metadata dictionary |
+| Migrasi | Flyway V1–V14, 50 tabel dan view pool; FK scope sumber/sheet/master serta snapshot immutable | Migration dan metadata dictionary |
 | Identity password | Register/login, BCrypt, session, logout, profil | IdentityController dan service/repository |
 | Google SSO | OIDC provider, email verified, provisioning/linking | PastiSiapOidcUserService, OAuthAccountProvisioningService |
 | Tipe dan role | SISWA default, CUSTOMER/QUESTION_STAFF/PLATFORM_ADMIN | V4, user_role dan method security |
@@ -48,7 +48,7 @@ pada seluruh skenario produksi, seluruh format PDF atau seluruh provider ekstern
 | Admin | 42 endpoint akun/produk/operasi termasuk metadata sumber soal | Integrasi FE, MFA/invitation email, provider rekonsiliasi/refund dan regrade/cohort |
 | Petugas | Upload, kandidat, master, pencarian, versi dan retry | Integrasi FE endpoint baru, retry per halaman dan lampiran kunci terpisah |
 | Refund | Kasus idempoten PENDING_PROVIDER dan guard nominal/order | Eksekusi provider, signature/callback dan transisi sukses terverifikasi |
-| Asset soal | Relasi question_asset dan baca file privat per attempt | Upload/attach asset gambar baru serta authoring rich content |
+| Asset soal | Ekstraksi PNG/JPEG dari workbook, relasi kandidat/versi, preview privat dan akses per attempt | Upload asset lepas, OLE, in-cell rich image dan authoring rich content |
 | Reset/verifikasi email | Tabel token | Endpoint, pengiriman email, konsumsi token dan expiry flow |
 | Audit | Sebagian mutasi konten menulis audit_event | Audit seluruh auth/koreksi/perubahan sensitif dan UI audit |
 | Google login | Logic dan konfigurasi provider, redirect tersedia | Uji callback/consent end-to-end dengan akun Google dan domain deployment yang dipilih |
@@ -82,7 +82,7 @@ Ini rencana teknis untuk direview, bukan fitur yang sudah aktif atau janji jadwa
 - Beberapa endpoint void mengembalikan 200 body kosong; logout 204. Jangan memaksakan envelope baru tanpa review.
 - `GET .../attempts/active` tanpa sesi memberi 200 body kosong. UI harus menangani respons kosong.
 - Stok `ready` katalog masih global; endpoint start tetap sumber keputusan final bagi pengguna.
-- Bank soal saat ini mewajibkan tepat satu opsi correct; variasi multi-answer/essay belum didukung.
+- Bank soal mendukung SINGLE_CHOICE dan MULTIPLE_CHOICE. Matriks benar-salah dan essay belum didukung; multi-jawaban hanya penilaian BINARY exact-set.
 - `shuffleAllowed` dan `OptionDraft.correct` sebaiknya dikirim eksplisit karena merupakan primitive boolean request.
 - Read API lama belum seluruhnya memakai guard role CUSTOMER. Pencabutan sesi karena status/role sudah
   diterapkan; penyamaan izin per operasi dan kebijakan penanganan ujian akun suspended tetap perlu review produk.
@@ -92,7 +92,7 @@ Ini rencana teknis untuk direview, bukan fitur yang sudah aktif atau janji jadwa
 
 ## Bukti pengujian dan batasnya
 
-Suite terisolasi terbaru: **46 tests passed, 0 failure/error/skip** pada PostgreSQL
+Suite terisolasi terbaru: **60 tests passed, 0 failure/error/skip** pada PostgreSQL
 terpisah, termasuk OCR Tesseract nyata. Mencakup parser/scoring, DTO, logging/CSRF, file limits/path, migrasi,
 concurrent idempotent start, kuota, revision, ownership, timeout, import/publish, immutable version dan lease lama.
 Smoke Docker API+worker juga menyelesaikan practice sampai COMPLETED dengan quota tryout tetap nol.
@@ -119,13 +119,15 @@ upload identik idempoten, save/revisi mempertahankan jumlah master, stale bulk s
 master dapat dipakai dua sumber, sumber blueprint terbit immutable, alokasi EASY/MEDIUM terpenuhi,
 NEVER_SEEN menghasilkan dua sesi tanpa master berulang, snapshot sesi lama tetap sama, dan workbook rusak
 berhenti FAILED tanpa lima percobaan otomatis. Setelah perubahan terakhir delapan tes ini dijalankan ulang
-dan lulus. Excel kaya gambar/objek serta format essay/multi-answer belum didukung.
+dan lulus. V11 menambahkan PNG/JPEG anchored dan XLSM; OLE, in-cell rich images, essay/multi-answer tetap belum didukung.
 
 Empat tes akun dummy memverifikasi login password admin/petugas dengan userType INTERNAL dan role tepat,
 akses silang ditolak 403, seed ulang tidak mengganti hash/auth_revision, password salah tidak mereset akun,
 status/role yang diubah tidak dipulihkan diam-diam, serta bentrok email CUSTOMER tidak diberi role internal
 dan membatalkan seluruh transaksi seed. Akun hanya dibuat oleh tool development eksplisit; normal startup tidak memuatnya.
 
-Cakupan petugas saat ini **39 operasi**. Alur PDF/bank soal sudah dipakai FE; UI Excel masih perlu dihubungkan
-ke API workbook baru. Upload asset/gambar terstruktur, retry per halaman, dan variasi essay/multi-answer
-tetap pekerjaan lanjutan, sehingga cakupan ini tidak berarti seluruh fitur bank soal masa depan sudah selesai.
+Cakupan petugas saat ini **48 operasi**. FE sudah memakai template upload otomatis, preview gambar dan akses gambar pada sesi/review siswa. Retry per halaman, upload asset lepas dan essay/multi-answer tetap pekerjaan lanjutan.
+
+Dua tes integrasi gambar/template menambah suite menjadi 52 lulus. Mencakup sumber otomatis dan dedupe, template frozen meskipun taxonomy bertambah, urutan sheet salah, gambar soal/opsi/pembahasan, preview privat, ownership 404, penutupan pembahasan sebelum scoring, dan gambar snapshot setelah versi baru. Tes file pengguna terpisah lulus; FE typecheck serta 76 tes lulus. Tidak berarti semua format drawing Excel atau semua jenis jawaban sudah didukung.
+
+Tempat sampah V14: riwayat terpadu, identitas pengunggah, izin pemilik/admin, soft delete/restore, audit, proteksi worker/CSRF/revision, dan master/sesi tetap. Purge fisik/retensi serta hapus master masih pekerjaan lanjutan. FE typecheck dan 83 tes lulus.

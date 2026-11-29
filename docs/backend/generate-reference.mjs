@@ -5,6 +5,10 @@ import {fileURLToPath} from 'node:url';
 import {extendInternalReference} from './internal-reference.mjs';
 import {extendStudentReference} from './student-reference.mjs';
 import {extendWorkbookReference} from './workbook-reference.mjs';
+import {extendStaffRevisionReference} from './staff-revision-reference.mjs';
+import {extendTemplateImageReference} from './template-image-reference.mjs';
+import {extendMultipleAnswerReference} from './multiple-answer-reference.mjs';
+import {extendUploadTrashReference} from './upload-trash-reference.mjs';
 const dir=path.dirname(fileURLToPath(import.meta.url));
 const read=name=>JSON.parse(fs.readFileSync(path.join(dir,name),'utf8').replace(/^\uFEFF/,''));
 const write=(name,value)=>fs.writeFileSync(path.join(dir,name),value+'\n');
@@ -117,7 +121,7 @@ add('GET','/api-docs','OpenAPI runtime','OAuth dan infrastruktur','public',null,
 
 const raw=read('openapi-runtime.json');
 const spec=clone(raw);
-spec.info={title:'PastiSiap Backend - documented implementation',version:'2026-11-21',description:'Kontrak berdasarkan source dan runtime V9; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan.'};
+spec.info={title:'PastiSiap Backend - documented implementation',version:'2026-11-22',description:'Kontrak berdasarkan source dan runtime V14; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan.'};
 spec.servers=[{url:'http://localhost:8080',description:'Docker development'}];
 spec.components??={};spec.components.schemas??={};
 const schemas=spec.components.schemas;
@@ -144,7 +148,11 @@ schemas.UpdateStudentProfileRequest.properties.targetCategory.enum=['UTBK','CPNS
 extendStudentReference({schemas,examples:e,add,existing:endpoints});
 extendInternalReference({raw,schemas,examples:e,add,existing:endpoints});
 extendWorkbookReference({schemas,examples:e,add,existing:endpoints});
-const authNames={public:'Publik',session:'Session login',customer:'Session + role CUSTOMER',staff:'Session + role QUESTION_STAFF',admin:'Session + role PLATFORM_ADMIN',csrf:'Session CSRF; tidak memerlukan autentikasi aktif untuk menghapus session'};
+extendStaffRevisionReference({schemas,examples:e,add,existing:endpoints});
+extendTemplateImageReference({schemas,examples:e,add,existing:endpoints});
+extendMultipleAnswerReference({schemas,examples:e,add,existing:endpoints});
+extendUploadTrashReference({schemas,examples:e,add,existing:endpoints});
+const authNames={public:'Publik',session:'Session login',customer:'Session + role CUSTOMER',staffAdmin:'Session + role QUESTION_STAFF atau PLATFORM_ADMIN',staff:'Session + role QUESTION_STAFF',admin:'Session + role PLATFORM_ADMIN',csrf:'Session CSRF; tidak memerlukan autentikasi aktif untuk menghapus session'};
 function opKey(ep){return ep.method.toUpperCase()+' '+ep.path;}
 const expected=new Set();
 for(const [url,methods] of Object.entries(raw.paths)) for(const method of ['get','post','put','patch','delete']) if(methods[method]) expected.add(method.toUpperCase()+' '+url);
@@ -154,7 +162,7 @@ for(const ep of endpoints) {
  spec.paths[ep.path]??={};
  const op=spec.paths[ep.path][ep.method]??={operationId:'documented_'+ep.method+'_'+ep.path.replace(/\W+/g,'_')};
  op.summary=ep.title;op.description=[ep.description,...(ep.notes??[])].join('\n\n');op.tags=[ep.group];
- op.security=['session','customer','staff','admin'].includes(ep.auth)?[{SessionCookie:[]}]:[];
+ op.security=['session','customer','staff','staffAdmin','admin'].includes(ep.auth)?[{SessionCookie:[]}]:[];
  op['x-access-policy']=authNames[ep.auth];
  op.parameters=(op.parameters??[]).filter(p=>p.name!=='query');
  if(ep.category)op.parameters.push({name:'category',in:'query',required:false,schema:{type:'string'},description:'Kode kategori; contoh UTBK. Opsional, bukan object query.'});
@@ -172,8 +180,8 @@ for(const ep of endpoints) {
  op.responses={[ep.status]:response};
  const statuses=new Set(ep.path.startsWith('/api/')?[500]:[]);
  if(ep.request||ep.multipart)statuses.add(400);
- if(['session','customer','staff','admin'].includes(ep.auth)&&ep.path.startsWith('/api/'))statuses.add(401);
- if(['customer','staff','admin'].includes(ep.auth)||['post','put','patch','delete'].includes(ep.method))statuses.add(403);
+ if(['session','customer','staff','staffAdmin','admin'].includes(ep.auth)&&ep.path.startsWith('/api/'))statuses.add(401);
+ if(['customer','staff','staffAdmin','admin'].includes(ep.auth)||['post','put','patch','delete'].includes(ep.method))statuses.add(403);
  if(op.parameters.some(p=>p.in==='path')&&!ep.redirect)statuses.add(404);
  for(const error of ep.errors??[])statuses.add(Number(error.slice(0,3)));
  for(const status of statuses)if(status!==ep.status)op.responses[status]={description:'Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda',content:{'application/json':{schema:ref('ApiError')}}};
@@ -281,7 +289,7 @@ for(const [index,ep] of endpoints.entries()) {
  for(const note of ep.notes??[])api.push('- '+note);
  if(ep.notes?.length)api.push('');
  api.push('#### Error/kondisi yang perlu ditangani','');
- if(['session','customer','staff','admin'].includes(ep.auth)&&ep.path.startsWith('/api/'))api.push('- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.');
+ if(['session','customer','staff','staffAdmin','admin'].includes(ep.auth)&&ep.path.startsWith('/api/'))api.push('- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.');
  if(params.some(p=>p.in==='path')&&!ep.redirect)api.push('- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.');
  if(ep.request||ep.multipart)api.push('- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.');
  for(const error of ep.errors??[])api.push('- '+error+'.');
@@ -318,13 +326,18 @@ const purposes={
  subscription:['Read/revoke admin','Interval langganan dan pencabutan grant; belum purchase/grant workflow.'],plan:['Admin terversi','Keluarga harga/manfaat immutable dan revisi penjualan.'],purchase_order:['Read admin + schema','Snapshot order; checkout/gateway belum tersedia.'],payment_event:['Read admin + schema','Metadata provider tersensor; verifikasi signature mendatang.'],refund_request:['Kasus operasional','Permintaan idempoten PENDING_PROVIDER; tidak memindahkan uang.'],entitlement_grant:['Read/revoke admin','Grant order; creation/payment workflow belum ada.'],exam_form:['Schema saja','Form tetap untuk cohort sebanding mendatang.'],exam_form_item:['Schema saja','Daftar soal/posisi form tetap.'],leaderboard_cohort:['Read + schema','Definisi cohort; belum admin/provisioning flow.'],leaderboard_entry:['Read + schema','Peringkat yang bisa dibaca; ranking worker belum dibuat.'],password_reset_token:['Schema saja','Hash/expiry token; endpoint/mail belum ada.'],email_verification_token:['Schema saja','Hash/expiry token; endpoint/mail belum ada.']};
 const columnNotes={id:'UUID identitas record.',user_id:'FK pemilik/pengguna.',email:'Email tampil/input akun.',email_canonical:'Email normalized untuk lookup unik.',password_hash:'Hash BCrypt; rahasia, boleh NULL untuk SSO.',user_type:'Tipe produk, default SISWA.',role_code:'CUSTOMER / QUESTION_STAFF / PLATFORM_ADMIN.',provider_subject:'Subject stabil provider OAuth; bagian primary key bersama provider.',relative_path:'Lokasi relatif dalam storage privat, bukan URL publik.',sha256:'Checksum isi file, 64 karakter hex.',purpose:'Jenis file/asset; IMPORT_SOURCE tidak boleh dibaca sebagai asset siswa.',stem:'JSONB konten versi, lazimnya {text:...}.',content:'JSONB isi opsi, lazimnya {text:...}.',correct_key:'Kunci opsi; tidak dikirim pada sesi aktif.',score_weight:'Bobot opsi untuk metode penilaian.',option_order:'JSON array kode opsi urutan snapshot.',revision:'Revision jawaban terakhir.',entitlement_snapshot:'Disiapkan untuk snapshot hak; start saat ini menggunakan default DB.',request_hash:'SHA-256 mode/target/count untuk deteksi replay berbeda.',idempotency_key:'Key client scoped per pengguna/order.',terminal_reason:'Reason SUBMITTED/ABANDONED/TIMED_OUT pada flow attempt.',day_wib:'Tanggal Asia/Jakarta.',used_count:'Counter harian, CHECK 0..2.',input_hash:'Hash input scoring yang tersimpan.',rules:'JSON konfigurasi policy terversi.',details:'JSON hasil scoring.',extracted_content:'Konten asli hasil parser/OCR.',draft_content:'Koreksi kandidat, terpisah dari ekstraksi asli.',validation_errors:'JSON array kode kekurangan kandidat.',payload:'JSON dispatcher job; hanya ID resource terkait.',metadata:'JSON metadata batch dasar; data scope baru tersedia pada kolom eksplisit.',lease_token:'UUID identitas claim saat ini untuk menolak worker lama.',lease_until:'Batas waktu kepemilikan job.',retry_count:'Jumlah claim/percobaan yang sudah dilakukan.',max_attempts:'Batas default lima claim.',last_error:'Kode/kelas error tersensor; stack trace pada log.',amount_minor:'Nilai uang minor unit, bukan float.',token_hash:'Hash token sensitif, bukan token mentah.',before_redacted:'Data audit sebelum perubahan yang tersensor; belum seluruh flow mengisi.',after_redacted:'Data audit sesudah perubahan yang tersensor; belum seluruh flow mengisi.'};
 Object.assign(purposes,{
+ answer_selection:['Aktif','Himpunan pilihan terakhir per attempt_item; ID opsi wajib milik versi snapshot. Backfill jawaban tunggal V13.'],
+ workbook_template:['Aktif','Identitas template resmi per jenis ujian.'],
+ workbook_template_version:['Aktif','Versi header dan urutan template, immutable setelah PUBLISHED.'],
+ workbook_template_sheet:['Aktif','Pemetaan tetap nama/urutan sheet ke subtes dengan guard lingkup jenis ujian.'],
+ import_candidate_asset:['Aktif','Referensi gambar file privat ke kandidat, bagian soal/opsi/pembahasan dan urutannya.'],
  question_set:['Aktif','Identitas sumber jenis ujian/tahun immutable, status ACTIVE atau ARCHIVED.'],
  question_set_item:['Aktif','Keanggotaan N:M master soal, kode sumber per subtes dan composite FK lingkup.'],
  import_sheet:['Aktif','Pemetaan sheet XLSX ke subtes, urutan dan status staging.'],
  blueprint_section_source:['Aktif','Sumber yang diizinkan per section; immutable setelah versi blueprint diterbitkan.']
 });
 const dictionary=['# Kamus tabel PostgreSQL','', '[Indeks](README.md) · [ERD dan model data](02-database.md) · [Metadata JSON](database-schema.json)','',
- `Snapshot schema public V9, 21 November 2026: **${tables.length} tabel**, **${db.columns.length} kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.`, '',
+ `Snapshot schema public V14, 22 November 2026: **${tables.length} tabel**, **${db.columns.length} kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.`, '',
  'Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadang juga mempunyai index; keduanya ditampilkan untuk audit. Foreign key composite jangan disederhanakan menjadi FK tunggal saat mengubah schema.', '',
  '## Inventaris','', '| Tabel | Status implementasi | Tanggung jawab |','|---|---|---|'];
 for(const table of tables){if(!purposes[table])throw Error('Missing table description '+table);dictionary.push(`| [${table}](#${table.replaceAll('_','-')}) | ${purposes[table][0]} | ${purposes[table][1]} |`);}

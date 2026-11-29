@@ -21,8 +21,7 @@ import com.pasti_bisa.backend.shared.web.BusinessException;
 /** Bounded OOXML reader. Formula evaluation, external references and macros are never used. */
 @Component
 public class PoiWorkbookParser implements WorkbookParser {
-    public static final List<String> HEADERS=List.of("question_code","topic_id","question_text","option_a","option_b","option_c","option_d","option_e",
-            "correct_answer","explanation","difficulty","shuffle_allowed","weight_a","weight_b","weight_c","weight_d","weight_e");
+    public static final List<String> HEADERS=com.pasti_bisa.backend.modules.content.application.WorkbookColumns.HEADERS;
     private static final int MAX_ROWS=2000,MAX_CELLS=40000,MAX_EXPANDED_BYTES=16*1024*1024;
     private static void invalid(String code,String message){throw new BusinessException(400,code,message);}
     private void preflight(Path path)throws IOException{
@@ -32,9 +31,9 @@ public class PoiWorkbookParser implements WorkbookParser {
             while(parts.hasMoreElements()){
                 var part=parts.nextElement();String name=part.getName().toLowerCase(Locale.ROOT);
                 if(++entries>512)invalid("WORKBOOK_LIMIT","Workbook contains too many parts");
-                if(name.contains("vbaproject")||name.contains("externallinks/"))invalid("UNSUPPORTED_WORKBOOK","Macros and external workbook references are not allowed");
-                if(name.startsWith("xl/media/")||name.startsWith("xl/drawings/")||name.startsWith("xl/embeddings/"))
-                    invalid("UNSUPPORTED_WORKBOOK","Embedded images, drawings and objects are not supported by the text question template");
+                if(name.contains("externallinks/"))invalid("UNSUPPORTED_WORKBOOK","Macros and external workbook references are not allowed");
+                if(name.startsWith("xl/embeddings/")||name.startsWith("xl/activex/")||name.startsWith("xl/richdata/")||name.contains("cellimages"))
+                    invalid("UNSUPPORTED_WORKBOOK","OLE/ActiveX and in-cell image formats are unsupported; use anchored PNG/JPEG pictures");
                 try(var input=zip.getInputStream(part);var output=new ByteArrayOutputStream()){
                     byte[] buffer=new byte[8192];int n;
                     while((n=input.read(buffer))!=-1){total+=n;if(total>MAX_EXPANDED_BYTES)invalid("WORKBOOK_LIMIT","Expanded workbook exceeds 16 MiB");output.write(buffer,0,n);}
@@ -54,15 +53,17 @@ public class PoiWorkbookParser implements WorkbookParser {
             }
         }catch(BusinessException e){throw e;}catch(Exception e){throw new BusinessException(400,"INVALID_WORKBOOK","File is not a valid supported XLSX workbook");}
     }
-    @Override public List<ParsedSheet> parse(Path path,List<SheetMapping> mappings)throws IOException{
+    @Override public List<ParsedSheet> parse(Path path,List<SheetMapping> mappings)throws IOException{return parse(path,mappings,false);}
+    @Override public List<ParsedSheet> parse(Path path,List<SheetMapping> mappings,boolean strict)throws IOException{
         preflight(path);
         try(var workbook=new XSSFWorkbook(org.apache.poi.openxml4j.opc.OPCPackage.open(path.toFile(),org.apache.poi.openxml4j.opc.PackageAccess.READ))){
             if(workbook.getNumberOfSheets()<1||workbook.getNumberOfSheets()>30)invalid("WORKBOOK_LIMIT","Use 1 to 30 sheets");
             var expected=new HashSet<>(mappings.stream().map(SheetMapping::sheetName).toList());
             if(expected.size()!=mappings.size()||expected.size()!=workbook.getNumberOfSheets())invalid("SHEET_MAPPING_MISMATCH","Map every sheet exactly once");
-            var result=new ArrayList<ParsedSheet>();int rowCount=0;
+            var result=new ArrayList<ParsedSheet>();int rowCount=0,imageCount=0;
             for(int index=0;index<workbook.getNumberOfSheets();index++){
-                Sheet sheet=workbook.getSheetAt(index);
+                var sheet=workbook.getSheetAt(index);
+                if(strict&&!sheet.getSheetName().equals(mappings.get(index).sheetName()))invalid("SHEET_ORDER_MISMATCH","Sheet "+(index+1)+" must be "+mappings.get(index).sheetName());
                 if(!expected.contains(sheet.getSheetName())||workbook.isSheetHidden(index)||workbook.isSheetVeryHidden(index))
                     invalid("SHEET_MAPPING_MISMATCH","Every visible worksheet must have an explicit mapping; hidden sheets are not supported");
                 if(sheet.getNumMergedRegions()!=0)invalid("UNSUPPORTED_WORKBOOK","Merged cells are not supported");
@@ -70,12 +71,14 @@ public class PoiWorkbookParser implements WorkbookParser {
                 Row header=sheet.getRow(0);if(header==null)invalid("INVALID_HEADERS","Every sheet requires a header in row 1");
                 for(Cell cell:header){
                     if(cell.getCellType()==CellType.FORMULA)invalid("INVALID_HEADERS","Header formulas are not allowed");
-                    String name=formatter.formatCellValue(cell).trim().toLowerCase(Locale.ROOT);
+                    String name=headerName(formatter.formatCellValue(cell));
                     if(name.isBlank())continue;
-                    if(!HEADERS.contains(name)||columns.putIfAbsent(name,cell.getColumnIndex())!=null)invalid("INVALID_HEADERS","Unknown or duplicate column: "+name);
+                    if(!HEADERS.contains(name)&&!name.equals("legacy_score")||columns.putIfAbsent(name,cell.getColumnIndex())!=null)invalid("INVALID_HEADERS","Unknown or duplicate column: "+name);
                 }
                 if(!columns.keySet().containsAll(List.of("question_code","question_text","option_a","option_b","correct_answer","explanation")))
                     invalid("INVALID_HEADERS","Missing a required column in sheet "+sheet.getSheetName());
+                var pictures=WorkbookImageReader.read(sheet,columns);
+                imageCount+=pictures.values().stream().mapToInt(p->p.references().size()).sum();if(imageCount>500)invalid("WORKBOOK_LIMIT","Workbook supports at most 500 picture placements");
                 var rows=new ArrayList<ParsedRow>();
                 for(Row row:sheet){
                     if(row.getRowNum()==0)continue;
@@ -87,7 +90,8 @@ public class PoiWorkbookParser implements WorkbookParser {
                             nonEmpty=true;if(!columns.containsValue(cell.getColumnIndex()))errors.add("UNMAPPED_CELL");
                         }
                     }
-                    if(!nonEmpty)continue;
+                    var rowPictures=pictures.get(row.getRowNum());
+                    if(!nonEmpty&&rowPictures==null)continue;
                     if(++rowCount>MAX_ROWS)invalid("WORKBOOK_LIMIT","Workbook supports at most 2000 data rows");
                     for(var column:columns.entrySet()){
                         Cell cell=row.getCell(column.getValue());String value=cell==null||cell.getCellType()==CellType.FORMULA?"":formatter.formatCellValue(cell).trim();
@@ -99,33 +103,44 @@ public class PoiWorkbookParser implements WorkbookParser {
                     UUID topic=null;String topicValue=values.getOrDefault("topic_id","");
                     try{if(!topicValue.isBlank())topic=UUID.fromString(topicValue);}catch(IllegalArgumentException e){errors.add("INVALID_TOPIC_ID");}
                     String difficulty=values.getOrDefault("difficulty","").toUpperCase(Locale.ROOT);
+                    difficulty=switch(difficulty){case "MUDAH"->"EASY";case "SEDANG"->"MEDIUM";case "SULIT","SUKAR"->"HARD";default->difficulty;};
                     if(difficulty.isBlank())difficulty="MEDIUM";
                     if(!List.of("EASY","MEDIUM","HARD").contains(difficulty)){errors.add("INVALID_DIFFICULTY");difficulty=null;}
                     String correct=values.getOrDefault("correct_answer","").toUpperCase(Locale.ROOT);
-                    if(!correct.matches("[A-E]"))errors.add("INVALID_ANSWER_KEY");
+                    var answerKey=com.pasti_bisa.backend.modules.content.domain.AnswerKeyParser.parse(correct);
+                    boolean statementTruthVector=com.pasti_bisa.backend.modules.content.domain.AnswerKeyParser.isStatementTruthVector(correct);
+                    if(!answerKey.valid())errors.add("INVALID_ANSWER_KEY");
                     var options=new ArrayList<OptionDraft>();
                     for(char letter='A';letter<='E';letter++){
                         String suffix=String.valueOf(Character.toLowerCase(letter)),text=values.getOrDefault("option_"+suffix,"");
-                        String weightValue=values.getOrDefault("weight_"+suffix,"");boolean key=correct.equals(String.valueOf(letter));
-                        if(text.isBlank()){if(!weightValue.isBlank())errors.add("WEIGHT_WITHOUT_OPTION");continue;}
+                        String weightValue=values.getOrDefault("weight_"+suffix,"");boolean key=answerKey.codes().contains(String.valueOf(letter));
+                        if(statementTruthVector&&letter<='D'&&text.isBlank())text="Pernyataan ("+(letter-'A'+1)+")";
+                        if(text.isBlank()&&(rowPictures==null||rowPictures.references().stream().noneMatch(i->i.target().equals("OPTION")&&String.valueOf(suffix.toUpperCase(Locale.ROOT)).equals(i.optionCode())))){if(!weightValue.isBlank())errors.add("WEIGHT_WITHOUT_OPTION");continue;}
                         if(text.length()>10000)errors.add("OPTION_TOO_LONG");
                         BigDecimal weight=key?BigDecimal.ONE:BigDecimal.ZERO;
-                        try{if(!weightValue.isBlank())weight=new BigDecimal(weightValue);if(weight.signum()<0||weight.compareTo(BigDecimal.valueOf(1000))>0||weight.scale()>4)throw new NumberFormatException();}
+                        try{if(!weightValue.isBlank())weight=new BigDecimal(weightValue);else if(key&&!values.getOrDefault("legacy_score","").isBlank())weight=new BigDecimal(values.get("legacy_score"));if(weight.signum()<0||weight.compareTo(BigDecimal.valueOf(1000))>0||weight.scale()>4)throw new NumberFormatException();}
                         catch(NumberFormatException e){errors.add("INVALID_WEIGHT");weight=BigDecimal.ZERO;}
                         options.add(new OptionDraft(String.valueOf(letter),text,key,weight));
                     }
                     String shuffleValue=values.getOrDefault("shuffle_allowed","").toLowerCase(Locale.ROOT);
                     if(!List.of("","true","false").contains(shuffleValue))errors.add("INVALID_SHUFFLE_FLAG");
-                    var content=new QuestionContent(values.getOrDefault("question_text",""),options,values.getOrDefault("explanation",""),!shuffleValue.equals("false"));
+                    var content=new QuestionContent(values.getOrDefault("question_text",""),options,values.getOrDefault("explanation",""),!shuffleValue.equals("false"),rowPictures==null?List.of():rowPictures.references(),answerKey.answerType());
                     errors.addAll(QuestionValidator.publicationErrors(content.toDomain()));
-                    rows.add(new ParsedRow(row.getRowNum()+1,code,topic,difficulty,content,errors.stream().distinct().toList()));
+                    rows.add(new ParsedRow(row.getRowNum()+1,code,topic,difficulty,content,errors.stream().distinct().toList(),rowPictures==null?List.of():rowPictures.files()));
                 }
+                if(pictures.keySet().stream().anyMatch(indexedRow->rows.stream().noneMatch(row->row.row()==indexedRow+1)))invalid("ORPHAN_IMAGE","Every image must be anchored to an existing question row");
                 if(rows.isEmpty())invalid("EMPTY_SHEET","Each mapped sheet must contain at least one question");
                 result.add(new ParsedSheet(sheet.getSheetName(),index,rows));
             }
             return result;
         }catch(BusinessException e){throw e;}catch(Exception e){throw new BusinessException(400,"INVALID_WORKBOOK","File is not a valid supported XLSX workbook");}
     }
+    private static String headerName(String raw){return switch(raw.trim().toUpperCase(Locale.ROOT)){
+        case "NO"->"question_code";case "SOAL"->"question_text";case "IMAGE/TABLE"->"question_image";
+        case "JAWABAN"->"correct_answer";case "PEMBAHASAN"->"explanation";case "GAMBAR PEMBAHASAN"->"explanation_image";
+        case "TINGKAT KESULITAN"->"difficulty";case "NILAI"->"legacy_score";
+        case "PILIHAN A"->"option_a";case "PILIHAN B"->"option_b";case "PILIHAN C"->"option_c";case "PILIHAN D"->"option_d";case "PILIHAN E"->"option_e";
+        default->raw.trim().toLowerCase(Locale.ROOT);};}
     @Override public byte[] template(List<TemplateSheet> sheets)throws IOException{
         try(var workbook=new XSSFWorkbook();var output=new ByteArrayOutputStream()){
             var style=workbook.createCellStyle();style.setFillForegroundColor(IndexedColors.DARK_BLUE.getIndex());style.setFillPattern(FillPatternType.SOLID_FOREGROUND);

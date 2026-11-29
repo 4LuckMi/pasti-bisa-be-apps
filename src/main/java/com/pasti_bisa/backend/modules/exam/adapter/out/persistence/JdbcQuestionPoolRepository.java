@@ -27,7 +27,7 @@ public class JdbcQuestionPoolRepository implements QuestionPoolRepository {
             filters.hasNonNull("topicId")?UUID.fromString(filters.get("topicId").asString()):null,filters.hasNonNull("sourceYear")?filters.get("sourceYear").asInt():null,quotas,policy);
     });}
     private static final String SCOPE="""
-        FROM published_question_pool p WHERE p.subtest_id=:subtest AND (:topic::uuid IS NULL OR p.topic_id=:topic)
+        FROM published_question_pool p WHERE question_usage_allowed(p.question_id,(SELECT b.mode FROM blueprint_section s JOIN blueprint_version v ON v.id=s.blueprint_version_id JOIN blueprint b ON b.id=v.blueprint_id WHERE s.id=:section)) AND p.subtest_id=:subtest AND (:topic::uuid IS NULL OR p.topic_id=:topic)
         AND (:year::int IS NULL OR p.source_year=:year) AND (:difficulty::varchar IS NULL OR p.difficulty=:difficulty)
         AND (:method<>'OPTION_WEIGHT' OR p.weighted_ready)
         AND (NOT EXISTS(SELECT 1 FROM blueprint_section_source ss WHERE ss.section_id=:section)
@@ -46,7 +46,7 @@ public class JdbcQuestionPoolRepository implements QuestionPoolRepository {
         var p=params(s,difficulty).addValue("user",user).addValue("count",count).addValue("exclude",excludeToday).addValue("never","NEVER_SEEN".equals(policy))
             .addValue("from",day.atStartOfDay(ZoneId.of("Asia/Jakarta")).toOffsetDateTime()).addValue("to",day.plusDays(1).atStartOfDay(ZoneId.of("Asia/Jakarta")).toOffsetDateTime());
         return jdbc.query("""
-            SELECT eligible.question_id,eligible.version_id,eligible.shuffle_allowed FROM (SELECT p.*
+            SELECT eligible.question_id,eligible.version_id,eligible.shuffle_allowed,eligible.answer_type FROM (SELECT p.*
             """+SCOPE+"""
             ) eligible LEFT JOIN LATERAL(SELECT max(a.started_at) AS last_seen FROM attempt_item seen JOIN attempt a ON a.id=seen.attempt_id
               WHERE seen.question_id=eligible.question_id AND a.user_id=:user) exposure ON true
@@ -54,9 +54,10 @@ public class JdbcQuestionPoolRepository implements QuestionPoolRepository {
               SELECT 1 FROM attempt_item seen JOIN attempt a ON a.id=seen.attempt_id WHERE seen.question_id=eligible.question_id
               AND a.user_id=:user AND a.started_at>=:from AND a.started_at<:to))
             ORDER BY exposure.last_seen ASC NULLS FIRST,random() LIMIT :count
-            """,p,(r,n)->new PoolItem(r.getObject("question_id",UUID.class),r.getObject("version_id",UUID.class),r.getBoolean("shuffle_allowed")));
+            """,p,(r,n)->new PoolItem(r.getObject("question_id",UUID.class),r.getObject("version_id",UUID.class),r.getBoolean("shuffle_allowed"),r.getString("answer_type")));
     }
     @Override public List<PoolItem> select(UUID user,Section s,boolean excludeToday,LocalDate day){
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(149243)",new MapSqlParameterSource(),Object.class);
         if(s.difficultyQuotas().isEmpty())return draw(user,s,null,s.count(),excludeToday,day);
         var result=new ArrayList<PoolItem>();for(var quota:s.difficultyQuotas()){
             var rows=draw(user,s,quota.difficulty(),quota.count(),excludeToday,day);

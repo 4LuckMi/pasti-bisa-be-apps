@@ -14,11 +14,12 @@ public final class ExamDtos {
     private ExamDtos() {}
     public record StartTryoutRequest(@NotNull UUID tryoutId) {}
     public record StartPracticeRequest(@NotNull UUID topicId, @Min(1) @Max(50) int questionCount) {}
-    public record AnswerRequest(UUID selectedOptionId, Boolean flagged, @NotNull @Min(0) Integer expectedRevision) {
+    public record AnswerRequest(UUID selectedOptionId, Boolean flagged, @NotNull @Min(0) Integer expectedRevision,@jakarta.validation.constraints.Size(max=5) List<@NotNull UUID> selectedOptionIds) {
         public AnswerRequest { if(flagged==null) flagged=false; }
+        public AnswerRequest(UUID selectedOptionId,Boolean flagged,Integer expectedRevision){this(selectedOptionId,flagged,expectedRevision,null);}
     }
     public record FinalizeRequest(Boolean abandon) {}
-    public record AnswerResponse(int position, UUID selectedOptionId, boolean flagged, int revision, Instant receivedAt) {}
+    public record AnswerResponse(int position, UUID selectedOptionId, boolean flagged, int revision, Instant receivedAt,List<UUID> selectedOptionIds) {}
     public record Navigation(int position, boolean answered, boolean flagged, int revision) {}
     public record SessionResponse(UUID attemptId, UUID tryoutId, String mode, String status, String terminalReason,
             Instant serverNow, Instant startedAt, Instant deadlineAt, List<Navigation> questions,
@@ -41,7 +42,7 @@ public final class ExamDtos {
             List<DifficultyQuota> difficultyQuotas,String repeatPolicy) {
         public Section(UUID id,UUID subtestId,int position,int count,UUID topicId,Integer sourceYear){this(id,subtestId,position,count,topicId,sourceYear,List.of(),null);}
     }
-    public record PoolItem(UUID questionId, UUID versionId, boolean shuffleAllowed) {}
+    public record PoolItem(UUID questionId, UUID versionId, boolean shuffleAllowed,String answerType) {public PoolItem(UUID questionId,UUID versionId,boolean shuffleAllowed){this(questionId,versionId,shuffleAllowed,"SINGLE_CHOICE");}}
     public record Option(UUID id, String code, boolean correct, BigDecimal weight) {}
     public record Attempt(UUID id, UUID userId, UUID blueprintVersionId, UUID blueprintId, String mode, String status,
             String requestHash, String terminalReason, Instant startedAt, Instant deadlineAt, Instant finalizedAt) {}

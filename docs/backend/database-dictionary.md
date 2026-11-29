@@ -2,7 +2,7 @@
 
 [Indeks](README.md) · [ERD dan model data](02-database.md) · [Metadata JSON](database-schema.json)
 
-Snapshot schema public V9, 21 November 2026: **45 tabel**, **353 kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.
+Snapshot schema public V14, 22 November 2026: **50 tabel**, **387 kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.
 
 Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadang juga mempunyai index; keduanya ditampilkan untuk audit. Foreign key composite jangan disederhanakan menjadi FK tunggal saat mengubah schema.
 
@@ -11,6 +11,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 | Tabel | Status implementasi | Tanggung jawab |
 |---|---|---|
 | [answer](#answer) | Aktif | Jawaban terakhir/revision; bukan semua event autosave. |
+| [answer_selection](#answer-selection) | Aktif | Himpunan pilihan terakhir per attempt_item; ID opsi wajib milik versi snapshot. Backfill jawaban tunggal V13. |
 | [app_user](#app-user) | Aktif | Akun, email canonical, BCrypt atau password null SSO, status dan tipe produk. |
 | [attempt](#attempt) | Aktif | Sesi pengguna; entitlement_snapshot belum diisi aturan hak produk. |
 | [attempt_item](#attempt-item) | Aktif | Snapshot referensi versi dan urutan opsi. |
@@ -27,6 +28,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 | [exam_type](#exam-type) | Aktif/admin | Jenis ujian dalam kategori; parent immutable. |
 | [import_batch](#import-batch) | Aktif | Lingkup, status dan statistik batch PDF. |
 | [import_candidate](#import-candidate) | Aktif | Ekstraksi/koreksi/flag dan hubungan master. |
+| [import_candidate_asset](#import-candidate-asset) | Aktif | Referensi gambar file privat ke kandidat, bagian soal/opsi/pembahasan dan urutannya. |
 | [import_sheet](#import-sheet) | Aktif | Pemetaan sheet XLSX ke subtes, urutan dan status staging. |
 | [job](#job) | Aktif | Antrean persisten dengan dedup/retry/lease token. |
 | [leaderboard_cohort](#leaderboard-cohort) | Read + schema | Definisi cohort; belum admin/provisioning flow. |
@@ -55,6 +57,9 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 | [topic](#topic) | Aktif/admin | Topik dalam subtes; parent immutable. |
 | [user_profile](#user-profile) | Aktif | Profil siswa, sekolah/kelas, target dan consent/opt-in. |
 | [user_role](#user-role) | Aktif | Role many-to-many berbasis kode; tidak menciptakan superuser otomatis. |
+| [workbook_template](#workbook-template) | Aktif | Identitas template resmi per jenis ujian. |
+| [workbook_template_sheet](#workbook-template-sheet) | Aktif | Pemetaan tetap nama/urutan sheet ke subtes dengan guard lingkup jenis ujian. |
+| [workbook_template_version](#workbook-template-version) | Aktif | Versi header dan urutan template, immutable setelah PUBLISHED. |
 
 <a id="answer"></a>
 ## answer
@@ -84,6 +89,30 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 
 - `answer_attempt_state_guard`: `CREATE TRIGGER answer_attempt_state_guard BEFORE INSERT OR DELETE OR UPDATE ON public.answer FOR EACH ROW EXECUTE FUNCTION guard_answer_attempt_state()`
 - `answer_option_version_guard`: `CREATE TRIGGER answer_option_version_guard BEFORE INSERT OR UPDATE OF attempt_item_id, selected_option_id ON public.answer FOR EACH ROW EXECUTE FUNCTION validate_answer_option_version()`
+
+<a id="answer-selection"></a>
+## answer_selection
+
+**Aktif** — Himpunan pilihan terakhir per attempt_item; ID opsi wajib milik versi snapshot. Backfill jawaban tunggal V13.
+
+| Kolom | Tipe PostgreSQL | NULL | Default | Makna/catatan |
+|---|---|---|---|---|
+| attempt_item_id | uuid | Tidak | — | Referensi identitas; lihat foreign key di bawah. Lihat primary key. |
+| option_id | uuid | Tidak | — | Referensi identitas; lihat foreign key di bawah. Lihat primary key. |
+
+### Constraint
+
+- `answer_selection_attempt_item_id_fkey`: `FOREIGN KEY (attempt_item_id) REFERENCES answer(attempt_item_id)`
+- `answer_selection_option_id_fkey`: `FOREIGN KEY (option_id) REFERENCES question_option(id)`
+- `answer_selection_pkey`: `PRIMARY KEY (attempt_item_id, option_id)`
+
+### Index
+
+- `answer_selection_pkey`: `CREATE UNIQUE INDEX answer_selection_pkey ON public.answer_selection USING btree (attempt_item_id, option_id)`
+
+### Trigger
+
+- `answer_selection_guard`: `CREATE TRIGGER answer_selection_guard BEFORE INSERT OR DELETE OR UPDATE ON public.answer_selection FOR EACH ROW EXECUTE FUNCTION guard_answer_selection()`
 
 <a id="app-user"></a>
 ## app_user
@@ -321,6 +350,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 ### Trigger
 
 - `section_source_guard`: `CREATE TRIGGER section_source_guard BEFORE INSERT OR DELETE OR UPDATE ON public.blueprint_section_source FOR EACH ROW EXECUTE FUNCTION guard_section_source()`
+- `section_usage_guard`: `CREATE TRIGGER section_usage_guard BEFORE INSERT OR UPDATE ON public.blueprint_section_source FOR EACH ROW EXECUTE FUNCTION check_section_usage()`
 
 <a id="blueprint-version"></a>
 ## blueprint_version
@@ -553,29 +583,46 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 | question_set_id | uuid | Ya | — | Referensi identitas; lihat foreign key di bawah. |
 | input_format | character varying(8) | Tidak | 'PDF'::character varying | Field input_format pada import_batch; tipe/batas dijaga definisi di bawah. |
 | mapping_hash | character(64) | Ya | — | Field mapping_hash pada import_batch; tipe/batas dijaga definisi di bawah. |
+| usage_scope | character varying(16) | Tidak | 'BOTH'::character varying | Field usage_scope pada import_batch; tipe/batas dijaga definisi di bawah. |
+| template_version_id | uuid | Ya | — | Referensi identitas; lihat foreign key di bawah. |
+| deleted_at | timestamp with time zone | Ya | — | Timestamp lifecycle sesuai konteks tabel. |
+| deleted_by | uuid | Ya | — | Field deleted_by pada import_batch; tipe/batas dijaga definisi di bawah. |
+| delete_reason | character varying(500) | Ya | — | Field delete_reason pada import_batch; tipe/batas dijaga definisi di bawah. |
+| revision | bigint | Tidak | 0 | Revision jawaban terakhir. |
 
 ### Constraint
 
 - `import_batch_candidate_count_check`: `CHECK ((candidate_count >= 0))`
+- `import_batch_deleted_by_fkey`: `FOREIGN KEY (deleted_by) REFERENCES app_user(id)`
 - `import_batch_file_id_fkey`: `FOREIGN KEY (file_id) REFERENCES stored_file(id)`
 - `import_batch_input_format_check`: `CHECK (((input_format)::text = ANY ((ARRAY['PDF'::character varying, 'XLSX'::character varying])::text[])))`
 - `import_batch_invalid_count_check`: `CHECK ((invalid_count >= 0))`
 - `import_batch_page_count_check`: `CHECK ((page_count > 0))`
 - `import_batch_pkey`: `PRIMARY KEY (id)`
 - `import_batch_question_set_id_fkey`: `FOREIGN KEY (question_set_id) REFERENCES question_set(id)`
+- `import_batch_revision_check`: `CHECK ((revision >= 0))`
 - `import_batch_source_year_check`: `CHECK (((source_year >= 1900) AND (source_year <= 2200)))`
 - `import_batch_subtest_id_fkey`: `FOREIGN KEY (subtest_id) REFERENCES subtest(id)`
+- `import_batch_template_version_id_fkey`: `FOREIGN KEY (template_version_id) REFERENCES workbook_template_version(id)`
 - `import_batch_topic_scope_fk`: `FOREIGN KEY (topic_id, subtest_id) REFERENCES topic(id, subtest_id)`
 - `import_batch_uploader_id_fkey`: `FOREIGN KEY (uploader_id) REFERENCES app_user(id)`
+- `import_batch_usage_scope_check`: `CHECK (((usage_scope)::text = ANY ((ARRAY['PRACTICE'::character varying, 'TRYOUT'::character varying, 'BOTH'::character varying])::text[])))`
 - `import_batch_valid_count_check`: `CHECK ((valid_count >= 0))`
+- `import_trash_metadata`: `CHECK ((((deleted_at IS NULL) AND (deleted_by IS NULL) AND (delete_reason IS NULL)) OR ((deleted_at IS NOT NULL) AND (deleted_by IS NOT NULL) AND ((length(TRIM(BOTH FROM delete_reason)) >= 1) AND (length(TRIM(BOTH FROM delete_reason)) <= 500)))))`
 - `workbook_batch_scope`: `CHECK ((((input_format)::text <> 'XLSX'::text) OR ((question_set_id IS NOT NULL) AND (subtest_id IS NULL) AND (topic_id IS NULL) AND (mapping_hash IS NOT NULL))))`
 - `workbook_source_year_fk`: `FOREIGN KEY (question_set_id, source_year) REFERENCES question_set(id, source_year)`
 
 ### Index
 
+- `import_active_history_idx`: `CREATE INDEX import_active_history_idx ON public.import_batch USING btree (created_at DESC, id DESC) WHERE (deleted_at IS NULL)`
 - `import_batch_pkey`: `CREATE UNIQUE INDEX import_batch_pkey ON public.import_batch USING btree (id)`
 - `import_batch_status_created_idx`: `CREATE INDEX import_batch_status_created_idx ON public.import_batch USING btree (status, created_at)`
+- `import_trash_history_idx`: `CREATE INDEX import_trash_history_idx ON public.import_batch USING btree (deleted_at DESC, id DESC) WHERE (deleted_at IS NOT NULL)`
 - `workbook_duplicate_idx`: `CREATE INDEX workbook_duplicate_idx ON public.import_batch USING btree (uploader_id, question_set_id, mapping_hash) WHERE ((input_format)::text = 'XLSX'::text)`
+
+### Trigger
+
+- `import_revision_guard`: `CREATE TRIGGER import_revision_guard BEFORE UPDATE ON public.import_batch FOR EACH ROW EXECUTE FUNCTION bump_import_revision()`
 
 <a id="import-candidate"></a>
 ## import_candidate
@@ -620,6 +667,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 
 ### Index
 
+- `candidate_review_filter_idx`: `CREATE INDEX candidate_review_filter_idx ON public.import_candidate USING btree (batch_id, sheet_id, ((validation_errors = '[]'::jsonb)), ((resolved_question_id IS NOT NULL)))`
 - `candidate_sheet_row_unique`: `CREATE UNIQUE INDEX candidate_sheet_row_unique ON public.import_candidate USING btree (sheet_id, source_row) WHERE (sheet_id IS NOT NULL)`
 - `import_candidate_batch_id_source_page_source_item_no_key`: `CREATE UNIQUE INDEX import_candidate_batch_id_source_page_source_item_no_key ON public.import_candidate USING btree (batch_id, source_page, source_item_no)`
 - `import_candidate_batch_idx`: `CREATE INDEX import_candidate_batch_idx ON public.import_candidate USING btree (batch_id, source_page, source_item_no)`
@@ -628,6 +676,33 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 ### Trigger
 
 - `workbook_candidate_scope_guard`: `CREATE TRIGGER workbook_candidate_scope_guard BEFORE INSERT OR UPDATE ON public.import_candidate FOR EACH ROW EXECUTE FUNCTION validate_workbook_candidate_scope()`
+
+<a id="import-candidate-asset"></a>
+## import_candidate_asset
+
+**Aktif** — Referensi gambar file privat ke kandidat, bagian soal/opsi/pembahasan dan urutannya.
+
+| Kolom | Tipe PostgreSQL | NULL | Default | Makna/catatan |
+|---|---|---|---|---|
+| candidate_id | uuid | Tidak | — | Referensi identitas; lihat foreign key di bawah. Lihat primary key. |
+| file_id | uuid | Tidak | — | Referensi identitas; lihat foreign key di bawah. Lihat primary key. |
+| target | character varying(16) | Tidak | — | Field target pada import_candidate_asset; tipe/batas dijaga definisi di bawah. Lihat primary key. |
+| option_code | character varying(1) | Ya | — | Field option_code pada import_candidate_asset; tipe/batas dijaga definisi di bawah. |
+| position | integer | Tidak | — | Field position pada import_candidate_asset; tipe/batas dijaga definisi di bawah. Lihat primary key. |
+
+### Constraint
+
+- `import_candidate_asset_candidate_id_fkey`: `FOREIGN KEY (candidate_id) REFERENCES import_candidate(id)`
+- `import_candidate_asset_check`: `CHECK (((((target)::text = 'OPTION'::text) AND ((option_code)::text = ANY ((ARRAY['A'::character varying, 'B'::character varying, 'C'::character varying, 'D'::character varying, 'E'::character varying])::text[]))) OR (((target)::text <> 'OPTION'::text) AND (option_code IS NULL))))`
+- `import_candidate_asset_file_id_fkey`: `FOREIGN KEY (file_id) REFERENCES stored_file(id)`
+- `import_candidate_asset_pkey`: `PRIMARY KEY (candidate_id, file_id, target, "position")`
+- `import_candidate_asset_position_check`: `CHECK (("position" >= 0))`
+- `import_candidate_asset_target_check`: `CHECK (((target)::text = ANY ((ARRAY['STEM'::character varying, 'OPTION'::character varying, 'EXPLANATION'::character varying])::text[])))`
+
+### Index
+
+- `candidate_asset_file_idx`: `CREATE INDEX candidate_asset_file_idx ON public.import_candidate_asset USING btree (file_id)`
+- `import_candidate_asset_pkey`: `CREATE UNIQUE INDEX import_candidate_asset_pkey ON public.import_candidate_asset USING btree (candidate_id, file_id, target, "position")`
 
 <a id="import-sheet"></a>
 ## import_sheet
@@ -930,6 +1005,9 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 | created_at | timestamp with time zone | Tidak | now() | Timestamp lifecycle sesuai konteks tabel. |
 | topic_id | uuid | Ya | — | Referensi identitas; lihat foreign key di bawah. |
 | candidate_id | uuid | Ya | — | Referensi identitas; lihat foreign key di bawah. |
+| usage_scope | character varying(16) | Tidak | 'BOTH'::character varying | Field usage_scope pada question; tipe/batas dijaga definisi di bawah. |
+| withdrawn_at | timestamp with time zone | Ya | — | Timestamp lifecycle sesuai konteks tabel. |
+| publication_revision | bigint | Tidak | 0 | Field publication_revision pada question; tipe/batas dijaga definisi di bawah. |
 
 ### Constraint
 
@@ -939,15 +1017,21 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `question_pkey`: `PRIMARY KEY (id)`
 - `question_subtest_id_fkey`: `FOREIGN KEY (subtest_id) REFERENCES subtest(id)`
 - `question_topic_subtest_fk`: `FOREIGN KEY (topic_id, subtest_id) REFERENCES topic(id, subtest_id)`
+- `question_usage_scope_check`: `CHECK (((usage_scope)::text = ANY ((ARRAY['PRACTICE'::character varying, 'TRYOUT'::character varying, 'BOTH'::character varying])::text[])))`
 
 ### Index
 
+- `question_available_usage_idx`: `CREATE INDEX question_available_usage_idx ON public.question USING btree (usage_scope, subtest_id) WHERE ((archived_at IS NULL) AND (withdrawn_at IS NULL))`
 - `question_candidate_unique_idx`: `CREATE UNIQUE INDEX question_candidate_unique_idx ON public.question USING btree (candidate_id) WHERE (candidate_id IS NOT NULL)`
 - `question_code_key`: `CREATE UNIQUE INDEX question_code_key ON public.question USING btree (code)`
 - `question_id_subtest_unique`: `CREATE UNIQUE INDEX question_id_subtest_unique ON public.question USING btree (id, subtest_id)`
 - `question_pkey`: `CREATE UNIQUE INDEX question_pkey ON public.question USING btree (id)`
 - `question_subtest_active_idx`: `CREATE INDEX question_subtest_active_idx ON public.question USING btree (subtest_id) WHERE (archived_at IS NULL)`
 - `question_topic_active_idx`: `CREATE INDEX question_topic_active_idx ON public.question USING btree (topic_id) WHERE (archived_at IS NULL)`
+
+### Trigger
+
+- `question_usage_immutable`: `CREATE TRIGGER question_usage_immutable BEFORE UPDATE ON public.question FOR EACH ROW EXECUTE FUNCTION guard_immutable_usage()`
 
 <a id="question-asset"></a>
 ## question_asset
@@ -961,13 +1045,19 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 | file_id | uuid | Tidak | — | Referensi identitas; lihat foreign key di bawah. |
 | purpose | character varying(32) | Tidak | — | Jenis file/asset; IMPORT_SOURCE tidak boleh dibaca sebagai asset siswa. |
 | created_at | timestamp with time zone | Tidak | now() | Timestamp lifecycle sesuai konteks tabel. |
+| target | character varying(16) | Tidak | 'STEM'::character varying | Field target pada question_asset; tipe/batas dijaga definisi di bawah. |
+| option_code | character varying(1) | Ya | — | Field option_code pada question_asset; tipe/batas dijaga definisi di bawah. |
+| position | integer | Tidak | 0 | Field position pada question_asset; tipe/batas dijaga definisi di bawah. |
 
 ### Constraint
 
+- `asset_option_target`: `CHECK (((((target)::text = 'OPTION'::text) AND ((option_code)::text = ANY ((ARRAY['A'::character varying, 'B'::character varying, 'C'::character varying, 'D'::character varying, 'E'::character varying])::text[]))) OR (((target)::text <> 'OPTION'::text) AND (option_code IS NULL))))`
 - `question_asset_file_id_fkey`: `FOREIGN KEY (file_id) REFERENCES stored_file(id) ON DELETE RESTRICT`
 - `question_asset_pkey`: `PRIMARY KEY (id)`
+- `question_asset_position_check`: `CHECK (("position" >= 0))`
 - `question_asset_question_version_id_file_id_purpose_key`: `UNIQUE (question_version_id, file_id, purpose)`
 - `question_asset_question_version_id_fkey`: `FOREIGN KEY (question_version_id) REFERENCES question_version(id) ON DELETE RESTRICT`
+- `question_asset_target_check`: `CHECK (((target)::text = ANY ((ARRAY['STEM'::character varying, 'OPTION'::character varying, 'EXPLANATION'::character varying])::text[])))`
 
 ### Index
 
@@ -1026,6 +1116,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 | status | character varying(24) | Tidak | 'ACTIVE'::character varying | Status resource; service hanya memakai subset yang dijelaskan pada arsitektur. |
 | created_by | uuid | Ya | — | Field created_by pada question_set; tipe/batas dijaga definisi di bawah. |
 | created_at | timestamp with time zone | Tidak | now() | Timestamp lifecycle sesuai konteks tabel. |
+| usage_scope | character varying(16) | Tidak | 'BOTH'::character varying | Field usage_scope pada question_set; tipe/batas dijaga definisi di bawah. |
 
 ### Constraint
 
@@ -1037,6 +1128,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `question_set_pkey`: `PRIMARY KEY (id)`
 - `question_set_source_year_check`: `CHECK (((source_year >= 1900) AND (source_year <= 2200)))`
 - `question_set_status_check`: `CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'ARCHIVED'::character varying])::text[])))`
+- `question_set_usage_scope_check`: `CHECK (((usage_scope)::text = ANY ((ARRAY['PRACTICE'::character varying, 'TRYOUT'::character varying, 'BOTH'::character varying])::text[])))`
 
 ### Index
 
@@ -1049,6 +1141,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 ### Trigger
 
 - `source_identity_guard`: `CREATE TRIGGER source_identity_guard BEFORE UPDATE ON public.question_set FOR EACH ROW EXECUTE FUNCTION guard_source_identity()`
+- `source_usage_immutable`: `CREATE TRIGGER source_usage_immutable BEFORE UPDATE ON public.question_set FOR EACH ROW EXECUTE FUNCTION guard_immutable_usage()`
 
 <a id="question-set-item"></a>
 ## question_set_item
@@ -1077,6 +1170,10 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `question_set_item_question_idx`: `CREATE INDEX question_set_item_question_idx ON public.question_set_item USING btree (question_id, question_set_id)`
 - `question_set_item_question_set_id_subtest_id_source_item_co_key`: `CREATE UNIQUE INDEX question_set_item_question_set_id_subtest_id_source_item_co_key ON public.question_set_item USING btree (question_set_id, subtest_id, source_item_code)`
 
+### Trigger
+
+- `question_source_usage_guard`: `CREATE TRIGGER question_source_usage_guard BEFORE INSERT OR UPDATE ON public.question_set_item FOR EACH ROW EXECUTE FUNCTION guard_question_usage()`
+
 <a id="question-version"></a>
 ## question_version
 
@@ -1098,9 +1195,11 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 | source_title | character varying(180) | Ya | — | Field source_title pada question_version; tipe/batas dijaga definisi di bawah. |
 | source_page | integer | Ya | — | Field source_page pada question_version; tipe/batas dijaga definisi di bawah. |
 | editor_revision | bigint | Tidak | 0 | Field editor_revision pada question_version; tipe/batas dijaga definisi di bawah. |
+| answer_type | character varying(24) | Tidak | 'SINGLE_CHOICE'::character varying | Field answer_type pada question_version; tipe/batas dijaga definisi di bawah. |
 
 ### Constraint
 
+- `question_version_answer_type_check`: `CHECK (((answer_type)::text = ANY ((ARRAY['SINGLE_CHOICE'::character varying, 'MULTIPLE_CHOICE'::character varying])::text[])))`
 - `question_version_created_by_fkey`: `FOREIGN KEY (created_by) REFERENCES app_user(id)`
 - `question_version_editor_revision_check`: `CHECK ((editor_revision >= 0))`
 - `question_version_id_question_unique`: `UNIQUE (id, question_id)`
@@ -1484,3 +1583,94 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 ### Trigger
 
 - `role_session_revision`: `CREATE TRIGGER role_session_revision AFTER INSERT OR DELETE OR UPDATE ON public.user_role FOR EACH ROW EXECUTE FUNCTION invalidate_role_sessions()`
+
+<a id="workbook-template"></a>
+## workbook_template
+
+**Aktif** — Identitas template resmi per jenis ujian.
+
+| Kolom | Tipe PostgreSQL | NULL | Default | Makna/catatan |
+|---|---|---|---|---|
+| id | uuid | Tidak | — | UUID identitas record. Lihat primary key. |
+| exam_type_id | uuid | Tidak | — | Referensi identitas; lihat foreign key di bawah. |
+| code | character varying(80) | Tidak | — | Field code pada workbook_template; tipe/batas dijaga definisi di bawah. |
+
+### Constraint
+
+- `workbook_template_exam_type_id_code_key`: `UNIQUE (exam_type_id, code)`
+- `workbook_template_exam_type_id_fkey`: `FOREIGN KEY (exam_type_id) REFERENCES exam_type(id)`
+- `workbook_template_pkey`: `PRIMARY KEY (id)`
+
+### Index
+
+- `workbook_template_exam_type_id_code_key`: `CREATE UNIQUE INDEX workbook_template_exam_type_id_code_key ON public.workbook_template USING btree (exam_type_id, code)`
+- `workbook_template_pkey`: `CREATE UNIQUE INDEX workbook_template_pkey ON public.workbook_template USING btree (id)`
+
+### Trigger
+
+- `template_identity_guard`: `CREATE TRIGGER template_identity_guard BEFORE UPDATE ON public.workbook_template FOR EACH ROW EXECUTE FUNCTION guard_template_identity()`
+
+<a id="workbook-template-sheet"></a>
+## workbook_template_sheet
+
+**Aktif** — Pemetaan tetap nama/urutan sheet ke subtes dengan guard lingkup jenis ujian.
+
+| Kolom | Tipe PostgreSQL | NULL | Default | Makna/catatan |
+|---|---|---|---|---|
+| version_id | uuid | Tidak | — | Referensi identitas; lihat foreign key di bawah. Lihat primary key. |
+| position | integer | Tidak | — | Field position pada workbook_template_sheet; tipe/batas dijaga definisi di bawah. Lihat primary key. |
+| sheet_name | character varying(31) | Tidak | — | Field sheet_name pada workbook_template_sheet; tipe/batas dijaga definisi di bawah. |
+| subtest_id | uuid | Tidak | — | Referensi identitas; lihat foreign key di bawah. |
+
+### Constraint
+
+- `workbook_template_sheet_pkey`: `PRIMARY KEY (version_id, "position")`
+- `workbook_template_sheet_position_check`: `CHECK (("position" >= 0))`
+- `workbook_template_sheet_subtest_id_fkey`: `FOREIGN KEY (subtest_id) REFERENCES subtest(id)`
+- `workbook_template_sheet_version_id_fkey`: `FOREIGN KEY (version_id) REFERENCES workbook_template_version(id)`
+- `workbook_template_sheet_version_id_sheet_name_key`: `UNIQUE (version_id, sheet_name)`
+- `workbook_template_sheet_version_id_subtest_id_key`: `UNIQUE (version_id, subtest_id)`
+
+### Index
+
+- `workbook_template_sheet_pkey`: `CREATE UNIQUE INDEX workbook_template_sheet_pkey ON public.workbook_template_sheet USING btree (version_id, "position")`
+- `workbook_template_sheet_version_id_sheet_name_key`: `CREATE UNIQUE INDEX workbook_template_sheet_version_id_sheet_name_key ON public.workbook_template_sheet USING btree (version_id, sheet_name)`
+- `workbook_template_sheet_version_id_subtest_id_key`: `CREATE UNIQUE INDEX workbook_template_sheet_version_id_subtest_id_key ON public.workbook_template_sheet USING btree (version_id, subtest_id)`
+
+### Trigger
+
+- `template_sheet_immutable`: `CREATE TRIGGER template_sheet_immutable BEFORE INSERT OR DELETE OR UPDATE ON public.workbook_template_sheet FOR EACH ROW EXECUTE FUNCTION guard_template_definition()`
+- `template_sheet_scope`: `CREATE TRIGGER template_sheet_scope BEFORE INSERT OR UPDATE ON public.workbook_template_sheet FOR EACH ROW EXECUTE FUNCTION validate_template_scope()`
+
+<a id="workbook-template-version"></a>
+## workbook_template_version
+
+**Aktif** — Versi header dan urutan template, immutable setelah PUBLISHED.
+
+| Kolom | Tipe PostgreSQL | NULL | Default | Makna/catatan |
+|---|---|---|---|---|
+| id | uuid | Tidak | — | UUID identitas record. Lihat primary key. |
+| template_id | uuid | Tidak | — | Referensi identitas; lihat foreign key di bawah. |
+| version | integer | Tidak | — | Field version pada workbook_template_version; tipe/batas dijaga definisi di bawah. |
+| status | character varying(16) | Tidak | 'DRAFT'::character varying | Status resource; service hanya memakai subset yang dijelaskan pada arsitektur. |
+| headers | jsonb | Tidak | — | Field headers pada workbook_template_version; tipe/batas dijaga definisi di bawah. |
+| created_at | timestamp with time zone | Tidak | now() | Timestamp lifecycle sesuai konteks tabel. |
+
+### Constraint
+
+- `workbook_template_version_headers_check`: `CHECK ((jsonb_typeof(headers) = 'array'::text))`
+- `workbook_template_version_pkey`: `PRIMARY KEY (id)`
+- `workbook_template_version_status_check`: `CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'PUBLISHED'::character varying])::text[])))`
+- `workbook_template_version_template_id_fkey`: `FOREIGN KEY (template_id) REFERENCES workbook_template(id)`
+- `workbook_template_version_template_id_version_key`: `UNIQUE (template_id, version)`
+- `workbook_template_version_version_check`: `CHECK ((version > 0))`
+
+### Index
+
+- `workbook_template_version_pkey`: `CREATE UNIQUE INDEX workbook_template_version_pkey ON public.workbook_template_version USING btree (id)`
+- `workbook_template_version_template_id_version_key`: `CREATE UNIQUE INDEX workbook_template_version_template_id_version_key ON public.workbook_template_version USING btree (template_id, version)`
+
+### Trigger
+
+- `template_publish_guard`: `CREATE TRIGGER template_publish_guard BEFORE UPDATE OF status ON public.workbook_template_version FOR EACH ROW EXECUTE FUNCTION validate_template_publish()`
+- `template_version_immutable`: `CREATE TRIGGER template_version_immutable BEFORE DELETE OR UPDATE ON public.workbook_template_version FOR EACH ROW EXECUTE FUNCTION guard_template_definition()`

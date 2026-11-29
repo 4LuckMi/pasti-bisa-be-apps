@@ -12,6 +12,17 @@ import com.pasti_bisa.backend.modules.exam.domain.ScoreCalculator;
 import static org.assertj.core.api.Assertions.*;
 
 class ContentRulesTests {
+    @Test void excelAnswerKeyReadsAnExplicitSetWithoutGuessing(){
+        var key=com.pasti_bisa.backend.modules.content.domain.AnswerKeyParser.parse(" B, C, D ");
+        assertThat(key.valid()).isTrue();assertThat(key.codes()).containsExactly("B","C","D");assertThat(key.answerType()).isEqualTo("MULTIPLE_CHOICE");
+        for(String invalid:List.of("A,A","B,C,Z","benar, salah, benar","jawabannya B dan D",""))assertThat(com.pasti_bisa.backend.modules.content.domain.AnswerKeyParser.parse(invalid).valid()).isFalse();
+    }
+    @Test void excelAnswerKeyReadsFourStatementTruthVector(){
+        var key=com.pasti_bisa.backend.modules.content.domain.AnswerKeyParser.parse("salah, benar, benar, salah");
+        assertThat(key.valid()).isTrue();
+        assertThat(key.codes()).containsExactly("B","C");
+        assertThat(key.answerType()).isEqualTo("MULTIPLE_CHOICE");
+    }
     @Test void multipleKeysRemainAmbiguous() {
         var parsed=TemplateQuestionParser.parse(List.of(new ExtractedPage(1,
                 "1. Dua tambah dua?\nA. 3\nB. 4\nKunci: A\nKunci: B\nPembahasan: Perlu review",false)));

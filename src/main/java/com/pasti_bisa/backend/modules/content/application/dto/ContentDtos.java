@@ -13,19 +13,28 @@ public final class ContentDtos {
     public record TaxonomyResponse(UUID categoryId,String categoryCode,String categoryName,UUID examTypeId,
             String examTypeCode,String examTypeName,UUID subtestId,String subtestName,UUID topicId,String topicName) {}
     public record ImportMetadata(@NotNull UUID subtestId,UUID topicId,@NotBlank @Size(max=180) String sourceTitle,
-            @Min(1900) @Max(2200) Integer sourceYear) {}
-    public record OptionDraft(@NotBlank @Pattern(regexp="[A-E]") String code,@NotBlank @Size(max=10000) String text,
+            @Min(1900) @Max(2200) Integer sourceYear,@Pattern(regexp="PRACTICE|TRYOUT|BOTH") String usageScope) {
+        public ImportMetadata(UUID subtestId,UUID topicId,String sourceTitle,Integer sourceYear){this(subtestId,topicId,sourceTitle,sourceYear,"BOTH");}
+    }
+    public record OptionDraft(@NotBlank @Pattern(regexp="[A-E]") String code,@Size(max=10000) String text,
             boolean correct,@NotNull @DecimalMin("0") @DecimalMax("1000") @Digits(integer=4,fraction=4) BigDecimal weight) {}
-    public record QuestionContent(@NotBlank @Size(max=20000) String stemText,@NotNull @Size(min=2,max=5) List<@NotNull @Valid OptionDraft> options,
-            @Size(max=20000) String explanation,boolean shuffleAllowed) {
+    public record QuestionContent(@Size(max=20000) String stemText,@NotNull @Size(min=2,max=5) List<@NotNull @Valid OptionDraft> options,
+            @Size(max=20000) String explanation,boolean shuffleAllowed,@Size(max=20) List<@NotNull @Valid QuestionImage> images,@Pattern(regexp="SINGLE_CHOICE|MULTIPLE_CHOICE") String answerType) {
+        public QuestionContent{images=images==null?List.of():List.copyOf(images);if(answerType==null)answerType=options!=null&&options.stream().filter(OptionDraft::correct).count()>1?"MULTIPLE_CHOICE":"SINGLE_CHOICE";}
+        public QuestionContent(String stemText,List<OptionDraft> options,String explanation,boolean shuffleAllowed,List<QuestionImage> images){this(stemText,options,explanation,shuffleAllowed,images,null);}
+        public QuestionContent(String stemText,List<OptionDraft> options,String explanation,boolean shuffleAllowed){this(stemText,options,explanation,shuffleAllowed,List.of(),null);}
         public com.pasti_bisa.backend.modules.content.domain.ContentModels.Question toDomain() {
             return new com.pasti_bisa.backend.modules.content.domain.ContentModels.Question(stemText,
                     options==null?null:options.stream().map(o->new com.pasti_bisa.backend.modules.content.domain.ContentModels.Option(
-                        o.code(),o.text(),o.correct(),o.weight())).toList(),explanation,shuffleAllowed);
+                        o.code(),o.text(),o.correct(),o.weight(),images.stream().anyMatch(i->i.target().equals("OPTION")&&o.code().equals(i.optionCode())))).toList(),explanation,shuffleAllowed,images.stream().map(QuestionImage::target).toList(),answerType);
         }
     }
+    public record QuestionImage(@NotNull UUID fileId,@NotBlank @Pattern(regexp="STEM|OPTION|EXPLANATION") String target,
+        @Pattern(regexp="[A-E]") String optionCode,@Min(0) @Max(19) int position){}
     public record CreateQuestionRequest(@NotNull UUID subtestId,UUID topicId,@NotBlank @Size(max=180) String sourceTitle,
-            @Min(1900) @Max(2200) Integer sourceYear,@NotNull @Valid QuestionContent content) {}
+            @Min(1900) @Max(2200) Integer sourceYear,@NotNull @Valid QuestionContent content,@Pattern(regexp="PRACTICE|TRYOUT|BOTH") String usageScope) {
+        public CreateQuestionRequest(UUID subtestId,UUID topicId,String sourceTitle,Integer sourceYear,QuestionContent content){this(subtestId,topicId,sourceTitle,sourceYear,content,"BOTH");}
+    }
     public record CandidateResponse(UUID id,int sourcePage,int sourceItemNo,QuestionContent extractedContent,
             QuestionContent draftContent,List<String> validationErrors,UUID questionId) {}
     public record ImportResponse(UUID id,String status,UUID fileId,UUID subtestId,UUID topicId,String sourceTitle,

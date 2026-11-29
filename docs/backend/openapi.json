@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "PastiSiap Backend - documented implementation",
-    "version": "2026-11-21",
-    "description": "Kontrak berdasarkan source dan runtime V9; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan."
+    "version": "2026-11-22",
+    "description": "Kontrak berdasarkan source dan runtime V14; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan."
   },
   "servers": [
     {
@@ -75,7 +75,10 @@
                   "selectedOptionId": "00000000-0000-4000-8000-000000000012",
                   "flagged": false,
                   "revision": 1,
-                  "receivedAt": "2026-11-19T07:01:00Z"
+                  "receivedAt": "2026-11-19T07:01:00Z",
+                  "selectedOptionIds": [
+                    "00000000-0000-4000-8000-000000000012"
+                  ]
                 }
               }
             },
@@ -150,7 +153,7 @@
           }
         },
         "summary": "Simpan jawaban/revision",
-        "description": "Autosave jawaban terakhir dengan optimistic revision.\n\nexpectedRevision wajib >=0. Awal 0, sukses menjadi 1; stale revision ditolak.\n\nselectedOptionId null berarti mengosongkan pilihan. flagged tidak dikirim/null dianggap false.\n\nUpdate parsial flagged saja tetap dapat mengosongkan pilihan; kirim selectedOptionId yang ingin dipertahankan.",
+        "description": "Autosave jawaban terakhir dengan optimistic revision. Multi-jawaban memakai selectedOptionIds (maksimal lima UUID unik). Penilaian BINARY benar hanya jika himpunan pilihan persis sama dengan seluruh kunci; tidak ada nilai parsial. MULTIPLE_CHOICE dikecualikan dari pool OPTION_WEIGHT.\n\nGunakan selectedOptionId legacy untuk satu pilihan ATAU selectedOptionIds untuk daftar; mengirim keduanya non-null ditolak AMBIGUOUS_SELECTION.\n\nDaftar kosong menghapus jawaban. Saat mengubah flagged, kirim ulang semua pilihan yang ingin dipertahankan.\n\nexpectedRevision wajib dan stale revision menghasilkan 409. ID dari versi soal lain ditolak.",
         "security": [
           {
             "SessionCookie": []
@@ -213,7 +216,9 @@
                         }
                       ],
                       "explanation": "Dua ditambah tiga sama dengan lima.",
-                      "shuffleAllowed": false
+                      "shuffleAllowed": false,
+                      "images": [],
+                      "answerType": "SINGLE_CHOICE"
                     }
                   },
                   "revision": 0
@@ -330,7 +335,9 @@
                     }
                   ],
                   "explanation": "Dua ditambah tiga sama dengan lima.",
-                  "shuffleAllowed": false
+                  "shuffleAllowed": false,
+                  "images": [],
+                  "answerType": "SINGLE_CHOICE"
                 },
                 "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
               }
@@ -375,7 +382,9 @@
                         }
                       ],
                       "explanation": "Dua ditambah tiga sama dengan lima.",
-                      "shuffleAllowed": false
+                      "shuffleAllowed": false,
+                      "images": [],
+                      "answerType": "SINGLE_CHOICE"
                     }
                   },
                   "revision": 0
@@ -829,7 +838,8 @@
                           "candidateCount": 2,
                           "invalidCount": 0
                         }
-                      ]
+                      ],
+                      "templateVersionId": "00000000-0000-4000-8000-000000000120"
                     }
                   ],
                   "total": 1,
@@ -899,7 +909,7 @@
           }
         },
         "summary": "Daftar impor Excel",
-        "description": "Filter questionSetId/status dan pagination offset/limit. Tidak menyertakan isi/kunci soal.",
+        "description": "Filter questionSetId/status dan pagination offset/limit. Tidak menyertakan isi/kunci soal. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.",
         "security": [
           {
             "SessionCookie": []
@@ -969,7 +979,8 @@
                       "candidateCount": 2,
                       "invalidCount": 0
                     }
-                  ]
+                  ],
+                  "templateVersionId": "00000000-0000-4000-8000-000000000120"
                 }
               }
             },
@@ -1044,7 +1055,7 @@
           }
         },
         "summary": "Upload Excel per sheet",
-        "description": "Multipart file XLSX dan metadata JSON WorkbookMetadata. File disimpan privat dan job IMPORT_XLSX diproses worker. 202 bukan jaminan workbook valid. Dedup berdasarkan actor, checksum file, source dan pemetaan sheet; replay mengembalikan batch lama. Format/header/sheet invalid gagal dengan kode aman; row error tetap tersedia untuk review.",
+        "description": "Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Kunci A atau daftar eksplisit B, C, D dibaca sebagai SINGLE_CHOICE atau MULTIPLE_CHOICE. Matriks benar-salah belum didukung dan tetap invalid.",
         "security": [
           {
             "SessionCookie": []
@@ -1062,6 +1073,161 @@
             "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
           }
         ]
+      }
+    },
+    "/api/v1/staff/workbook-imports/{id}/trash": {
+      "post": {
+        "tags": [
+          "Tempat sampah unggahan"
+        ],
+        "operationId": "trashWorkbook",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadMutation"
+              },
+              "example": {
+                "expectedRevision": 3,
+                "reason": "Bersihkan unggahan testing yang sudah diperiksa"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadHistoryItem"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000020",
+                  "inputFormat": "XLSM",
+                  "originalName": "SNBT_TO9.xlsm",
+                  "sourceTitle": "SNBT TO9",
+                  "createdAt": "2026-11-22T01:00:00Z",
+                  "uploader": {
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "displayName": "Tim Konten"
+                  },
+                  "status": "READY",
+                  "jobStatus": "SUCCEEDED",
+                  "candidateCount": 160,
+                  "validCount": 116,
+                  "invalidCount": 44,
+                  "savedQuestionCount": 12,
+                  "revision": 4,
+                  "deletedAt": "2026-11-22T02:00:00Z",
+                  "permissions": {
+                    "canDelete": false,
+                    "deleteBlockedReason": "ALREADY_TRASHED",
+                    "canRestore": true,
+                    "restoreBlockedReason": null
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Buang unggahan Excel",
+        "description": "Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.\n\nPengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.\n\nSession, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.\n\nTidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF atau PLATFORM_ADMIN"
       }
     },
     "/api/v1/staff/workbook-imports/{id}/save": {
@@ -1146,10 +1312,341 @@
                         }
                       ],
                       "explanation": "Dua ditambah tiga sama dengan lima.",
-                      "shuffleAllowed": false
+                      "shuffleAllowed": false,
+                      "images": [],
+                      "answerType": "SINGLE_CHOICE"
                     }
                   }
                 ]
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Simpan kandidat Excel terpilih",
+        "description": "Maksimal 100 ID unik satu batch, semua atau rollback. Kode baru membuat master/DRAFT; perubahan pada soal terbit membuat revisi DRAFT. Konten sama termasuk bobot numerik yang setara menggunakan versi sama. Revisi hanya memakai baseline PUBLISHED yang immutable; jika master masih DRAFT saat ekstraksi, selesaikan draft lalu unggah ulang. Replay kandidat mengembalikan resolvedVersionId yang sama, bukan revisi terbaru. Tidak otomatis publish.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
+    "/api/v1/staff/workbook-imports/{id}/retry": {
+      "post": {
+        "tags": [
+          "Revisi publikasi dan antrean petugas"
+        ],
+        "operationId": "retry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MutationReason"
+              },
+              "example": {
+                "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkbookImport"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000101",
+                  "questionSetId": "00000000-0000-4000-8000-000000000100",
+                  "fileId": "00000000-0000-4000-8000-000000000021",
+                  "inputFormat": "XLSX",
+                  "status": "READY",
+                  "candidateCount": 2,
+                  "validCount": 2,
+                  "invalidCount": 0,
+                  "errorCode": null,
+                  "jobStatus": "SUCCEEDED",
+                  "createdAt": "2026-11-21T07:00:00Z",
+                  "sheets": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000102",
+                      "sheetName": "NUMERIK",
+                      "subtestId": "00000000-0000-4000-8000-000000000004",
+                      "sheetIndex": 0,
+                      "status": "READY",
+                      "candidateCount": 2,
+                      "invalidCount": 0
+                    }
+                  ],
+                  "templateVersionId": "00000000-0000-4000-8000-000000000120"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Retry workbook gagal sementara",
+        "description": "Hanya FAILED dengan WORKBOOK_EXTRACTION_FAILED dan tanpa kandidat review; memakai job lama. Invalid/unsupported file atau kandidat existing menghasilkan 409; upload ulang file yang diperbaiki. Retry berulang saat queued/berjalan ditolak tanpa job ganda. Aturan sama berlaku melalui endpoint retry legacy.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
+    "/api/v1/staff/workbook-imports/{id}/restore": {
+      "post": {
+        "tags": [
+          "Tempat sampah unggahan"
+        ],
+        "operationId": "restoreWorkbook",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadMutation"
+              },
+              "example": {
+                "expectedRevision": 3,
+                "reason": "Bersihkan unggahan testing yang sudah diperiksa"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadHistoryItem"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000020",
+                  "inputFormat": "XLSM",
+                  "originalName": "SNBT_TO9.xlsm",
+                  "sourceTitle": "SNBT TO9",
+                  "createdAt": "2026-11-22T01:00:00Z",
+                  "uploader": {
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "displayName": "Tim Konten"
+                  },
+                  "status": "READY",
+                  "jobStatus": "SUCCEEDED",
+                  "candidateCount": 160,
+                  "validCount": 116,
+                  "invalidCount": 44,
+                  "savedQuestionCount": 12,
+                  "revision": 5,
+                  "deletedAt": null,
+                  "permissions": {
+                    "canDelete": true,
+                    "deleteBlockedReason": null,
+                    "canRestore": false,
+                    "restoreBlockedReason": "NOT_IN_TRASH"
+                  }
+                }
               }
             },
             "headers": {
@@ -1222,8 +1719,154 @@
             }
           }
         },
-        "summary": "Simpan kandidat Excel terpilih",
-        "description": "Maksimal 100 ID unik satu batch, semua atau rollback. Kode baru membuat master/DRAFT; perubahan pada soal terbit membuat revisi DRAFT. Konten sama termasuk bobot numerik yang setara menggunakan versi sama. Revisi hanya memakai baseline PUBLISHED yang immutable; jika master masih DRAFT saat ekstraksi, selesaikan draft lalu unggah ulang. Replay kandidat mengembalikan resolvedVersionId yang sama, bukan revisi terbaru. Tidak otomatis publish.",
+        "summary": "Pulihkan unggahan Excel",
+        "description": "Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.\n\nPengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.\n\nSession, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.\n\nTidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF atau PLATFORM_ADMIN"
+      }
+    },
+    "/api/v1/staff/workbook-imports/{id}/refresh-answer-keys": {
+      "post": {
+        "tags": [
+          "Template otomatis dan gambar soal"
+        ],
+        "operationId": "refresh",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MutationReason"
+              },
+              "example": {
+                "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyRefreshReport"
+                },
+                "example": {
+                  "batchId": "00000000-0000-4000-8000-000000000101",
+                  "updated": 50,
+                  "unchanged": 110,
+                  "skippedSaved": 0,
+                  "skippedEdited": 0
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Baca ulang kunci Excel lama",
+        "description": "Membaca file asli kembali untuk memperbarui kunci eksplisit dan answerType pada kandidat yang belum diedit/disimpan. Mempertahankan teks dan referensi gambar. Tidak menerbitkan master. Hanya READY/NEEDS_INPUT dengan sumber aktif. Aman diulang.",
         "security": [
           {
             "SessionCookie": []
@@ -1319,7 +1962,9 @@
                         }
                       ],
                       "explanation": "Dua ditambah tiga sama dengan lima.",
-                      "shuffleAllowed": false
+                      "shuffleAllowed": false,
+                      "images": [],
+                      "answerType": "SINGLE_CHOICE"
                     }
                   }
                 ]
@@ -1407,8 +2052,11 @@
                     }
                   ],
                   "explanation": "Dua ditambah tiga sama dengan lima.",
-                  "shuffleAllowed": false
-                }
+                  "shuffleAllowed": false,
+                  "images": [],
+                  "answerType": "SINGLE_CHOICE"
+                },
+                "usageScope": "TRYOUT"
               }
             }
           },
@@ -1450,7 +2098,9 @@
                       }
                     ],
                     "explanation": "Dua ditambah tiga sama dengan lima.",
-                    "shuffleAllowed": false
+                    "shuffleAllowed": false,
+                    "images": [],
+                    "answerType": "SINGLE_CHOICE"
                   }
                 }
               }
@@ -1506,7 +2156,7 @@
           }
         },
         "summary": "Buat soal manual",
-        "description": "Membuat master DRAFT tanpa perlu upload PDF.\n\nsubtestId/topicId harus satu lingkup aktif. Konten body harus memenuhi validasi request; aturan lengkap publikasi tetap diperiksa saat publish.",
+        "description": "Membuat master DRAFT tanpa perlu upload PDF. usageScope opsional untuk kompatibilitas klien lama; tanpa field memakai BOTH. Klien baru harus mengirim tujuan eksplisit.\n\nsubtestId/topicId harus satu lingkup aktif. Konten body harus memenuhi validasi request; aturan lengkap publikasi tetap diperiksa saat publish.",
         "security": [
           {
             "SessionCookie": []
@@ -1673,7 +2323,9 @@
                   }
                 ],
                 "explanation": "Dua ditambah tiga sama dengan lima.",
-                "shuffleAllowed": false
+                "shuffleAllowed": false,
+                "images": [],
+                "answerType": "SINGLE_CHOICE"
               }
             }
           },
@@ -1715,7 +2367,9 @@
                       }
                     ],
                     "explanation": "Dua ditambah tiga sama dengan lima.",
-                    "shuffleAllowed": false
+                    "shuffleAllowed": false,
+                    "images": [],
+                    "answerType": "SINGLE_CHOICE"
                   }
                 }
               }
@@ -1790,6 +2444,309 @@
         "x-access-policy": "Session + role QUESTION_STAFF"
       }
     },
+    "/api/v1/staff/questions/{id}/unpublish": {
+      "post": {
+        "tags": [
+          "Revisi publikasi dan antrean petugas"
+        ],
+        "operationId": "unpublish",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationRequest"
+              },
+              "example": {
+                "expectedPublishedVersionId": "00000000-0000-4000-8000-000000000008",
+                "expectedRevision": 1,
+                "reason": "Tarik soal untuk review kunci jawaban"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationState"
+                },
+                "example": {
+                  "questionId": "00000000-0000-4000-8000-000000000007",
+                  "publishedVersionId": "00000000-0000-4000-8000-000000000008",
+                  "publicationStatus": "UNPUBLISHED",
+                  "revision": 2,
+                  "usageScope": "TRYOUT",
+                  "affectedBlueprintCount": 1
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Tarik publikasi soal",
+        "description": "Wajib versi publikasi/revisi terbaru dan alasan. Menarik seluruh versi master dari pool baru, tanpa fallback versi lama. Snapshot dan scoring sesi lama tetap. Konflik stale 409 PUBLICATION_STALE.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
+    "/api/v1/staff/questions/{id}/republish": {
+      "post": {
+        "tags": [
+          "Revisi publikasi dan antrean petugas"
+        ],
+        "operationId": "republish",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationRequest"
+              },
+              "example": {
+                "expectedPublishedVersionId": "00000000-0000-4000-8000-000000000008",
+                "expectedRevision": 1,
+                "reason": "Tarik soal untuk review kunci jawaban"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffQuestionResponse"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000007",
+                  "versionId": "00000000-0000-4000-8000-000000000008",
+                  "code": "Q-00000000-0000-4000-8000-000000000007",
+                  "version": 1,
+                  "status": "DRAFT",
+                  "subtestId": "00000000-0000-4000-8000-000000000004",
+                  "topicId": "00000000-0000-4000-8000-000000000005",
+                  "sourceYear": 2026,
+                  "sourceTitle": "Contoh PDF PastiSiap",
+                  "sourcePage": 1,
+                  "content": {
+                    "stemText": "Berapa hasil 2 + 3?",
+                    "options": [
+                      {
+                        "code": "A",
+                        "text": "4",
+                        "correct": false,
+                        "weight": 0
+                      },
+                      {
+                        "code": "B",
+                        "text": "5",
+                        "correct": true,
+                        "weight": 1
+                      }
+                    ],
+                    "explanation": "Dua ditambah tiga sama dengan lima.",
+                    "shuffleAllowed": false,
+                    "images": [],
+                    "answerType": "SINGLE_CHOICE"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Terbitkan kembali soal yang ditarik",
+        "description": "Wajib membaca publication lagi setelah unpublish. Pemeriksaan versi/revisi dan alasan; clear penarikan dan publish versi terkini atomik. Normal publish menolak master ditarik dengan QUESTION_WITHDRAWN.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
     "/api/v1/staff/questions/{id}/publish": {
       "post": {
         "tags": [
@@ -1852,7 +2809,9 @@
                       }
                     ],
                     "explanation": "Dua ditambah tiga sama dengan lima.",
-                    "shuffleAllowed": false
+                    "shuffleAllowed": false,
+                    "images": [],
+                    "answerType": "SINGLE_CHOICE"
                   }
                 }
               }
@@ -1918,7 +2877,7 @@
           }
         },
         "summary": "Publish versi terbaru",
-        "description": "Memvalidasi sumber/stem/opsi/kunci/bobot/pembahasan lalu menerbitkan DRAFT terbaru.\n\nWajib tepat satu opsi correct, kode opsi unik A–E, 2–5 opsi, pembahasan dan source title.\n\nJika versi terbaru sudah PUBLISHED, respons versi yang sama. Draft baru tidak otomatis diterbitkan worker.",
+        "description": "Memvalidasi sumber/stem/opsi/kunci/bobot/pembahasan lalu menerbitkan DRAFT terbaru.\n\nSINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.\n\nTidak menerbitkan draft secara otomatis.",
         "security": [
           {
             "SessionCookie": []
@@ -2082,6 +3041,15 @@
               "maximum": 100,
               "minimum": 1
             }
+          },
+          {
+            "name": "usageScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "PRACTICE|TRYOUT|BOTH"
+            }
           }
         ],
         "responses": {
@@ -2102,7 +3070,8 @@
                       "title": "Sumber UTBK 2025 paket A",
                       "status": "ACTIVE",
                       "questionCount": 100,
-                      "publishedCount": 80
+                      "publishedCount": 80,
+                      "usageScope": "BOTH"
                     }
                   ],
                   "total": 1,
@@ -2172,7 +3141,7 @@
           }
         },
         "summary": "Daftar sumber soal",
-        "description": "Filter examTypeId, sourceYear, status, search, offset dan limit 1..100 (default 20). publishedCount menghitung master dengan versi terbit yang memenuhi kelengkapan pool, bukan jumlah seluruh revisi.",
+        "description": "Filter examTypeId, sourceYear, status, search, offset dan limit 1..100 (default 20). publishedCount menghitung master dengan versi terbit yang memenuhi kelengkapan pool, bukan jumlah seluruh revisi. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.",
         "security": [
           {
             "SessionCookie": []
@@ -2196,7 +3165,8 @@
                 "code": "UTBK_2025_A",
                 "sourceYear": 2025,
                 "title": "Sumber UTBK 2025 paket A",
-                "reason": "Review sumber dan unggahan soal contoh"
+                "reason": "Review sumber dan unggahan soal contoh",
+                "usageScope": "BOTH"
               }
             }
           },
@@ -2218,7 +3188,8 @@
                   "title": "Sumber UTBK 2025 paket A",
                   "status": "ACTIVE",
                   "questionCount": 100,
-                  "publishedCount": 80
+                  "publishedCount": 80,
+                  "usageScope": "BOTH"
                 }
               }
             },
@@ -2283,7 +3254,7 @@
           }
         },
         "summary": "Buat sumber soal",
-        "description": "Identitas jenis ujian, kode dan tahun immutable. Upload koreksi menggunakan source ID yang sama. Kode global unik; tidak membuat tabel baru per tahun/sheet.",
+        "description": "Identitas jenis ujian, kode dan tahun immutable. Upload koreksi menggunakan source ID yang sama. Kode global unik; tidak membuat tabel baru per tahun/sheet. usageScope=PRACTICE|TRYOUT|BOTH wajib eksplisit; immutable. Master hasil save mewarisi scope. Membership harus memiliki scope sama persis, tidak dapat melewati pemisahan lewat sumber lain.",
         "security": [
           {
             "SessionCookie": []
@@ -2501,7 +3472,8 @@
                   "title": "Sumber UTBK 2025 paket A",
                   "status": "ACTIVE",
                   "questionCount": 100,
-                  "publishedCount": 80
+                  "publishedCount": 80,
+                  "usageScope": "BOTH"
                 }
               }
             },
@@ -2816,7 +3788,7 @@
           }
         },
         "summary": "Upload sumber PDF",
-        "description": "Menyimpan sumber privat dan enqueue IMPORT_PDF di luar thread ekstraksi HTTP.\n\nMultipart file + metadata; part metadata wajib application/json. Body metadata mengikuti ImportMetadata.\n\nMaksimal 25MB, request 26MB. PDF invalid/encrypted/page limit dapat baru gagal pada worker; 202 bukan jaminan konten valid.\n\nChecksum sama dalam uploader/subtest/topic yang sama mengembalikan batch lama, termasuk bila sourceTitle/sourceYear input berbeda. Tidak otomatis membuat ulang batch yang FAILED.",
+        "description": "Menyimpan sumber privat dan enqueue IMPORT_PDF di luar thread ekstraksi HTTP. usageScope opsional untuk kompatibilitas klien lama; tanpa field memakai BOTH. Klien baru harus mengirim tujuan eksplisit.\n\nMultipart file + metadata; part metadata wajib application/json. Body metadata mengikuti ImportMetadata.\n\nMaksimal 25MB, request 26MB. PDF invalid/encrypted/page limit dapat baru gagal pada worker; 202 bukan jaminan konten valid.\n\nChecksum sama dalam uploader/subtest/topic yang sama mengembalikan batch lama, termasuk bila sourceTitle/sourceYear input berbeda. Tidak otomatis membuat ulang batch yang FAILED.",
         "security": [
           {
             "SessionCookie": []
@@ -2834,6 +3806,161 @@
             "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
           }
         ]
+      }
+    },
+    "/api/v1/staff/imports/{id}/trash": {
+      "post": {
+        "tags": [
+          "Tempat sampah unggahan"
+        ],
+        "operationId": "trashPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadMutation"
+              },
+              "example": {
+                "expectedRevision": 3,
+                "reason": "Bersihkan unggahan testing yang sudah diperiksa"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadHistoryItem"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000020",
+                  "inputFormat": "XLSM",
+                  "originalName": "SNBT_TO9.xlsm",
+                  "sourceTitle": "SNBT TO9",
+                  "createdAt": "2026-11-22T01:00:00Z",
+                  "uploader": {
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "displayName": "Tim Konten"
+                  },
+                  "status": "READY",
+                  "jobStatus": "SUCCEEDED",
+                  "candidateCount": 160,
+                  "validCount": 116,
+                  "invalidCount": 44,
+                  "savedQuestionCount": 12,
+                  "revision": 4,
+                  "deletedAt": "2026-11-22T02:00:00Z",
+                  "permissions": {
+                    "canDelete": false,
+                    "deleteBlockedReason": "ALREADY_TRASHED",
+                    "canRestore": true,
+                    "restoreBlockedReason": null
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Buang unggahan PDF",
+        "description": "Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.\n\nPengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.\n\nSession, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.\n\nTidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF atau PLATFORM_ADMIN"
       }
     },
     "/api/v1/staff/imports/{id}/save": {
@@ -2918,7 +4045,9 @@
                         }
                       ],
                       "explanation": "Dua ditambah tiga sama dengan lima.",
-                      "shuffleAllowed": false
+                      "shuffleAllowed": false,
+                      "images": [],
+                      "answerType": "SINGLE_CHOICE"
                     }
                   }
                 ]
@@ -2973,6 +4102,16 @@
               }
             }
           },
+          "410": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
@@ -2999,7 +4138,7 @@
         "tags": [
           "Petugas soal lanjutan"
         ],
-        "operationId": "retry",
+        "operationId": "retry_1",
         "parameters": [
           {
             "name": "id",
@@ -3109,6 +4248,16 @@
               }
             }
           },
+          "410": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
@@ -3128,6 +4277,161 @@
           }
         ],
         "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
+    "/api/v1/staff/imports/{id}/restore": {
+      "post": {
+        "tags": [
+          "Tempat sampah unggahan"
+        ],
+        "operationId": "restorePdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadMutation"
+              },
+              "example": {
+                "expectedRevision": 3,
+                "reason": "Bersihkan unggahan testing yang sudah diperiksa"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadHistoryItem"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000020",
+                  "inputFormat": "XLSM",
+                  "originalName": "SNBT_TO9.xlsm",
+                  "sourceTitle": "SNBT TO9",
+                  "createdAt": "2026-11-22T01:00:00Z",
+                  "uploader": {
+                    "id": "00000000-0000-4000-8000-000000000001",
+                    "displayName": "Tim Konten"
+                  },
+                  "status": "READY",
+                  "jobStatus": "SUCCEEDED",
+                  "candidateCount": 160,
+                  "validCount": 116,
+                  "invalidCount": 44,
+                  "savedQuestionCount": 12,
+                  "revision": 5,
+                  "deletedAt": null,
+                  "permissions": {
+                    "canDelete": true,
+                    "deleteBlockedReason": null,
+                    "canRestore": false,
+                    "restoreBlockedReason": "NOT_IN_TRASH"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pulihkan unggahan PDF",
+        "description": "Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.\n\nPengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.\n\nSession, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.\n\nTidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF atau PLATFORM_ADMIN"
       }
     },
     "/api/v1/staff/imports/{id}/candidates/{candidateId}/save": {
@@ -3201,7 +4505,9 @@
                       }
                     ],
                     "explanation": "Dua ditambah tiga sama dengan lima.",
-                    "shuffleAllowed": false
+                    "shuffleAllowed": false,
+                    "images": [],
+                    "answerType": "SINGLE_CHOICE"
                   }
                 }
               }
@@ -3236,6 +4542,16 @@
             }
           },
           "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
               "application/json": {
@@ -5407,7 +6723,7 @@
         "tags": [
           "Admin platform"
         ],
-        "operationId": "retry_1",
+        "operationId": "retry_2",
         "parameters": [
           {
             "name": "id",
@@ -5502,6 +6818,16 @@
             }
           },
           "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
               "application/json": {
@@ -6356,7 +7682,7 @@
           }
         },
         "summary": "Terbitkan versi blueprint",
-        "description": "Pool kurang ditolak. expectedActiveVersionId=null untuk publikasi pertama; sesudahnya kirim active version terakhir agar konflik penulisan terdeteksi. Versi/sesi lama tetap immutable.\n\nMutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
+        "description": "Pool kurang ditolak. expectedActiveVersionId=null untuk publikasi pertama; sesudahnya kirim active version terakhir agar konflik penulisan terdeteksi. Versi/sesi lama tetap immutable.\n\nSINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.\n\nTidak menerbitkan draft secara otomatis.",
         "security": [
           {
             "SessionCookie": []
@@ -6797,7 +8123,9 @@
                     }
                   ],
                   "explanation": "Dua ditambah tiga sama dengan lima.",
-                  "shuffleAllowed": false
+                  "shuffleAllowed": false,
+                  "images": [],
+                  "answerType": "SINGLE_CHOICE"
                 }
               }
             }
@@ -6838,7 +8166,9 @@
                       }
                     ],
                     "explanation": "Dua ditambah tiga sama dengan lima.",
-                    "shuffleAllowed": false
+                    "shuffleAllowed": false,
+                    "images": [],
+                    "answerType": "SINGLE_CHOICE"
                   },
                   "draftContent": null,
                   "validationErrors": [],
@@ -6898,6 +8228,16 @@
             }
           },
           "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
               "application/json": {
@@ -6984,7 +8324,8 @@
                   "title": "Sumber UTBK 2025 paket A",
                   "status": "ACTIVE",
                   "questionCount": 100,
-                  "publishedCount": 80
+                  "publishedCount": 80,
+                  "usageScope": "BOTH"
                 }
               }
             },
@@ -7126,7 +8467,9 @@
                   }
                 ],
                 "explanation": "Dua ditambah tiga sama dengan lima.",
-                "shuffleAllowed": false
+                "shuffleAllowed": false,
+                "images": [],
+                "answerType": "SINGLE_CHOICE"
               }
             }
           },
@@ -7185,6 +8528,16 @@
             }
           },
           "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
               "application/json": {
@@ -9175,7 +10528,11 @@
                       "subtestName": "Penalaran Numerik Contoh",
                       "topicId": "00000000-0000-4000-8000-000000000005",
                       "topicName": "Aritmetika Dasar Contoh"
-                    }
+                    },
+                    "answerType": "SINGLE_CHOICE",
+                    "selectedOptionIds": [
+                      "00000000-0000-4000-8000-000000000012"
+                    ]
                   }
                 ]
               }
@@ -9241,7 +10598,7 @@
           }
         },
         "summary": "Review seluruh soal",
-        "description": "Mengembalikan semua nomor snapshot beserta jawaban/kunci/pembahasan setelah COMPLETED.\n\nArray ini bukan master soal terbaru. Jumlah contoh dipersingkat menjadi satu item untuk keterbacaan.",
+        "description": "Mengembalikan semua nomor snapshot beserta jawaban/kunci/pembahasan setelah COMPLETED. answerType menentukan radio/checkbox. selectedOptionIds selalu daftar UUID opsi snapshot. Seluruh options.correct dan correct tetap null sebelum hasil siap.\n\nArray ini bukan master soal terbaru. Jumlah contoh dipersingkat menjadi satu item untuk keterbacaan.",
         "security": [
           {
             "SessionCookie": []
@@ -9436,7 +10793,10 @@
                     "subtestName": "Penalaran Numerik Contoh",
                     "topicId": "00000000-0000-4000-8000-000000000005",
                     "topicName": "Aritmetika Dasar Contoh"
-                  }
+                  },
+                  "images": [],
+                  "answerType": "SINGLE_CHOICE",
+                  "selectedOptionIds": []
                 }
               }
             },
@@ -9481,7 +10841,7 @@
           }
         },
         "summary": "Baca satu soal dalam sesi",
-        "description": "Membaca versi soal dan urutan opsi snapshot milik pengguna.\n\nposition dimulai dari 1. selectedOptionId adalah UUID opsi, bukan huruf display.\n\nSebelum score tersedia, options[].correct, correct dan explanation bernilai null. Tidak mengirim score_weight.\n\nSetelah scoring, correct null juga dapat berarti soal belum dijawab. Response siswa tidak berisi sumber PDF/kunci file.",
+        "description": "Membaca versi soal dan urutan opsi snapshot milik pengguna. images berisi assetId, target, optionCode, position dan URL privat; stem/option.content juga menyertakan assetIds untuk kompatibilitas. Gambar pembahasan tidak dikirim sebelum scoring selesai. answerType menentukan radio/checkbox. selectedOptionIds selalu daftar UUID opsi snapshot. Seluruh options.correct dan correct tetap null sebelum hasil siap.\n\nposition dimulai dari 1. selectedOptionId adalah UUID opsi, bukan huruf display.\n\nSebelum score tersedia, options[].correct, correct dan explanation bernilai null. Tidak mengirim score_weight.\n\nSetelah scoring, correct null juga dapat berarti soal belum dijawab. Response siswa tidak berisi sumber PDF/kunci file.",
         "security": [
           {
             "SessionCookie": []
@@ -9570,7 +10930,7 @@
           }
         },
         "summary": "Baca asset privat soal",
-        "description": "Memeriksa kepemilikan attempt dan relasi asset dengan versi soal sebelum mengirim binary.\n\n200 binary dengan Content-Disposition inline dan Cache-Control no-store.\n\n404 asset tidak ditemukan dapat memiliki body kosong, bukan ApiError. File IMPORT_SOURCE selalu dikecualikan.\n\nTidak ada endpoint upload/attach asset baru pada flow siswa.",
+        "description": "Memeriksa kepemilikan attempt dan relasi asset dengan versi soal sebelum mengirim binary. Gambar pembahasan pada sesi siswa hanya dapat dibaca setelah score_run tersedia; kepemilikan attempt selalu diperiksa.\n\n200 binary dengan Content-Disposition inline dan Cache-Control no-store.\n\n404 asset tidak ditemukan dapat memiliki body kosong, bukan ApiError. File IMPORT_SOURCE selalu dikecualikan.\n\nTidak ada endpoint upload/attach asset baru pada flow siswa.",
         "security": [
           {
             "SessionCookie": []
@@ -9892,12 +11252,339 @@
         "x-access-policy": "Session + role CUSTOMER"
       }
     },
+    "/api/v1/staff/workbook-templates": {
+      "get": {
+        "tags": [
+          "Template otomatis dan gambar soal"
+        ],
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "name": "examTypeId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateVersion"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "00000000-0000-4000-8000-000000000120",
+                    "examTypeId": "00000000-0000-4000-8000-000000000025",
+                    "version": 1,
+                    "status": "PUBLISHED",
+                    "headers": [
+                      "question_code",
+                      "topic_id",
+                      "question_text",
+                      "option_a",
+                      "option_b",
+                      "option_c",
+                      "option_d",
+                      "option_e",
+                      "correct_answer",
+                      "explanation",
+                      "difficulty",
+                      "shuffle_allowed",
+                      "weight_a",
+                      "weight_b",
+                      "weight_c",
+                      "weight_d",
+                      "weight_e",
+                      "question_image",
+                      "explanation_image"
+                    ],
+                    "sheets": [
+                      {
+                        "position": 0,
+                        "sheetName": "NUMERIK",
+                        "subtestId": "00000000-0000-4000-8000-000000000004",
+                        "subtestName": "Penalaran Numerik"
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Template resmi per jenis ujian",
+        "description": "Query examTypeId wajib. Versi pertama dibekukan dari kode subtes aktif, urutan kode alfabetis. Perubahan taxonomy tidak mengubah versi yang sudah terbit. Daftar diurutkan versi terbaru.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
+    "/api/v1/staff/workbook-templates/{id}": {
+      "get": {
+        "tags": [
+          "Template otomatis dan gambar soal"
+        ],
+        "operationId": "get_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateVersion"
+                },
+                "example": {
+                  "id": "00000000-0000-4000-8000-000000000120",
+                  "examTypeId": "00000000-0000-4000-8000-000000000025",
+                  "version": 1,
+                  "status": "PUBLISHED",
+                  "headers": [
+                    "question_code",
+                    "topic_id",
+                    "question_text",
+                    "option_a",
+                    "option_b",
+                    "option_c",
+                    "option_d",
+                    "option_e",
+                    "correct_answer",
+                    "explanation",
+                    "difficulty",
+                    "shuffle_allowed",
+                    "weight_a",
+                    "weight_b",
+                    "weight_c",
+                    "weight_d",
+                    "weight_e",
+                    "question_image",
+                    "explanation_image"
+                  ],
+                  "sheets": [
+                    {
+                      "position": 0,
+                      "sheetName": "NUMERIK",
+                      "subtestId": "00000000-0000-4000-8000-000000000004",
+                      "subtestName": "Penalaran Numerik"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Detail template terversi",
+        "description": "Nama, posisi sheet, header dan subtes ditetapkan backend. Versi terbit immutable.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
+    "/api/v1/staff/workbook-templates/{id}/download": {
+      "get": {
+        "tags": [
+          "Template otomatis dan gambar soal"
+        ],
+        "operationId": "download",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Binary file",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Unduh template resmi",
+        "description": "File XLSX dengan sheet/urutan/header resmi. Dapat diisi dengan teks dan gambar PNG/JPEG yang ditempel pada sel di baris soal.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
     "/api/v1/staff/workbook-imports/{id}": {
       "get": {
         "tags": [
           "Sumber soal dan Excel"
         ],
-        "operationId": "get_3",
+        "operationId": "get_4",
         "parameters": [
           {
             "name": "id",
@@ -9939,7 +11626,8 @@
                       "candidateCount": 2,
                       "invalidCount": 0
                     }
-                  ]
+                  ],
+                  "templateVersionId": "00000000-0000-4000-8000-000000000120"
                 }
               }
             },
@@ -9993,6 +11681,16 @@
             }
           },
           "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
               "application/json": {
@@ -10049,13 +11747,31 @@
             }
           },
           {
+            "name": "validationStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "VALID|INVALID"
+            }
+          },
+          {
+            "name": "saveStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "SAVED|UNSAVED"
+            }
+          },
+          {
             "name": "offset",
             "in": "query",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int32",
-              "default": 0
+              "minimum": 0
             }
           },
           {
@@ -10065,7 +11781,8 @@
             "schema": {
               "type": "integer",
               "format": "int32",
-              "default": 20
+              "maximum": 100,
+              "minimum": 1
             }
           }
         ],
@@ -10075,7 +11792,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResponseExcelCandidate"
+                  "$ref": "#/components/schemas/CandidatePage"
                 },
                 "example": {
                   "items": [
@@ -10105,7 +11822,9 @@
                           }
                         ],
                         "explanation": "Dua ditambah tiga sama dengan lima.",
-                        "shuffleAllowed": false
+                        "shuffleAllowed": false,
+                        "images": [],
+                        "answerType": "SINGLE_CHOICE"
                       },
                       "draftContent": null,
                       "validationErrors": [],
@@ -10116,7 +11835,13 @@
                   ],
                   "total": 1,
                   "offset": 0,
-                  "limit": 20
+                  "limit": 20,
+                  "summary": {
+                    "validCount": 1,
+                    "invalidCount": 0,
+                    "savedCount": 0,
+                    "unsavedCount": 1
+                  }
                 }
               }
             },
@@ -10179,6 +11904,16 @@
               }
             }
           },
+          "410": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
@@ -10191,13 +11926,160 @@
           }
         },
         "summary": "Preview kandidat Excel",
-        "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan.",
+        "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400.",
         "security": [
           {
             "SessionCookie": []
           }
         ],
         "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
+    "/api/v1/staff/upload-history": {
+      "get": {
+        "tags": [
+          "Tempat sampah unggahan"
+        ],
+        "operationId": "history_2",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "PDF|EXCEL"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "QUEUED|READY|NEEDS_INPUT|FAILED"
+            }
+          },
+          {
+            "name": "trashed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseUploadHistoryItem"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "00000000-0000-4000-8000-000000000020",
+                      "inputFormat": "XLSM",
+                      "originalName": "SNBT_TO9.xlsm",
+                      "sourceTitle": "SNBT TO9",
+                      "createdAt": "2026-11-22T01:00:00Z",
+                      "uploader": {
+                        "id": "00000000-0000-4000-8000-000000000001",
+                        "displayName": "Tim Konten"
+                      },
+                      "status": "READY",
+                      "jobStatus": "SUCCEEDED",
+                      "candidateCount": 160,
+                      "validCount": 116,
+                      "invalidCount": 44,
+                      "savedQuestionCount": 12,
+                      "revision": 3,
+                      "deletedAt": null,
+                      "permissions": {
+                        "canDelete": true,
+                        "deleteBlockedReason": null,
+                        "canRestore": false,
+                        "restoreBlockedReason": "NOT_IN_TRASH"
+                      }
+                    }
+                  ],
+                  "total": 1,
+                  "offset": 0,
+                  "limit": 20
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Riwayat unggahan terpadu dan tempat sampah",
+        "description": "Daftar PDF/Excel tanpa request metadata per kartu. Filter format=PDF|EXCEL, status, trashed=false (default) atau true, offset>=0 dan limit1..100. Menyertakan nama file/sumber, pengunggah, revision, jumlah master berbeda dan permissions sesuai caller. Izin bersifat petunjuk; mutasi selalu memeriksa ulang. Nama akun tidak tersedia memakai fallback. Tidak berisi kunci soal.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF atau PLATFORM_ADMIN"
       }
     },
     "/api/v1/staff/taxonomy": {
@@ -10337,7 +12219,9 @@
                       }
                     ],
                     "explanation": "Dua ditambah tiga sama dengan lima.",
-                    "shuffleAllowed": false
+                    "shuffleAllowed": false,
+                    "images": [],
+                    "answerType": "SINGLE_CHOICE"
                   }
                 }
               }
@@ -10464,7 +12348,9 @@
                       }
                     ],
                     "explanation": "Dua ditambah tiga sama dengan lima.",
-                    "shuffleAllowed": false
+                    "shuffleAllowed": false,
+                    "images": [],
+                    "answerType": "SINGLE_CHOICE"
                   }
                 }
               }
@@ -10529,6 +12415,121 @@
         "x-access-policy": "Session + role QUESTION_STAFF"
       }
     },
+    "/api/v1/staff/questions/{id}/publication": {
+      "get": {
+        "tags": [
+          "Revisi publikasi dan antrean petugas"
+        ],
+        "operationId": "publication",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationState"
+                },
+                "example": {
+                  "questionId": "00000000-0000-4000-8000-000000000007",
+                  "publishedVersionId": "00000000-0000-4000-8000-000000000008",
+                  "publicationStatus": "UNPUBLISHED",
+                  "revision": 2,
+                  "usageScope": "TRYOUT",
+                  "affectedBlueprintCount": 1
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Status publikasi dan revision",
+        "description": "Status master terpisah dari status konten versi. publishedVersionId dapat null untuk master yang belum terbit. affectedBlueprintCount menghitung paket aktif yang sesuai subtes, tujuan, topic/year dan sumber; bukan jumlah paket yang pasti kekurangan stok.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
     "/api/v1/staff/question-sets/{id}": {
       "get": {
         "tags": [
@@ -10562,7 +12563,8 @@
                   "title": "Sumber UTBK 2025 paket A",
                   "status": "ACTIVE",
                   "questionCount": 100,
-                  "publishedCount": 80
+                  "publishedCount": 80,
+                  "usageScope": "BOTH"
                 }
               }
             },
@@ -10940,7 +12942,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "DRAFT|PUBLISHED|ARCHIVED"
+              "pattern": "DRAFT|PUBLISHED|UNPUBLISHED|ARCHIVED"
             }
           },
           {
@@ -11171,7 +13173,7 @@
         "tags": [
           "Bank soal dan impor"
         ],
-        "operationId": "get_4",
+        "operationId": "get_5",
         "parameters": [
           {
             "name": "id",
@@ -11240,6 +13242,16 @@
             }
           },
           "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
               "application/json": {
@@ -11328,6 +13340,16 @@
             }
           },
           "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
               "application/json": {
@@ -11430,7 +13452,9 @@
                         }
                       ],
                       "explanation": "Dua ditambah tiga sama dengan lima.",
-                      "shuffleAllowed": false
+                      "shuffleAllowed": false,
+                      "images": [],
+                      "answerType": "SINGLE_CHOICE"
                     },
                     "draftContent": null,
                     "validationErrors": [],
@@ -11469,6 +13493,16 @@
             }
           },
           "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
               "application/json": {
@@ -11644,7 +13678,7 @@
           }
         },
         "summary": "Cari riwayat unggahan",
-        "description": "Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas.\n\nMutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
+        "description": "Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.\n\nMutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
         "security": [
           {
             "SessionCookie": []
@@ -11827,6 +13861,228 @@
         },
         "summary": "Audit ruang konten",
         "description": "Hanya entity_type CONTENT; tidak mengirim audit pengguna atau keuangan.\n\nMutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
+    "/api/v1/staff/assets/{id}": {
+      "get": {
+        "tags": [
+          "Template otomatis dan gambar soal"
+        ],
+        "operationId": "image",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Binary file",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Gambar kandidat dan master privat",
+        "description": "ID adalah fileId pada QuestionContent.images. Hanya raster PNG/JPEG privat purpose QUESTION_ASSET. File sumber atau ID tidak dikenal tidak dapat dibaca melalui endpoint ini. Gambar pembahasan pada sesi siswa hanya dapat dibaca setelah score_run tersedia; kepemilikan attempt selalu diperiksa.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role QUESTION_STAFF"
+      }
+    },
+    "/api/v1/staff/action-queue": {
+      "get": {
+        "tags": [
+          "Revisi publikasi dan antrean petugas"
+        ],
+        "operationId": "queue",
+        "parameters": [
+          {
+            "name": "actionCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "IMPORT_FAILED|CANDIDATE_INVALID|CANDIDATE_UNSAVED|DRAFT_REVIEW"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseActionItem"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "itemType": "IMPORT",
+                      "resourceId": "00000000-0000-4000-8000-000000000101",
+                      "title": "Sumber UTBK 2025 paket A",
+                      "actionCode": "CANDIDATE_UNSAVED",
+                      "status": "READY",
+                      "createdAt": "2026-11-22T01:00:00Z",
+                      "updatedAt": "2026-11-22T01:00:00Z"
+                    }
+                  ],
+                  "total": 1,
+                  "offset": 0,
+                  "limit": 20
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Antrean perlu tindakan",
+        "description": "Filter actionCode=IMPORT_FAILED|CANDIDATE_INVALID|CANDIDATE_UNSAVED|DRAFT_REVIEW; offset>=0, limit1..100. Satu entri per impor dengan prioritas gagal lalu invalid lalu unsaved, ditambah draft master terbaru. Urutan updatedAt,resourceId,itemType stabil.",
         "security": [
           {
             "SessionCookie": []
@@ -12677,7 +14933,7 @@
         "tags": [
           "Publik dan identity"
         ],
-        "operationId": "get_5",
+        "operationId": "get_6",
         "responses": {
           "200": {
             "description": "Success DTO",
@@ -13763,7 +16019,7 @@
         "tags": [
           "Sumber soal dan Excel"
         ],
-        "operationId": "list_1",
+        "operationId": "list_2",
         "parameters": [
           {
             "name": "examTypeId",
@@ -13824,6 +16080,15 @@
               "maximum": 100,
               "minimum": 1
             }
+          },
+          {
+            "name": "usageScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "PRACTICE|TRYOUT|BOTH"
+            }
           }
         ],
         "responses": {
@@ -13844,7 +16109,8 @@
                       "title": "Sumber UTBK 2025 paket A",
                       "status": "ACTIVE",
                       "questionCount": 100,
-                      "publishedCount": 80
+                      "publishedCount": 80,
+                      "usageScope": "BOTH"
                     }
                   ],
                   "total": 1,
@@ -13914,7 +16180,7 @@
           }
         },
         "summary": "Daftar sumber untuk komposisi",
-        "description": "Admin membaca metadata/stok sumber untuk menyusun blueprint; tidak mendapat akses file, kandidat atau kunci soal.",
+        "description": "Admin membaca metadata/stok sumber untuk menyusun blueprint; tidak mendapat akses file, kandidat atau kunci soal. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.",
         "security": [
           {
             "SessionCookie": []
@@ -13928,7 +16194,7 @@
         "tags": [
           "Sumber soal dan Excel"
         ],
-        "operationId": "get_6",
+        "operationId": "get_7",
         "parameters": [
           {
             "name": "id",
@@ -13956,7 +16222,8 @@
                   "title": "Sumber UTBK 2025 paket A",
                   "status": "ACTIVE",
                   "questionCount": 100,
-                  "publishedCount": 80
+                  "publishedCount": 80,
+                  "usageScope": "BOTH"
                 }
               }
             },
@@ -15471,6 +17738,22 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          },
+          "selectedOptionIds": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "maxItems": 5,
+                "minItems": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -15501,6 +17784,13 @@
           "receivedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "selectedOptionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -15556,7 +17846,6 @@
         },
         "required": [
           "code",
-          "text",
           "weight",
           "correct"
         ]
@@ -15587,12 +17876,58 @@
           },
           "shuffleAllowed": {
             "type": "boolean"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuestionImage"
+            },
+            "maxItems": 20,
+            "minItems": 0
+          },
+          "answerType": {
+            "type": "string",
+            "pattern": "SINGLE_CHOICE|MULTIPLE_CHOICE"
           }
         },
         "required": [
           "options",
-          "stemText",
           "shuffleAllowed"
+        ]
+      },
+      "QuestionImage": {
+        "type": "object",
+        "properties": {
+          "fileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "STEM|OPTION|EXPLANATION"
+          },
+          "optionCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "[A-E]"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 19,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "fileId",
+          "target"
         ]
       },
       "DraftView": {
@@ -15889,13 +18224,32 @@
               "$ref": "#/components/schemas/SheetMapping"
             },
             "maxItems": 30,
-            "minItems": 0
+            "minItems": 1
+          },
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceYear": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 2200,
+            "minimum": 1900
+          },
+          "sourceTitle": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 0
+          },
+          "usageScope": {
+            "type": "string",
+            "pattern": "PRACTICE|TRYOUT|BOTH"
+          },
+          "templateVersionId": {
+            "type": "string",
+            "format": "uuid"
           }
-        },
-        "required": [
-          "questionSetId",
-          "sheets"
-        ]
+        }
       },
       "WorkbookImport": {
         "type": "object",
@@ -15951,6 +18305,17 @@
             "items": {
               "$ref": "#/components/schemas/WorkbookSheet"
             }
+          },
+          "templateVersionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -15988,6 +18353,140 @@
           }
         }
       },
+      "UploadMutation": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "reason"
+        ]
+      },
+      "UploadHistoryItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inputFormat": {
+            "type": "string"
+          },
+          "originalName": {
+            "type": "string"
+          },
+          "sourceTitle": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uploader": {
+            "$ref": "#/components/schemas/UploadUploader"
+          },
+          "status": {
+            "type": "string"
+          },
+          "jobStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidateCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "validCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "invalidCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "savedQuestionCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deletedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permissions": {
+            "$ref": "#/components/schemas/UploadPermissions"
+          }
+        }
+      },
+      "UploadPermissions": {
+        "type": "object",
+        "properties": {
+          "canDelete": {
+            "type": "boolean"
+          },
+          "deleteBlockedReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canRestore": {
+            "type": "boolean"
+          },
+          "restoreBlockedReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "UploadUploader": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        }
+      },
       "SaveWorkbookCandidates": {
         "type": "object",
         "properties": {
@@ -16010,6 +18509,44 @@
           "candidateIds",
           "reason"
         ]
+      },
+      "MutationReason": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "KeyRefreshReport": {
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skippedSaved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skippedEdited": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "CreateQuestionRequest": {
         "type": "object",
@@ -16041,6 +18578,10 @@
           },
           "content": {
             "$ref": "#/components/schemas/QuestionContent"
+          },
+          "usageScope": {
+            "type": "string",
+            "pattern": "PRACTICE|TRYOUT|BOTH"
           }
         },
         "required": [
@@ -16048,6 +18589,64 @@
           "sourceTitle",
           "subtestId"
         ]
+      },
+      "PublicationRequest": {
+        "type": "object",
+        "properties": {
+          "expectedPublishedVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "expectedPublishedVersionId",
+          "expectedRevision",
+          "reason"
+        ]
+      },
+      "PublicationState": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publishedVersionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publicationStatus": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usageScope": {
+            "type": "string"
+          },
+          "affectedBlueprintCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       },
       "SourceRequest": {
         "type": "object",
@@ -16076,13 +18675,19 @@
             "type": "string",
             "maxLength": 500,
             "minLength": 0
+          },
+          "usageScope": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "PRACTICE|TRYOUT|BOTH"
           }
         },
         "required": [
           "code",
           "examTypeId",
           "reason",
-          "title"
+          "title",
+          "usageScope"
         ]
       },
       "QuestionSource": {
@@ -16116,6 +18721,9 @@
           "publishedCount": {
             "type": "integer",
             "format": "int64"
+          },
+          "usageScope": {
+            "type": "string"
           }
         }
       },
@@ -16170,6 +18778,10 @@
             "format": "int32",
             "maximum": 2200,
             "minimum": 1900
+          },
+          "usageScope": {
+            "type": "string",
+            "pattern": "PRACTICE|TRYOUT|BOTH"
           }
         },
         "required": [
@@ -16275,19 +18887,6 @@
         },
         "required": [
           "candidateIds",
-          "reason"
-        ]
-      },
-      "MutationReason": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 0
-          }
-        },
-        "required": [
           "reason"
         ]
       },
@@ -18040,6 +20639,21 @@
           },
           "scope": {
             "$ref": "#/components/schemas/QuestionScope"
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuestionImageResponse"
+            }
+          },
+          "answerType": {
+            "type": "string"
+          },
+          "selectedOptionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -18058,6 +20672,35 @@
               "boolean",
               "null"
             ]
+          }
+        }
+      },
+      "QuestionImageResponse": {
+        "type": "object",
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "type": "string"
+          },
+          "optionCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "url": {
+            "type": "string"
           }
         }
       },
@@ -18281,6 +20924,57 @@
           }
         }
       },
+      "TemplateSheetDefinition": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sheetName": {
+            "type": "string"
+          },
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subtestName": {
+            "type": "string"
+          }
+        }
+      },
+      "TemplateVersion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sheets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TemplateSheetDefinition"
+            }
+          }
+        }
+      },
       "PageResponseWorkbookImport": {
         "type": "object",
         "properties": {
@@ -18304,13 +20998,60 @@
           }
         }
       },
-      "PageResponseExcelCandidate": {
+      "CandidatePage": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ExcelCandidate"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CandidateSummary"
+          }
+        }
+      },
+      "CandidateSummary": {
+        "type": "object",
+        "properties": {
+          "validCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invalidCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "savedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unsavedCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PageResponseUploadHistoryItem": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadHistoryItem"
             }
           },
           "total": {
@@ -18787,6 +21528,58 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ContentAudit"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ActionItem": {
+        "type": "object",
+        "properties": {
+          "itemType": {
+            "type": "string"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "actionCode": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PageResponseActionItem": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActionItem"
             }
           },
           "total": {

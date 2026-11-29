@@ -44,11 +44,19 @@ public class CatalogManagementService {
         UUID actor=actor(email);var result=catalog.createVersion(id,body);audit(actor,"BLUEPRINT_VERSION_CREATED","BLUEPRINT",id,body.reason(),rid,result);return result;
     }
     public BlueprintVersion readiness(UUID id,UUID versionId) { return catalog.version(id,versionId); }
+    @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public CompositionPreview preview(UUID id,PreviewRequest body){return catalog.preview(id,body);}
+    @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public BlueprintVisibility visibility(UUID id){return catalog.visibility(id);}
     @Transactional public BlueprintDetail publish(String email,UUID id,UUID versionId,PublishRequest body,String rid) {
         UUID actor=actor(email);var before=catalog.blueprint(id).blueprint();var result=catalog.publish(id,versionId,body);
         administration.recordAudit(actor,"BLUEPRINT_PUBLISHED","BLUEPRINT",id,body.reason(),rid,before,result.blueprint());return result;
     }
     @Transactional public BlueprintDetail status(String email,UUID id,BlueprintStatusRequest body,String rid) {
-        UUID actor=actor(email);var result=catalog.status(id,body.status());audit(actor,"BLUEPRINT_STATUS_CHANGED","BLUEPRINT",id,body.reason(),rid,result.blueprint());return result;
+        UUID actor=actor(email);var result=catalog.status(id,body.status(),body.expectedRevision());audit(actor,"BLUEPRINT_STATUS_CHANGED","BLUEPRINT",id,body.reason(),rid,result.blueprint());return result;
+    }
+    @Transactional public BlueprintResponse metadata(String email,UUID id,BlueprintMetadataRequest body,String rid) {
+        UUID actor=actor(email);var before=catalog.blueprint(id).blueprint();var result=catalog.metadata(id,body);
+        administration.recordAudit(actor,"BLUEPRINT_METADATA_CHANGED","BLUEPRINT",id,body.reason(),rid,before,result);return result;
     }
 }

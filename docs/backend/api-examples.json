@@ -249,7 +249,10 @@
       "subtestName": "Penalaran Numerik Contoh",
       "topicId": "00000000-0000-4000-8000-000000000005",
       "topicName": "Aritmetika Dasar Contoh"
-    }
+    },
+    "images": [],
+    "answerType": "SINGLE_CHOICE",
+    "selectedOptionIds": []
   },
   "AnswerRequest": {
     "selectedOptionId": "00000000-0000-4000-8000-000000000012",
@@ -261,7 +264,10 @@
     "selectedOptionId": "00000000-0000-4000-8000-000000000012",
     "flagged": false,
     "revision": 1,
-    "receivedAt": "2026-11-19T07:01:00Z"
+    "receivedAt": "2026-11-19T07:01:00Z",
+    "selectedOptionIds": [
+      "00000000-0000-4000-8000-000000000012"
+    ]
   },
   "FinalizeRequest": {
     "abandon": false
@@ -342,13 +348,16 @@
       }
     ],
     "explanation": "Dua ditambah tiga sama dengan lima.",
-    "shuffleAllowed": false
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
   },
   "ImportMetadata": {
     "subtestId": "00000000-0000-4000-8000-000000000004",
     "topicId": "00000000-0000-4000-8000-000000000005",
     "sourceTitle": "Contoh PDF PastiSiap",
-    "sourceYear": 2026
+    "sourceYear": 2026,
+    "usageScope": "PRACTICE"
   },
   "ImportResponse": {
     "id": "00000000-0000-4000-8000-000000000020",
@@ -388,7 +397,9 @@
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
     },
     "draftContent": null,
     "validationErrors": [],
@@ -416,8 +427,11 @@
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
-    }
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
+    },
+    "usageScope": "TRYOUT"
   },
   "StaffQuestionResponse": {
     "id": "00000000-0000-4000-8000-000000000007",
@@ -447,7 +461,9 @@
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
     }
   },
   "ApiError": {
@@ -964,7 +980,9 @@
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
     },
     "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
   },
@@ -1069,7 +1087,9 @@
           }
         ],
         "explanation": "Dua ditambah tiga sama dengan lima.",
-        "shuffleAllowed": false
+        "shuffleAllowed": false,
+        "images": [],
+        "answerType": "SINGLE_CHOICE"
       }
     },
     "revision": 0
@@ -1150,18 +1170,22 @@
     "stemPreview": "Berapa hasil satu tambah satu?",
     "batchId": null
   },
+  "QuestionImage": {
+    "fileId": "00000000-0000-4000-8000-000000000130",
+    "target": "STEM",
+    "optionCode": null,
+    "position": 0
+  },
   "SheetMapping": {
     "sheetName": "NUMERIK",
     "subtestId": "00000000-0000-4000-8000-000000000004"
   },
   "WorkbookMetadata": {
-    "questionSetId": "00000000-0000-4000-8000-000000000100",
-    "sheets": [
-      {
-        "sheetName": "NUMERIK",
-        "subtestId": "00000000-0000-4000-8000-000000000004"
-      }
-    ]
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "templateVersionId": "00000000-0000-4000-8000-000000000120",
+    "sourceYear": 2026,
+    "sourceTitle": "UTBK 2026 Paket A",
+    "usageScope": "PRACTICE"
   },
   "WorkbookImport": {
     "id": "00000000-0000-4000-8000-000000000101",
@@ -1185,7 +1209,8 @@
         "candidateCount": 2,
         "invalidCount": 0
       }
-    ]
+    ],
+    "templateVersionId": "00000000-0000-4000-8000-000000000120"
   },
   "WorkbookSheet": {
     "id": "00000000-0000-4000-8000-000000000102",
@@ -1196,18 +1221,78 @@
     "candidateCount": 2,
     "invalidCount": 0
   },
+  "UploadMutation": {
+    "expectedRevision": 3,
+    "reason": "Bersihkan unggahan testing yang sudah diperiksa"
+  },
+  "UploadHistoryItem": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "inputFormat": "XLSM",
+    "originalName": "SNBT_TO9.xlsm",
+    "sourceTitle": "SNBT TO9",
+    "createdAt": "2026-11-22T01:00:00Z",
+    "uploader": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "displayName": "Tim Konten"
+    },
+    "status": "READY",
+    "jobStatus": "SUCCEEDED",
+    "candidateCount": 160,
+    "validCount": 116,
+    "invalidCount": 44,
+    "savedQuestionCount": 12,
+    "revision": 3,
+    "deletedAt": null,
+    "permissions": {
+      "canDelete": true,
+      "deleteBlockedReason": null,
+      "canRestore": false,
+      "restoreBlockedReason": "NOT_IN_TRASH"
+    }
+  },
+  "UploadPermissions": {
+    "canDelete": true,
+    "deleteBlockedReason": null,
+    "canRestore": false,
+    "restoreBlockedReason": "NOT_IN_TRASH"
+  },
+  "UploadUploader": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "displayName": "Tim Konten"
+  },
   "SaveWorkbookCandidates": {
     "candidateIds": [
       "00000000-0000-4000-8000-000000000103"
     ],
     "reason": "Review sumber dan unggahan soal contoh"
   },
+  "KeyRefreshReport": {
+    "batchId": "00000000-0000-4000-8000-000000000101",
+    "updated": 50,
+    "unchanged": 110,
+    "skippedSaved": 0,
+    "skippedEdited": 0
+  },
+  "PublicationRequest": {
+    "expectedPublishedVersionId": "00000000-0000-4000-8000-000000000008",
+    "expectedRevision": 1,
+    "reason": "Tarik soal untuk review kunci jawaban"
+  },
+  "PublicationState": {
+    "questionId": "00000000-0000-4000-8000-000000000007",
+    "publishedVersionId": "00000000-0000-4000-8000-000000000008",
+    "publicationStatus": "UNPUBLISHED",
+    "revision": 2,
+    "usageScope": "TRYOUT",
+    "affectedBlueprintCount": 1
+  },
   "SourceRequest": {
     "examTypeId": "00000000-0000-4000-8000-000000000025",
     "code": "UTBK_2025_A",
     "sourceYear": 2025,
     "title": "Sumber UTBK 2025 paket A",
-    "reason": "Review sumber dan unggahan soal contoh"
+    "reason": "Review sumber dan unggahan soal contoh",
+    "usageScope": "BOTH"
   },
   "QuestionSource": {
     "id": "00000000-0000-4000-8000-000000000100",
@@ -1217,7 +1302,8 @@
     "title": "Sumber UTBK 2025 paket A",
     "status": "ACTIVE",
     "questionCount": 100,
-    "publishedCount": 80
+    "publishedCount": 80,
+    "usageScope": "BOTH"
   },
   "LinkSourceQuestion": {
     "questionId": "00000000-0000-4000-8000-000000000007",
@@ -1339,7 +1425,9 @@
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
     }
   },
   "ExcelCandidate": {
@@ -1368,7 +1456,9 @@
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
     },
     "draftContent": null,
     "validationErrors": [],
@@ -1379,6 +1469,54 @@
   "SourceStatus": {
     "status": "ARCHIVED",
     "reason": "Review sumber dan unggahan soal contoh"
+  },
+  "QuestionImageResponse": {
+    "assetId": "00000000-0000-4000-8000-000000000131",
+    "target": "STEM",
+    "optionCode": null,
+    "position": 0,
+    "url": "/api/v1/users/current/attempts/00000000-0000-4000-8000-000000000006/questions/1/assets/00000000-0000-4000-8000-000000000131"
+  },
+  "TemplateSheetDefinition": {
+    "position": 0,
+    "sheetName": "NUMERIK",
+    "subtestId": "00000000-0000-4000-8000-000000000004",
+    "subtestName": "Penalaran Numerik"
+  },
+  "TemplateVersion": {
+    "id": "00000000-0000-4000-8000-000000000120",
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "version": 1,
+    "status": "PUBLISHED",
+    "headers": [
+      "question_code",
+      "topic_id",
+      "question_text",
+      "option_a",
+      "option_b",
+      "option_c",
+      "option_d",
+      "option_e",
+      "correct_answer",
+      "explanation",
+      "difficulty",
+      "shuffle_allowed",
+      "weight_a",
+      "weight_b",
+      "weight_c",
+      "weight_d",
+      "weight_e",
+      "question_image",
+      "explanation_image"
+    ],
+    "sheets": [
+      {
+        "position": 0,
+        "sheetName": "NUMERIK",
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Numerik"
+      }
+    ]
   },
   "PageResponseWorkbookImport": {
     "items": [
@@ -1404,14 +1542,15 @@
             "candidateCount": 2,
             "invalidCount": 0
           }
-        ]
+        ],
+        "templateVersionId": "00000000-0000-4000-8000-000000000120"
       }
     ],
     "total": 1,
     "offset": 0,
     "limit": 20
   },
-  "PageResponseExcelCandidate": {
+  "CandidatePage": {
     "items": [
       {
         "id": "00000000-0000-4000-8000-000000000103",
@@ -1439,13 +1578,59 @@
             }
           ],
           "explanation": "Dua ditambah tiga sama dengan lima.",
-          "shuffleAllowed": false
+          "shuffleAllowed": false,
+          "images": [],
+          "answerType": "SINGLE_CHOICE"
         },
         "draftContent": null,
         "validationErrors": [],
         "expectedVersionId": null,
         "resolvedQuestionId": null,
         "resolvedVersionId": null
+      }
+    ],
+    "total": 1,
+    "offset": 0,
+    "limit": 20,
+    "summary": {
+      "validCount": 1,
+      "invalidCount": 0,
+      "savedCount": 0,
+      "unsavedCount": 1
+    }
+  },
+  "CandidateSummary": {
+    "validCount": 1,
+    "invalidCount": 0,
+    "savedCount": 0,
+    "unsavedCount": 1
+  },
+  "PageResponseUploadHistoryItem": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000020",
+        "inputFormat": "XLSM",
+        "originalName": "SNBT_TO9.xlsm",
+        "sourceTitle": "SNBT TO9",
+        "createdAt": "2026-11-22T01:00:00Z",
+        "uploader": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "displayName": "Tim Konten"
+        },
+        "status": "READY",
+        "jobStatus": "SUCCEEDED",
+        "candidateCount": 160,
+        "validCount": 116,
+        "invalidCount": 44,
+        "savedQuestionCount": 12,
+        "revision": 3,
+        "deletedAt": null,
+        "permissions": {
+          "canDelete": true,
+          "deleteBlockedReason": null,
+          "canRestore": false,
+          "restoreBlockedReason": "NOT_IN_TRASH"
+        }
       }
     ],
     "total": 1,
@@ -1462,7 +1647,8 @@
         "title": "Sumber UTBK 2025 paket A",
         "status": "ACTIVE",
         "questionCount": 100,
-        "publishedCount": 80
+        "publishedCount": 80,
+        "usageScope": "BOTH"
       }
     ],
     "total": 1,
@@ -1622,6 +1808,31 @@
         "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh",
         "requestId": "example-request-id",
         "occurredAt": "2026-11-20T07:00:00Z"
+      }
+    ],
+    "total": 1,
+    "offset": 0,
+    "limit": 20
+  },
+  "ActionItem": {
+    "itemType": "IMPORT",
+    "resourceId": "00000000-0000-4000-8000-000000000101",
+    "title": "Sumber UTBK 2025 paket A",
+    "actionCode": "CANDIDATE_UNSAVED",
+    "status": "READY",
+    "createdAt": "2026-11-22T01:00:00Z",
+    "updatedAt": "2026-11-22T01:00:00Z"
+  },
+  "PageResponseActionItem": {
+    "items": [
+      {
+        "itemType": "IMPORT",
+        "resourceId": "00000000-0000-4000-8000-000000000101",
+        "title": "Sumber UTBK 2025 paket A",
+        "actionCode": "CANDIDATE_UNSAVED",
+        "status": "READY",
+        "createdAt": "2026-11-22T01:00:00Z",
+        "updatedAt": "2026-11-22T01:00:00Z"
       }
     ],
     "total": 1,

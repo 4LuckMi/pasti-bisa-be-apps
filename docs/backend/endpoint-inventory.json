@@ -404,7 +404,7 @@
     "group": "Lifecycle tryout dan practice",
     "auth": "session",
     "response": "AttemptQuestionResponse",
-    "description": "Membaca versi soal dan urutan opsi snapshot milik pengguna.",
+    "description": "Membaca versi soal dan urutan opsi snapshot milik pengguna. images berisi assetId, target, optionCode, position dan URL privat; stem/option.content juga menyertakan assetIds untuk kompatibilitas. Gambar pembahasan tidak dikirim sebelum scoring selesai. answerType menentukan radio/checkbox. selectedOptionIds selalu daftar UUID opsi snapshot. Seluruh options.correct dan correct tetap null sebelum hasil siap.",
     "status": 200,
     "notes": [
       "position dimulai dari 1. selectedOptionId adalah UUID opsi, bukan huruf display.",
@@ -421,7 +421,7 @@
     "group": "Lifecycle tryout dan practice",
     "auth": "session",
     "response": null,
-    "description": "Memeriksa kepemilikan attempt dan relasi asset dengan versi soal sebelum mengirim binary.",
+    "description": "Memeriksa kepemilikan attempt dan relasi asset dengan versi soal sebelum mengirim binary. Gambar pembahasan pada sesi siswa hanya dapat dibaca setelah score_run tersedia; kepemilikan attempt selalu diperiksa.",
     "status": 200,
     "binary": true,
     "mime": "application/pdf atau MIME file",
@@ -440,18 +440,19 @@
     "group": "Lifecycle tryout dan practice",
     "auth": "customer",
     "response": "AnswerResponse",
-    "description": "Autosave jawaban terakhir dengan optimistic revision.",
+    "description": "Autosave jawaban terakhir dengan optimistic revision. Multi-jawaban memakai selectedOptionIds (maksimal lima UUID unik). Penilaian BINARY benar hanya jika himpunan pilihan persis sama dengan seluruh kunci; tidak ada nilai parsial. MULTIPLE_CHOICE dikecualikan dari pool OPTION_WEIGHT.",
     "status": 200,
     "request": "AnswerRequest",
     "errors": [
       "400 INVALID_OPTION",
       "409 REVISION_CONFLICT",
-      "409 ATTEMPT_CLOSED"
+      "409 ATTEMPT_CLOSED",
+      "400 INVALID_SELECTION / AMBIGUOUS_SELECTION"
     ],
     "notes": [
-      "expectedRevision wajib >=0. Awal 0, sukses menjadi 1; stale revision ditolak.",
-      "selectedOptionId null berarti mengosongkan pilihan. flagged tidak dikirim/null dianggap false.",
-      "Update parsial flagged saja tetap dapat mengosongkan pilihan; kirim selectedOptionId yang ingin dipertahankan."
+      "Gunakan selectedOptionId legacy untuk satu pilihan ATAU selectedOptionIds untuk daftar; mengirim keduanya non-null ditolak AMBIGUOUS_SELECTION.",
+      "Daftar kosong menghapus jawaban. Saat mengubah flagged, kirim ulang semua pilihan yang ingin dipertahankan.",
+      "expectedRevision wajib dan stale revision menghasilkan 409. ID dari versi soal lain ditolak."
     ],
     "index": 23,
     "runtimeController": true
@@ -543,7 +544,7 @@
     "group": "Lifecycle tryout dan practice",
     "auth": "customer",
     "response": "AttemptQuestionResponse",
-    "description": "Mengembalikan semua nomor snapshot beserta jawaban/kunci/pembahasan setelah COMPLETED.",
+    "description": "Mengembalikan semua nomor snapshot beserta jawaban/kunci/pembahasan setelah COMPLETED. answerType menentukan radio/checkbox. selectedOptionIds selalu daftar UUID opsi snapshot. Seluruh options.correct dan correct tetap null sebelum hasil siap.",
     "status": 200,
     "array": true,
     "example": [
@@ -580,7 +581,11 @@
           "subtestName": "Penalaran Numerik Contoh",
           "topicId": "00000000-0000-4000-8000-000000000005",
           "topicName": "Aritmetika Dasar Contoh"
-        }
+        },
+        "answerType": "SINGLE_CHOICE",
+        "selectedOptionIds": [
+          "00000000-0000-4000-8000-000000000012"
+        ]
       }
     ],
     "errors": [
@@ -616,7 +621,7 @@
     "group": "Bank soal dan impor",
     "auth": "staff",
     "response": "ImportResponse",
-    "description": "Menyimpan sumber privat dan enqueue IMPORT_PDF di luar thread ekstraksi HTTP.",
+    "description": "Menyimpan sumber privat dan enqueue IMPORT_PDF di luar thread ekstraksi HTTP. usageScope opsional untuk kompatibilitas klien lama; tanpa field memakai BOTH. Klien baru harus mengirim tujuan eksplisit.",
     "status": 202,
     "multipart": true,
     "example": {
@@ -680,6 +685,9 @@
       "READY berarti semua kandidat dinilai lengkap oleh validator; belum otomatis terbit.",
       "Batch status dan jobStatus berbeda. Batch FAILED dapat bersamaan dengan job RETRY_WAIT."
     ],
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
     "index": 30,
     "runtimeController": true
   },
@@ -698,6 +706,9 @@
       "extractedContent bisa belum lengkap dan tidak memenuhi batas request QuestionContent; tampilkan error untuk perbaikan.",
       "sourceItemNo adalah nomor asal yang dinormalisasi per halaman untuk dedup, tidak selalu nomor cetak asli PDF."
     ],
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
     "index": 31,
     "runtimeController": true
   },
@@ -712,7 +723,8 @@
     "status": 200,
     "request": "QuestionContent",
     "errors": [
-      "409 CANDIDATE_ALREADY_SAVED"
+      "409 CANDIDATE_ALREADY_SAVED",
+      "410 IMPORT_TRASHED"
     ],
     "notes": [
       "200 body kosong. Kirim seluruh konten, bukan JSON Patch.",
@@ -735,6 +747,9 @@
       "Request berulang pada kandidat yang sudah disimpan mengembalikan master yang sama.",
       "Save bukan publish; draft belum lengkap masih dapat dibuat, kemudian publish menolak konten tidak lengkap."
     ],
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
     "index": 33,
     "runtimeController": true
   },
@@ -753,6 +768,9 @@
       "200 binary; Content-Disposition attachment; filename=source.pdf; Cache-Control no-store.",
       "Semua QUESTION_STAFF dapat membaca batch yang valid, bukan hanya uploader. File tidak tersedia dapat menghasilkan error internal yang harus dilacak log."
     ],
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
     "index": 34,
     "runtimeController": true
   },
@@ -763,7 +781,7 @@
     "group": "Bank soal dan impor",
     "auth": "staff",
     "response": "StaffQuestionResponse",
-    "description": "Membuat master DRAFT tanpa perlu upload PDF.",
+    "description": "Membuat master DRAFT tanpa perlu upload PDF. usageScope opsional untuk kompatibilitas klien lama; tanpa field memakai BOTH. Klien baru harus mengirim tujuan eksplisit.",
     "status": 201,
     "request": "CreateQuestionRequest",
     "example": {
@@ -794,7 +812,9 @@
           }
         ],
         "explanation": "Dua ditambah tiga sama dengan lima.",
-        "shuffleAllowed": false
+        "shuffleAllowed": false,
+        "images": [],
+        "answerType": "SINGLE_CHOICE"
       }
     },
     "errors": [
@@ -877,7 +897,9 @@
           }
         ],
         "explanation": "Dua ditambah tiga sama dengan lima.",
-        "shuffleAllowed": false
+        "shuffleAllowed": false,
+        "images": [],
+        "answerType": "SINGLE_CHOICE"
       }
     },
     "notes": [
@@ -924,15 +946,17 @@
           }
         ],
         "explanation": "Dua ditambah tiga sama dengan lima.",
-        "shuffleAllowed": false
+        "shuffleAllowed": false,
+        "images": [],
+        "answerType": "SINGLE_CHOICE"
       }
     },
     "errors": [
       "409 QUESTION_INCOMPLETE"
     ],
     "notes": [
-      "Wajib tepat satu opsi correct, kode opsi unik A–E, 2–5 opsi, pembahasan dan source title.",
-      "Jika versi terbaru sudah PUBLISHED, respons versi yang sama. Draft baru tidak otomatis diterbitkan worker."
+      "SINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.",
+      "Tidak menerbitkan draft secara otomatis."
     ],
     "index": 39,
     "runtimeController": true
@@ -1351,6 +1375,9 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
     "index": 63,
     "runtimeController": true
   },
@@ -1367,6 +1394,9 @@
     "array": false,
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
+    ],
+    "errors": [
+      "410 IMPORT_TRASHED"
     ],
     "index": 64,
     "runtimeController": true
@@ -1593,6 +1623,9 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
     "index": 77,
     "runtimeController": true
   },
@@ -1692,7 +1725,8 @@
     "request": "PublishRequest",
     "array": false,
     "notes": [
-      "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
+      "SINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.",
+      "Tidak menerbitkan draft secara otomatis."
     ],
     "index": 83,
     "runtimeController": true
@@ -1871,7 +1905,7 @@
     "group": "Petugas soal lanjutan",
     "auth": "staff",
     "response": "PageResponseImportSummary",
-    "description": "Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas.",
+    "description": "Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.",
     "status": 200,
     "array": false,
     "notes": [
@@ -2127,7 +2161,7 @@
     "group": "Sumber soal dan Excel",
     "auth": "staff",
     "response": "PageResponseQuestionSource",
-    "description": "Filter examTypeId, sourceYear, status, search, offset dan limit 1..100 (default 20). publishedCount menghitung master dengan versi terbit yang memenuhi kelengkapan pool, bukan jumlah seluruh revisi.",
+    "description": "Filter examTypeId, sourceYear, status, search, offset dan limit 1..100 (default 20). publishedCount menghitung master dengan versi terbit yang memenuhi kelengkapan pool, bukan jumlah seluruh revisi. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.",
     "status": 200,
     "errors": [
       "400 VALIDATION_FAILED",
@@ -2143,7 +2177,7 @@
     "group": "Sumber soal dan Excel",
     "auth": "staff",
     "response": "QuestionSource",
-    "description": "Identitas jenis ujian, kode dan tahun immutable. Upload koreksi menggunakan source ID yang sama. Kode global unik; tidak membuat tabel baru per tahun/sheet.",
+    "description": "Identitas jenis ujian, kode dan tahun immutable. Upload koreksi menggunakan source ID yang sama. Kode global unik; tidak membuat tabel baru per tahun/sheet. usageScope=PRACTICE|TRYOUT|BOTH wajib eksplisit; immutable. Master hasil save mewarisi scope. Membership harus memiliki scope sama persis, tidak dapat melewati pemisahan lewat sumber lain.",
     "status": 201,
     "request": "SourceRequest",
     "errors": [
@@ -2261,10 +2295,11 @@
     "group": "Sumber soal dan Excel",
     "auth": "staff",
     "response": "WorkbookImport",
-    "description": "Multipart file XLSX dan metadata JSON WorkbookMetadata. File disimpan privat dan job IMPORT_XLSX diproses worker. 202 bukan jaminan workbook valid. Dedup berdasarkan actor, checksum file, source dan pemetaan sheet; replay mengembalikan batch lama. Format/header/sheet invalid gagal dengan kode aman; row error tetap tersedia untuk review.",
+    "description": "Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Kunci A atau daftar eksplisit B, C, D dibaca sebagai SINGLE_CHOICE atau MULTIPLE_CHOICE. Matriks benar-salah belum didukung dan tetap invalid.",
     "status": 202,
     "errors": [
-      "400 XLSX_REQUIRED / INVALID_XLSX_SIGNATURE",
+      "400 INVALID_UPLOAD_METADATA / AMBIGUOUS_UPLOAD / SOURCE_METADATA_MISMATCH",
+      "400 IMAGE_FORMAT / INVALID_IMAGE / IMAGE_ANCHOR_INVALID / ORPHAN_IMAGE",
       "409 INVALID_CONTENT_SCOPE",
       "413 FILE_TOO_LARGE"
     ],
@@ -2282,7 +2317,7 @@
     "group": "Sumber soal dan Excel",
     "auth": "staff",
     "response": "PageResponseWorkbookImport",
-    "description": "Filter questionSetId/status dan pagination offset/limit. Tidak menyertakan isi/kunci soal.",
+    "description": "Filter questionSetId/status dan pagination offset/limit. Tidak menyertakan isi/kunci soal. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.",
     "status": 200,
     "errors": [
       "400 VALIDATION_FAILED",
@@ -2302,7 +2337,8 @@
     "status": 200,
     "errors": [
       "400 VALIDATION_FAILED",
-      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED",
+      "410 IMPORT_TRASHED"
     ],
     "index": 120,
     "runtimeController": true
@@ -2313,12 +2349,13 @@
     "title": "Preview kandidat Excel",
     "group": "Sumber soal dan Excel",
     "auth": "staff",
-    "response": "PageResponseExcelCandidate",
-    "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan.",
+    "response": "CandidatePage",
+    "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400.",
     "status": 200,
     "errors": [
       "400 VALIDATION_FAILED",
-      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED",
+      "410 IMPORT_TRASHED"
     ],
     "index": 121,
     "runtimeController": true
@@ -2335,7 +2372,8 @@
     "request": "CandidateCorrection",
     "errors": [
       "400 VALIDATION_FAILED",
-      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED",
+      "410 IMPORT_TRASHED"
     ],
     "index": 122,
     "runtimeController": true
@@ -2352,7 +2390,8 @@
     "request": "SaveWorkbookCandidates",
     "errors": [
       "400 VALIDATION_FAILED",
-      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED",
+      "410 IMPORT_TRASHED"
     ],
     "array": true,
     "index": 123,
@@ -2365,7 +2404,7 @@
     "group": "Sumber soal dan Excel",
     "auth": "admin",
     "response": "PageResponseQuestionSource",
-    "description": "Admin membaca metadata/stok sumber untuk menyusun blueprint; tidak mendapat akses file, kandidat atau kunci soal.",
+    "description": "Admin membaca metadata/stok sumber untuk menyusun blueprint; tidak mendapat akses file, kandidat atau kunci soal. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.",
     "status": 200,
     "errors": [
       "400 VALIDATION_FAILED",
@@ -2388,6 +2427,369 @@
       "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
     ],
     "index": 125,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/questions/{id}/publication",
+    "title": "Status publikasi dan revision",
+    "group": "Revisi publikasi dan antrean petugas",
+    "auth": "staff",
+    "response": "PublicationState",
+    "description": "Status master terpisah dari status konten versi. publishedVersionId dapat null untuk master yang belum terbit. affectedBlueprintCount menghitung paket aktif yang sesuai subtes, tujuan, topic/year dan sumber; bukan jumlah paket yang pasti kekurangan stok.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "403 ACCESS_DENIED",
+      "409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE"
+    ],
+    "index": 126,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/questions/{id}/unpublish",
+    "title": "Tarik publikasi soal",
+    "group": "Revisi publikasi dan antrean petugas",
+    "auth": "staff",
+    "response": "PublicationState",
+    "description": "Wajib versi publikasi/revisi terbaru dan alasan. Menarik seluruh versi master dari pool baru, tanpa fallback versi lama. Snapshot dan scoring sesi lama tetap. Konflik stale 409 PUBLICATION_STALE.",
+    "status": 200,
+    "request": "PublicationRequest",
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "403 ACCESS_DENIED",
+      "409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE"
+    ],
+    "index": 127,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/questions/{id}/republish",
+    "title": "Terbitkan kembali soal yang ditarik",
+    "group": "Revisi publikasi dan antrean petugas",
+    "auth": "staff",
+    "response": "StaffQuestionResponse",
+    "description": "Wajib membaca publication lagi setelah unpublish. Pemeriksaan versi/revisi dan alasan; clear penarikan dan publish versi terkini atomik. Normal publish menolak master ditarik dengan QUESTION_WITHDRAWN.",
+    "status": 200,
+    "request": "PublicationRequest",
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "403 ACCESS_DENIED",
+      "409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE"
+    ],
+    "index": 128,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/action-queue",
+    "title": "Antrean perlu tindakan",
+    "group": "Revisi publikasi dan antrean petugas",
+    "auth": "staff",
+    "response": "PageResponseActionItem",
+    "description": "Filter actionCode=IMPORT_FAILED|CANDIDATE_INVALID|CANDIDATE_UNSAVED|DRAFT_REVIEW; offset>=0, limit1..100. Satu entri per impor dengan prioritas gagal lalu invalid lalu unsaved, ditambah draft master terbaru. Urutan updatedAt,resourceId,itemType stabil.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "403 ACCESS_DENIED",
+      "409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE"
+    ],
+    "index": 129,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/workbook-imports/{id}/retry",
+    "title": "Retry workbook gagal sementara",
+    "group": "Revisi publikasi dan antrean petugas",
+    "auth": "staff",
+    "response": "WorkbookImport",
+    "description": "Hanya FAILED dengan WORKBOOK_EXTRACTION_FAILED dan tanpa kandidat review; memakai job lama. Invalid/unsupported file atau kandidat existing menghasilkan 409; upload ulang file yang diperbaiki. Retry berulang saat queued/berjalan ditolak tanpa job ganda. Aturan sama berlaku melalui endpoint retry legacy.",
+    "status": 200,
+    "request": "MutationReason",
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "403 ACCESS_DENIED",
+      "409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE",
+      "410 IMPORT_TRASHED"
+    ],
+    "index": 130,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/workbook-templates",
+    "title": "Template resmi per jenis ujian",
+    "group": "Template otomatis dan gambar soal",
+    "auth": "staff",
+    "response": "TemplateVersion",
+    "description": "Query examTypeId wajib. Versi pertama dibekukan dari kode subtes aktif, urutan kode alfabetis. Perubahan taxonomy tidak mengubah versi yang sudah terbit. Daftar diurutkan versi terbaru.",
+    "status": 200,
+    "array": true,
+    "index": 131,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/workbook-templates/{id}",
+    "title": "Detail template terversi",
+    "group": "Template otomatis dan gambar soal",
+    "auth": "staff",
+    "response": "TemplateVersion",
+    "description": "Nama, posisi sheet, header dan subtes ditetapkan backend. Versi terbit immutable.",
+    "status": 200,
+    "index": 132,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/workbook-templates/{id}/download",
+    "title": "Unduh template resmi",
+    "group": "Template otomatis dan gambar soal",
+    "auth": "staff",
+    "response": null,
+    "description": "File XLSX dengan sheet/urutan/header resmi. Dapat diisi dengan teks dan gambar PNG/JPEG yang ditempel pada sel di baris soal.",
+    "status": 200,
+    "binary": true,
+    "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "index": 133,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/assets/{id}",
+    "title": "Gambar kandidat dan master privat",
+    "group": "Template otomatis dan gambar soal",
+    "auth": "staff",
+    "response": null,
+    "description": "ID adalah fileId pada QuestionContent.images. Hanya raster PNG/JPEG privat purpose QUESTION_ASSET. File sumber atau ID tidak dikenal tidak dapat dibaca melalui endpoint ini. Gambar pembahasan pada sesi siswa hanya dapat dibaca setelah score_run tersedia; kepemilikan attempt selalu diperiksa.",
+    "status": 200,
+    "binary": true,
+    "mime": "image/png",
+    "index": 134,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/workbook-imports/{id}/refresh-answer-keys",
+    "title": "Baca ulang kunci Excel lama",
+    "group": "Template otomatis dan gambar soal",
+    "auth": "staff",
+    "response": "KeyRefreshReport",
+    "description": "Membaca file asli kembali untuk memperbarui kunci eksplisit dan answerType pada kandidat yang belum diedit/disimpan. Mempertahankan teks dan referensi gambar. Tidak menerbitkan master. Hanya READY/NEEDS_INPUT dengan sumber aktif. Aman diulang.",
+    "status": 200,
+    "request": "MutationReason",
+    "errors": [
+      "409 IMPORT_NOT_REVIEWABLE",
+      "410 IMPORT_TRASHED"
+    ],
+    "index": 135,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/upload-history",
+    "title": "Riwayat unggahan terpadu dan tempat sampah",
+    "group": "Tempat sampah unggahan",
+    "auth": "staffAdmin",
+    "response": "PageResponseUploadHistoryItem",
+    "description": "Daftar PDF/Excel tanpa request metadata per kartu. Filter format=PDF|EXCEL, status, trashed=false (default) atau true, offset>=0 dan limit1..100. Menyertakan nama file/sumber, pengunggah, revision, jumlah master berbeda dan permissions sesuai caller. Izin bersifat petunjuk; mutasi selalu memeriksa ulang. Nama akun tidak tersedia memakai fallback. Tidak berisi kunci soal.",
+    "status": 200,
+    "index": 136,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/imports/{id}/trash",
+    "title": "Buang unggahan PDF",
+    "group": "Tempat sampah unggahan",
+    "auth": "staffAdmin",
+    "response": "UploadHistoryItem",
+    "description": "Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.",
+    "status": 200,
+    "request": "UploadMutation",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "inputFormat": "XLSM",
+      "originalName": "SNBT_TO9.xlsm",
+      "sourceTitle": "SNBT TO9",
+      "createdAt": "2026-11-22T01:00:00Z",
+      "uploader": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "displayName": "Tim Konten"
+      },
+      "status": "READY",
+      "jobStatus": "SUCCEEDED",
+      "candidateCount": 160,
+      "validCount": 116,
+      "invalidCount": 44,
+      "savedQuestionCount": 12,
+      "revision": 4,
+      "deletedAt": "2026-11-22T02:00:00Z",
+      "permissions": {
+        "canDelete": false,
+        "deleteBlockedReason": "ALREADY_TRASHED",
+        "canRestore": true,
+        "restoreBlockedReason": null
+      }
+    },
+    "errors": [
+      "403 NOT_UPLOAD_OWNER",
+      "404 NOT_FOUND (termasuk format endpoint salah)",
+      "409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH"
+    ],
+    "notes": [
+      "Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.",
+      "Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.",
+      "Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY."
+    ],
+    "index": 137,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/imports/{id}/restore",
+    "title": "Pulihkan unggahan PDF",
+    "group": "Tempat sampah unggahan",
+    "auth": "staffAdmin",
+    "response": "UploadHistoryItem",
+    "description": "Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.",
+    "status": 200,
+    "request": "UploadMutation",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "inputFormat": "XLSM",
+      "originalName": "SNBT_TO9.xlsm",
+      "sourceTitle": "SNBT TO9",
+      "createdAt": "2026-11-22T01:00:00Z",
+      "uploader": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "displayName": "Tim Konten"
+      },
+      "status": "READY",
+      "jobStatus": "SUCCEEDED",
+      "candidateCount": 160,
+      "validCount": 116,
+      "invalidCount": 44,
+      "savedQuestionCount": 12,
+      "revision": 5,
+      "deletedAt": null,
+      "permissions": {
+        "canDelete": true,
+        "deleteBlockedReason": null,
+        "canRestore": false,
+        "restoreBlockedReason": "NOT_IN_TRASH"
+      }
+    },
+    "errors": [
+      "403 NOT_UPLOAD_OWNER",
+      "404 NOT_FOUND (termasuk format endpoint salah)",
+      "409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH"
+    ],
+    "notes": [
+      "Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.",
+      "Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.",
+      "Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY."
+    ],
+    "index": 138,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/workbook-imports/{id}/trash",
+    "title": "Buang unggahan Excel",
+    "group": "Tempat sampah unggahan",
+    "auth": "staffAdmin",
+    "response": "UploadHistoryItem",
+    "description": "Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.",
+    "status": 200,
+    "request": "UploadMutation",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "inputFormat": "XLSM",
+      "originalName": "SNBT_TO9.xlsm",
+      "sourceTitle": "SNBT TO9",
+      "createdAt": "2026-11-22T01:00:00Z",
+      "uploader": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "displayName": "Tim Konten"
+      },
+      "status": "READY",
+      "jobStatus": "SUCCEEDED",
+      "candidateCount": 160,
+      "validCount": 116,
+      "invalidCount": 44,
+      "savedQuestionCount": 12,
+      "revision": 4,
+      "deletedAt": "2026-11-22T02:00:00Z",
+      "permissions": {
+        "canDelete": false,
+        "deleteBlockedReason": "ALREADY_TRASHED",
+        "canRestore": true,
+        "restoreBlockedReason": null
+      }
+    },
+    "errors": [
+      "403 NOT_UPLOAD_OWNER",
+      "404 NOT_FOUND (termasuk format endpoint salah)",
+      "409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH"
+    ],
+    "notes": [
+      "Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.",
+      "Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.",
+      "Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY."
+    ],
+    "index": 139,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/workbook-imports/{id}/restore",
+    "title": "Pulihkan unggahan Excel",
+    "group": "Tempat sampah unggahan",
+    "auth": "staffAdmin",
+    "response": "UploadHistoryItem",
+    "description": "Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.",
+    "status": 200,
+    "request": "UploadMutation",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "inputFormat": "XLSM",
+      "originalName": "SNBT_TO9.xlsm",
+      "sourceTitle": "SNBT TO9",
+      "createdAt": "2026-11-22T01:00:00Z",
+      "uploader": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "displayName": "Tim Konten"
+      },
+      "status": "READY",
+      "jobStatus": "SUCCEEDED",
+      "candidateCount": 160,
+      "validCount": 116,
+      "invalidCount": 44,
+      "savedQuestionCount": 12,
+      "revision": 5,
+      "deletedAt": null,
+      "permissions": {
+        "canDelete": true,
+        "deleteBlockedReason": null,
+        "canRestore": false,
+        "restoreBlockedReason": "NOT_IN_TRASH"
+      }
+    },
+    "errors": [
+      "403 NOT_UPLOAD_OWNER",
+      "404 NOT_FOUND (termasuk format endpoint salah)",
+      "409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH"
+    ],
+    "notes": [
+      "Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.",
+      "Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.",
+      "Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY."
+    ],
+    "index": 140,
     "runtimeController": true
   }
 ]

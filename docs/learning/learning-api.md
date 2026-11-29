@@ -1,16 +1,62 @@
 # Panduan katalog, tryout, practice dan bank soal
 
-## Menjalankan dummy
+Penyesuaian alur petugas V17 (ringkasan koleksi, pencarian server, metadata detail dan publish dengan token)
+tersedia di [kontrak upload dan review terbaru](../staff/staff-upload-review-adjustments.md).
 
-Set `.env` ke `SPRING_PROFILES_ACTIVE=demo`, atau `oauth,demo` jika Google SSO sudah dikonfigurasi.
+Paket admin V18 (preview, visibility, metadata, revisi status dan replay create/versi) dijelaskan pada
+[kontrak paket admin terbaru](../admin/admin-catalog-adjustments.md).
+
+## Menggunakan data terbit
+
 Jalankan `docker compose up --build -d`, kemudian `docker compose logs -f api worker`.
-Java 25 sudah tersedia di image Docker; Java 18 pada laptop tidak dipakai container.
+Seeder konten dummy hanya tersedia di test. Aplikasi tidak lagi menghasilkan soal, katalog atau PDF contoh,
+meskipun profil `demo` masih ada pada konfigurasi lokal. Migrasi V15 mengarsipkan konten fixture lama;
+snapshot dan hasil sesi sebelumnya dipertahankan. Akun internal development tetap merupakan tool terpisah.
 
-Profil demo menambahkan 4 katalog (UTBK, CPNS, Kedinasan, Sekolah), masing-masing 12 soal aritmetika
-dan tryout 3 soal. Seluruhnya bertanda contoh, bukan soal/skor resmi masing-masing kategori.
-Fixture idempoten dan tidak menghapus data yang sudah ada. PDF 2 soal dibuat di
-`storage/demo/sample-questions.pdf`; template teksnya ada di [sample-questions.txt](sample-questions.txt).
-Tidak ada akun petugas/admin atau password bawaan.
+## Sesi langsung dari sumber upload petugas (V15)
+
+Semua endpoint ini membutuhkan role CUSTOMER. Soal harus sudah disimpan sebagai master dan **dipublish**
+oleh petugas. Upload yang masih antre, kandidat, draft, sumber arsip atau soal ditarik tidak masuk katalog.
+Soal tanpa topic_id tetap bisa dipakai. Scope PRACTICE/TRYOUT/BOTH dari petugas tetap berlaku.
+
+| Method | Path (prefix `/api/v1`) | Kegunaan |
+|---|---|---|
+| GET | `/catalog/question-sets?mode=TRYOUT` | Sumber terbit untuk tryout; mode PRACTICE untuk latihan |
+| GET | `/catalog/question-sets/{id}?mode=PRACTICE` | Jumlah soal terbit dan daftar subtes beserta stoknya |
+| POST | `/question-sets/{id}/attempts` | Mulai sesi dari sumber, wajib Idempotency-Key dan CSRF |
+
+Daftar berbentuk `{items,total,offset,limit}` (default 12, maksimal 100). Filter tambahan: category,
+examTypeId, sourceYear, search. Detail mengembalikan `{source,mode,secondsPerQuestion,maxPracticeQuestionCount,sections}`.
+SourceCard memuat id, title, sourceYear, category, examTypeId, examType, usageScope, questionCount.
+Sumber tanpa soal terbit tidak ditampilkan dan detailnya 404. Tidak ada fallback data contoh.
+
+Tryout: body `{"mode":"TRYOUT"}` memakai **seluruh soal terbit yang tersedia pada sumber saat start**,
+urut subtes mengikuti template terbit jika tersedia. Ini tryout berbasis sumber, bukan jaminan komposisi
+ujian resmi lengkap. Durasi 120 detik per soal, BINARY skala 0–100 (indeks latihan, bukan IRT).
+Katalog paket yang dikurasi admin tetap tersedia lewat `/catalog/tryouts` dan `/attempts` dengan
+jumlah/durasi/policy yang diatur admin. Snapshot sumber tidak ditambahkan sebagai kartu paket admin.
+
+Latihan: `{"mode":"PRACTICE","subtestId":"uuid","questionCount":5}`. subtestId wajib jika sumber
+memuat lebih dari satu subtes; questionCount opsional (default min(10,stok), batas 1–50).
+Jumlah melebihi stok ditolak, tidak dipotong diam-diam. Latihan memakai RECYCLE_OLDEST dan tanpa kuota
+tryout. Tryout memakai UNSEEN_TODAY dan kuota dua kali per hari WIB; stok personal kurang memberi
+409 POOL_NOT_READY tanpa attempt, blueprint snapshot atau pemotongan kuota yang tersisa.
+
+Start membekukan versi soal dan urutan opsi melalui lifecycle existing; response SessionResponse
+yang sama dapat dipakai untuk resume, baca soal, save jawaban, finalize, result dan review pada endpoint
+di bawah. Kunci/pembahasan baru tersedia setelah scoring. Sumber upload asli tidak diberikan kepada siswa.
+Idempotency-Key yang sama dan body sama mengembalikan sesi yang sama; body berbeda mendapat 409.
+Satu sesi aktif per siswa tetap berlaku. Upload, publikasi ulang atau arsip setelah start tidak mengganti
+snapshot sesi lama. Mulai V16, master yang terkait unggahan di trash dikeluarkan dari seluruh pool sesi baru,
+termasuk katalog sumber, latihan topik, dan blueprint admin. Master/versi/gambar dan hasil lama tetap tersimpan.
+Pemulihan unggahan membuka kembali kelayakan soal jika sudah terbit, tidak diarsipkan/ditarik, dan tidak
+terkait unggahan lain yang masih di trash. Master yang dibagikan ke sumber lain tetap mengikuti blok ini;
+menghubungkan master ke sumber lain atau upload ulang tidak melewati status trash pada provenance lamanya.
+
+Collection Postman menyediakan folder **Student - real uploaded question sources**. Simpan studentSourceId
+dan studentSubtestId dari katalog/detail, kosongkan startKey ketika berpindah jenis request, lalu gunakan
+attemptId pada request jawaban/finalisasi existing. FE perlu memakai endpoint sumber ini agar unggahan
+terbit muncul tanpa menunggu admin membuat blueprint.
 
 ## Struktur penyimpanan
 
@@ -384,3 +430,7 @@ RECYCLE_OLDEST. Leaderboard kompetitif tetap memerlukan form tetap/kesetaraan ya
 
 Parser menggunakan [Apache POI](https://poi.apache.org/components/spreadsheet/); parsing, storage, repository,
 dan worker dipisahkan melalui port. Ukuran workbook dibatasi sebelum model workbook dimuat ke memori.
+
+## Workbook otomatis dan gambar
+
+V11 menyediakan GET /api/v1/staff/workbook-templates?examTypeId=..., detail/download template dan upload XLSX/XLSM dengan metadata examTypeId/templateVersionId/sourceYear/sourceTitle/usageScope. Backend membuat sumber dan mapping tetap. Gambar anchored PNG/JPEG pada soal/opsi/pembahasan tersimpan privat, direview melalui /staff/assets/{fileId}, dan ditautkan ke question_asset saat save draft. Siswa membaca asset versi milik attempt; pembahasan gambar hanya tersedia setelah scoring. Multi-jawaban/benar-salah tetap invalid untuk scorer satu kunci; tidak ada penebakan jawaban.

@@ -70,14 +70,19 @@ public class SecurityConfiguration {
 				.authorizeHttpRequests(authorize -> authorize
 						.requestMatchers("/actuator/health", "/actuator/health/**", "/api/v1/health", "/api/v1/csrf", "/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/oauth2/**", "/login/oauth2/**").permitAll()
 						.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+						.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/visitor-events").permitAll()
+						.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/payments/webhooks/midtrans").permitAll()
 						.requestMatchers("/api/v1/admin/**").hasRole("PLATFORM_ADMIN")
-						.requestMatchers("/api/v1/staff/**").hasRole("QUESTION_STAFF")
+						.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/staff/upload-history").hasAnyRole("QUESTION_STAFF","PLATFORM_ADMIN")
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/staff/workbook-imports/*/trash", "/api/v1/staff/workbook-imports/*/restore", "/api/v1/staff/imports/*/trash", "/api/v1/staff/imports/*/restore").hasAnyRole("QUESTION_STAFF","PLATFORM_ADMIN")
+                        .requestMatchers("/api/v1/staff/**").hasRole("QUESTION_STAFF")
 						.anyRequest().authenticated())
 				.exceptionHandling(errors -> errors
 						.defaultAuthenticationEntryPointFor(apiErrors,
 								request -> request.getRequestURI().startsWith("/api/"))
 						.accessDeniedHandler(apiErrors))
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+				.csrf(csrf -> csrf.ignoringRequestMatchers("/api/v1/payments/webhooks/midtrans"))
 				.httpBasic(basic -> basic.disable())
 				.formLogin(form -> form.disable())
 				.logout(logout -> logout

@@ -2,7 +2,7 @@
 
 [Indeks](README.md) · [Kamus semua DTO](data-contracts.md) · [OpenAPI lengkap](openapi.json)
 
-Snapshot 21 November 2026. **117 operasi controller** dicocokkan dengan runtime; **125 operasi total** mencakup logout/OAuth/Actuator/Swagger. Resource statis internal library tidak didaftar satu per satu.
+Snapshot 21 November 2026. **132 operasi controller** dicocokkan dengan runtime; **140 operasi total** mencakup logout/OAuth/Actuator/Swagger. Resource statis internal library tidak didaftar satu per satu.
 
 ## Konvensi request dan response
 
@@ -167,6 +167,21 @@ Contoh fieldErrors untuk validasi: `{"email":"must be a well-formed email addres
 | 123 | POST | [`/api/v1/staff/workbook-imports/{id}/save`](#e123) | Simpan kandidat Excel terpilih |
 | 124 | GET | [`/api/v1/admin/question-sets`](#e124) | Daftar sumber untuk komposisi |
 | 125 | GET | [`/api/v1/admin/question-sets/{id}`](#e125) | Detail metadata sumber untuk admin |
+| 126 | GET | [`/api/v1/staff/questions/{id}/publication`](#e126) | Status publikasi dan revision |
+| 127 | POST | [`/api/v1/staff/questions/{id}/unpublish`](#e127) | Tarik publikasi soal |
+| 128 | POST | [`/api/v1/staff/questions/{id}/republish`](#e128) | Terbitkan kembali soal yang ditarik |
+| 129 | GET | [`/api/v1/staff/action-queue`](#e129) | Antrean perlu tindakan |
+| 130 | POST | [`/api/v1/staff/workbook-imports/{id}/retry`](#e130) | Retry workbook gagal sementara |
+| 131 | GET | [`/api/v1/staff/workbook-templates`](#e131) | Template resmi per jenis ujian |
+| 132 | GET | [`/api/v1/staff/workbook-templates/{id}`](#e132) | Detail template terversi |
+| 133 | GET | [`/api/v1/staff/workbook-templates/{id}/download`](#e133) | Unduh template resmi |
+| 134 | GET | [`/api/v1/staff/assets/{id}`](#e134) | Gambar kandidat dan master privat |
+| 135 | POST | [`/api/v1/staff/workbook-imports/{id}/refresh-answer-keys`](#e135) | Baca ulang kunci Excel lama |
+| 136 | GET | [`/api/v1/staff/upload-history`](#e136) | Riwayat unggahan terpadu dan tempat sampah |
+| 137 | POST | [`/api/v1/staff/imports/{id}/trash`](#e137) | Buang unggahan PDF |
+| 138 | POST | [`/api/v1/staff/imports/{id}/restore`](#e138) | Pulihkan unggahan PDF |
+| 139 | POST | [`/api/v1/staff/workbook-imports/{id}/trash`](#e139) | Buang unggahan Excel |
+| 140 | POST | [`/api/v1/staff/workbook-imports/{id}/restore`](#e140) | Pulihkan unggahan Excel |
 
 ## Publik dan identity
 
@@ -1359,7 +1374,7 @@ Schema: [SessionResponse](data-contracts.md#sessionresponse).
 
 **GET `/api/v1/users/current/attempts/{attemptId}/questions/{position}`**
 
-Membaca versi soal dan urutan opsi snapshot milik pengguna.
+Membaca versi soal dan urutan opsi snapshot milik pengguna. images berisi assetId, target, optionCode, position dan URL privat; stem/option.content juga menyertakan assetIds untuk kompatibilitas. Gambar pembahasan tidak dikirim sebelum scoring selesai. answerType menentukan radio/checkbox. selectedOptionIds selalu daftar UUID opsi snapshot. Seluruh options.correct dan correct tetap null sebelum hasil siap.
 
 Akses: **Session login**. Sukses utama: **HTTP 200**.
 
@@ -1418,7 +1433,10 @@ Schema: [AttemptQuestionResponse](data-contracts.md#attemptquestionresponse).
     "subtestName": "Penalaran Numerik Contoh",
     "topicId": "00000000-0000-4000-8000-000000000005",
     "topicName": "Aritmetika Dasar Contoh"
-  }
+  },
+  "images": [],
+  "answerType": "SINGLE_CHOICE",
+  "selectedOptionIds": []
 }
 ```
 
@@ -1437,7 +1455,7 @@ Schema: [AttemptQuestionResponse](data-contracts.md#attemptquestionresponse).
 
 **GET `/api/v1/users/current/attempts/{attemptId}/questions/{position}/assets/{assetId}`**
 
-Memeriksa kepemilikan attempt dan relasi asset dengan versi soal sebelum mengirim binary.
+Memeriksa kepemilikan attempt dan relasi asset dengan versi soal sebelum mengirim binary. Gambar pembahasan pada sesi siswa hanya dapat dibaca setelah score_run tersedia; kepemilikan attempt selalu diperiksa.
 
 Akses: **Session login**. Sukses utama: **HTTP 200**.
 
@@ -1484,7 +1502,7 @@ Cache-Control: no-store
 
 **PUT `/api/v1/users/current/attempts/{id}/answers/{position}`**
 
-Autosave jawaban terakhir dengan optimistic revision.
+Autosave jawaban terakhir dengan optimistic revision. Multi-jawaban memakai selectedOptionIds (maksimal lima UUID unik). Penilaian BINARY benar hanya jika himpunan pilihan persis sama dengan seluruh kunci; tidak ada nilai parsial. MULTIPLE_CHOICE dikecualikan dari pool OPTION_WEIGHT.
 
 Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
 
@@ -1526,13 +1544,16 @@ Schema: [AnswerResponse](data-contracts.md#answerresponse).
   "selectedOptionId": "00000000-0000-4000-8000-000000000012",
   "flagged": false,
   "revision": 1,
-  "receivedAt": "2026-11-19T07:01:00Z"
+  "receivedAt": "2026-11-19T07:01:00Z",
+  "selectedOptionIds": [
+    "00000000-0000-4000-8000-000000000012"
+  ]
 }
 ```
 
-- expectedRevision wajib >=0. Awal 0, sukses menjadi 1; stale revision ditolak.
-- selectedOptionId null berarti mengosongkan pilihan. flagged tidak dikirim/null dianggap false.
-- Update parsial flagged saja tetap dapat mengosongkan pilihan; kirim selectedOptionId yang ingin dipertahankan.
+- Gunakan selectedOptionId legacy untuk satu pilihan ATAU selectedOptionIds untuk daftar; mengirim keduanya non-null ditolak AMBIGUOUS_SELECTION.
+- Daftar kosong menghapus jawaban. Saat mengubah flagged, kirim ulang semua pilihan yang ingin dipertahankan.
+- expectedRevision wajib dan stale revision menghasilkan 409. ID dari versi soal lain ditolak.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -1542,6 +1563,7 @@ Schema: [AnswerResponse](data-contracts.md#answerresponse).
 - 400 INVALID_OPTION.
 - 409 REVISION_CONFLICT.
 - 409 ATTEMPT_CLOSED.
+- 400 INVALID_SELECTION / AMBIGUOUS_SELECTION.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e24"></a>
@@ -1720,7 +1742,7 @@ Schema: [ResultResponse](data-contracts.md#resultresponse).
 
 **GET `/api/v1/users/current/attempts/{id}/review`**
 
-Mengembalikan semua nomor snapshot beserta jawaban/kunci/pembahasan setelah COMPLETED.
+Mengembalikan semua nomor snapshot beserta jawaban/kunci/pembahasan setelah COMPLETED. answerType menentukan radio/checkbox. selectedOptionIds selalu daftar UUID opsi snapshot. Seluruh options.correct dan correct tetap null sebelum hasil siap.
 
 Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
 
@@ -1779,7 +1801,11 @@ Schema: array dari [AttemptQuestionResponse](data-contracts.md#attemptquestionre
       "subtestName": "Penalaran Numerik Contoh",
       "topicId": "00000000-0000-4000-8000-000000000005",
       "topicName": "Aritmetika Dasar Contoh"
-    }
+    },
+    "answerType": "SINGLE_CHOICE",
+    "selectedOptionIds": [
+      "00000000-0000-4000-8000-000000000012"
+    ]
   }
 ]
 ```
@@ -1849,7 +1875,7 @@ Schema: array dari [TaxonomyResponse](data-contracts.md#taxonomyresponse).
 
 **POST `/api/v1/staff/imports`**
 
-Menyimpan sumber privat dan enqueue IMPORT_PDF di luar thread ekstraksi HTTP.
+Menyimpan sumber privat dan enqueue IMPORT_PDF di luar thread ekstraksi HTTP. usageScope opsional untuk kompatibilitas klien lama; tanpa field memakai BOTH. Klien baru harus mengirim tujuan eksplisit.
 
 Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 202**.
 
@@ -1876,7 +1902,8 @@ Content-Type: application/json
   "subtestId": "00000000-0000-4000-8000-000000000004",
   "topicId": "00000000-0000-4000-8000-000000000005",
   "sourceTitle": "Contoh PDF PastiSiap",
-  "sourceYear": 2026
+  "sourceYear": 2026,
+  "usageScope": "PRACTICE"
 }
 --example-boundary
 Content-Disposition: form-data; name="file"; filename="sample-questions.pdf"
@@ -2041,6 +2068,7 @@ Schema: [ImportResponse](data-contracts.md#importresponse).
 
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e31"></a>
@@ -2097,7 +2125,9 @@ Schema: array dari [CandidateResponse](data-contracts.md#candidateresponse).
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
     },
     "draftContent": null,
     "validationErrors": [],
@@ -2113,6 +2143,7 @@ Schema: array dari [CandidateResponse](data-contracts.md#candidateresponse).
 
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e32"></a>
@@ -2162,7 +2193,9 @@ Body: [QuestionContent](data-contracts.md#questioncontent). Wajib/validasi setia
     }
   ],
   "explanation": "Dua ditambah tiga sama dengan lima.",
-  "shuffleAllowed": false
+  "shuffleAllowed": false,
+  "images": [],
+  "answerType": "SINGLE_CHOICE"
 }
 ```
 
@@ -2180,6 +2213,7 @@ HTTP 200, **body kosong**.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
 - 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
 - 409 CANDIDATE_ALREADY_SAVED.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e33"></a>
@@ -2243,7 +2277,9 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
       }
     ],
     "explanation": "Dua ditambah tiga sama dengan lima.",
-    "shuffleAllowed": false
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
   }
 }
 ```
@@ -2255,6 +2291,7 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
 
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e34"></a>
@@ -2299,6 +2336,7 @@ Cache-Control: no-store
 
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e35"></a>
@@ -2306,7 +2344,7 @@ Cache-Control: no-store
 
 **POST `/api/v1/staff/questions`**
 
-Membuat master DRAFT tanpa perlu upload PDF.
+Membuat master DRAFT tanpa perlu upload PDF. usageScope opsional untuk kompatibilitas klien lama; tanpa field memakai BOTH. Klien baru harus mengirim tujuan eksplisit.
 
 Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 201**.
 
@@ -2351,8 +2389,11 @@ Body: [CreateQuestionRequest](data-contracts.md#createquestionrequest). Wajib/va
       }
     ],
     "explanation": "Dua ditambah tiga sama dengan lima.",
-    "shuffleAllowed": false
-  }
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
+  },
+  "usageScope": "TRYOUT"
 }
 ```
 
@@ -2389,7 +2430,9 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
       }
     ],
     "explanation": "Dua ditambah tiga sama dengan lima.",
-    "shuffleAllowed": false
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
   }
 }
 ```
@@ -2465,7 +2508,9 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
     }
   }
 ]
@@ -2537,7 +2582,9 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
       }
     ],
     "explanation": "Dua ditambah tiga sama dengan lima.",
-    "shuffleAllowed": false
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
   }
 }
 ```
@@ -2596,7 +2643,9 @@ Body: [QuestionContent](data-contracts.md#questioncontent). Wajib/validasi setia
     }
   ],
   "explanation": "Dua ditambah tiga sama dengan lima.",
-  "shuffleAllowed": false
+  "shuffleAllowed": false,
+  "images": [],
+  "answerType": "SINGLE_CHOICE"
 }
 ```
 
@@ -2633,7 +2682,9 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
       }
     ],
     "explanation": "Dua ditambah tiga sama dengan lima.",
-    "shuffleAllowed": false
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
   }
 }
 ```
@@ -2708,13 +2759,15 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
       }
     ],
     "explanation": "Dua ditambah tiga sama dengan lima.",
-    "shuffleAllowed": false
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
   }
 }
 ```
 
-- Wajib tepat satu opsi correct, kode opsi unik A–E, 2–5 opsi, pembahasan dan source title.
-- Jika versi terbaru sudah PUBLISHED, respons versi yang sama. Draft baru tidak otomatis diterbitkan worker.
+- SINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.
+- Tidak menerbitkan draft secara otomatis.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -3797,7 +3850,9 @@ Schema: [DraftView](data-contracts.md#draftview).
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
     }
   },
   "revision": 0
@@ -3861,7 +3916,9 @@ Body: [DraftRequest](data-contracts.md#draftrequest). Wajib/validasi setiap key 
       }
     ],
     "explanation": "Dua ditambah tiga sama dengan lima.",
-    "shuffleAllowed": false
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
   },
   "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
 }
@@ -3901,7 +3958,9 @@ Schema: [DraftView](data-contracts.md#draftview).
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
     }
   },
   "revision": 0
@@ -4109,7 +4168,9 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
     }
   }
 ]
@@ -4122,6 +4183,7 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
 - 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e64"></a>
@@ -4189,6 +4251,7 @@ Schema: [ImportResponse](data-contracts.md#importresponse).
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
 - 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 
@@ -5025,6 +5088,7 @@ Schema: [JobResponse](data-contracts.md#jobresponse).
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
 - 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e78"></a>
@@ -5460,7 +5524,8 @@ Schema: [BlueprintDetail](data-contracts.md#blueprintdetail).
 }
 ```
 
-- Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.
+- SINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.
+- Tidak menerbitkan draft secara otomatis.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -5998,7 +6063,9 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
       }
     ],
     "explanation": "Dua ditambah tiga sama dengan lima.",
-    "shuffleAllowed": false
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
   }
 }
 ```
@@ -6030,7 +6097,7 @@ Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
 | subtestId | query | Tidak | string (uuid); — |
 | topicId | query | Tidak | string (uuid); — |
 | sourceYear | query | Tidak | integer (int32); minimum=1900; maximum=2200 |
-| status | query | Tidak | string; pattern=DRAFT\|PUBLISHED\|ARCHIVED |
+| status | query | Tidak | string; pattern=DRAFT\|PUBLISHED\|UNPUBLISHED\|ARCHIVED |
 | batchId | query | Tidak | string (uuid); — |
 | offset | query | Tidak | integer (int32); minimum=0 |
 | limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
@@ -6145,7 +6212,7 @@ Schema: [PageResponsePoolRequirement](data-contracts.md#pageresponsepoolrequirem
 
 **GET `/api/v1/staff/import-history`**
 
-Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas.
+Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.
 
 Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
 
@@ -7182,7 +7249,7 @@ Schema: [PageResponseAuditResponse](data-contracts.md#pageresponseauditresponse)
 
 **GET `/api/v1/staff/question-sets`**
 
-Filter examTypeId, sourceYear, status, search, offset dan limit 1..100 (default 20). publishedCount menghitung master dengan versi terbit yang memenuhi kelengkapan pool, bukan jumlah seluruh revisi.
+Filter examTypeId, sourceYear, status, search, offset dan limit 1..100 (default 20). publishedCount menghitung master dengan versi terbit yang memenuhi kelengkapan pool, bukan jumlah seluruh revisi. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.
 
 Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
 
@@ -7196,6 +7263,7 @@ Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
 | search | query | Tidak | string; minLength=0; maxLength=120 |
 | offset | query | Tidak | integer (int32); minimum=0 |
 | limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+| usageScope | query | Tidak | string; pattern=PRACTICE\|TRYOUT\|BOTH |
 
 #### Contoh request
 
@@ -7222,7 +7290,8 @@ Schema: [PageResponseQuestionSource](data-contracts.md#pageresponsequestionsourc
       "title": "Sumber UTBK 2025 paket A",
       "status": "ACTIVE",
       "questionCount": 100,
-      "publishedCount": 80
+      "publishedCount": 80,
+      "usageScope": "BOTH"
     }
   ],
   "total": 1,
@@ -7243,7 +7312,7 @@ Schema: [PageResponseQuestionSource](data-contracts.md#pageresponsequestionsourc
 
 **POST `/api/v1/staff/question-sets`**
 
-Identitas jenis ujian, kode dan tahun immutable. Upload koreksi menggunakan source ID yang sama. Kode global unik; tidak membuat tabel baru per tahun/sheet.
+Identitas jenis ujian, kode dan tahun immutable. Upload koreksi menggunakan source ID yang sama. Kode global unik; tidak membuat tabel baru per tahun/sheet. usageScope=PRACTICE|TRYOUT|BOTH wajib eksplisit; immutable. Master hasil save mewarisi scope. Membership harus memiliki scope sama persis, tidak dapat melewati pemisahan lewat sumber lain.
 
 Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 201**.
 
@@ -7271,7 +7340,8 @@ Body: [SourceRequest](data-contracts.md#sourcerequest). Wajib/validasi setiap ke
   "code": "UTBK_2025_A",
   "sourceYear": 2025,
   "title": "Sumber UTBK 2025 paket A",
-  "reason": "Review sumber dan unggahan soal contoh"
+  "reason": "Review sumber dan unggahan soal contoh",
+  "usageScope": "BOTH"
 }
 ```
 
@@ -7288,7 +7358,8 @@ Schema: [QuestionSource](data-contracts.md#questionsource).
   "title": "Sumber UTBK 2025 paket A",
   "status": "ACTIVE",
   "questionCount": 100,
-  "publishedCount": 80
+  "publishedCount": 80,
+  "usageScope": "BOTH"
 }
 ```
 
@@ -7338,7 +7409,8 @@ Schema: [QuestionSource](data-contracts.md#questionsource).
   "title": "Sumber UTBK 2025 paket A",
   "status": "ACTIVE",
   "questionCount": 100,
-  "publishedCount": 80
+  "publishedCount": 80,
+  "usageScope": "BOTH"
 }
 ```
 
@@ -7398,7 +7470,8 @@ Schema: [QuestionSource](data-contracts.md#questionsource).
   "title": "Sumber UTBK 2025 paket A",
   "status": "ACTIVE",
   "questionCount": 100,
-  "publishedCount": 80
+  "publishedCount": 80,
+  "usageScope": "BOTH"
 }
 ```
 
@@ -7518,7 +7591,8 @@ Schema: [QuestionSource](data-contracts.md#questionsource).
   "title": "Sumber UTBK 2025 paket A",
   "status": "ACTIVE",
   "questionCount": 100,
-  "publishedCount": 80
+  "publishedCount": 80,
+  "usageScope": "BOTH"
 }
 ```
 
@@ -7625,7 +7699,7 @@ Cache-Control: no-store
 
 **POST `/api/v1/staff/workbook-imports`**
 
-Multipart file XLSX dan metadata JSON WorkbookMetadata. File disimpan privat dan job IMPORT_XLSX diproses worker. 202 bukan jaminan workbook valid. Dedup berdasarkan actor, checksum file, source dan pemetaan sheet; replay mengembalikan batch lama. Format/header/sheet invalid gagal dengan kode aman; row error tetap tersedia untuk review.
+Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Kunci A atau daftar eksplisit B, C, D dibaca sebagai SINGLE_CHOICE atau MULTIPLE_CHOICE. Matriks benar-salah belum didukung dan tetap invalid.
 
 Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 202**.
 
@@ -7649,13 +7723,11 @@ Content-Disposition: form-data; name="metadata"
 Content-Type: application/json
 
 {
-  "questionSetId": "00000000-0000-4000-8000-000000000100",
-  "sheets": [
-    {
-      "sheetName": "NUMERIK",
-      "subtestId": "00000000-0000-4000-8000-000000000004"
-    }
-  ]
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "templateVersionId": "00000000-0000-4000-8000-000000000120",
+  "sourceYear": 2026,
+  "sourceTitle": "UTBK 2026 Paket A",
+  "usageScope": "PRACTICE"
 }
 --example-boundary
 Content-Disposition: form-data; name="file"; filename="questions.xlsx"
@@ -7694,7 +7766,8 @@ Schema: [WorkbookImport](data-contracts.md#workbookimport).
       "candidateCount": 2,
       "invalidCount": 0
     }
-  ]
+  ],
+  "templateVersionId": "00000000-0000-4000-8000-000000000120"
 }
 ```
 
@@ -7702,7 +7775,8 @@ Schema: [WorkbookImport](data-contracts.md#workbookimport).
 
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
-- 400 XLSX_REQUIRED / INVALID_XLSX_SIGNATURE.
+- 400 INVALID_UPLOAD_METADATA / AMBIGUOUS_UPLOAD / SOURCE_METADATA_MISMATCH.
+- 400 IMAGE_FORMAT / INVALID_IMAGE / IMAGE_ANCHOR_INVALID / ORPHAN_IMAGE.
 - 409 INVALID_CONTENT_SCOPE.
 - 413 FILE_TOO_LARGE.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
@@ -7712,7 +7786,7 @@ Schema: [WorkbookImport](data-contracts.md#workbookimport).
 
 **GET `/api/v1/staff/workbook-imports`**
 
-Filter questionSetId/status dan pagination offset/limit. Tidak menyertakan isi/kunci soal.
+Filter questionSetId/status dan pagination offset/limit. Tidak menyertakan isi/kunci soal. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.
 
 Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
 
@@ -7764,7 +7838,8 @@ Schema: [PageResponseWorkbookImport](data-contracts.md#pageresponseworkbookimpor
           "candidateCount": 2,
           "invalidCount": 0
         }
-      ]
+      ],
+      "templateVersionId": "00000000-0000-4000-8000-000000000120"
     }
   ],
   "total": 1,
@@ -7832,7 +7907,8 @@ Schema: [WorkbookImport](data-contracts.md#workbookimport).
       "candidateCount": 2,
       "invalidCount": 0
     }
-  ]
+  ],
+  "templateVersionId": "00000000-0000-4000-8000-000000000120"
 }
 ```
 
@@ -7842,6 +7918,7 @@ Schema: [WorkbookImport](data-contracts.md#workbookimport).
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
 - 400 VALIDATION_FAILED.
 - 409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e121"></a>
@@ -7849,7 +7926,7 @@ Schema: [WorkbookImport](data-contracts.md#workbookimport).
 
 **GET `/api/v1/staff/workbook-imports/{id}/candidates`**
 
-Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan.
+Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400.
 
 Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
 
@@ -7859,8 +7936,10 @@ Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
 |---|---|---|---|
 | id | path | Ya | string (uuid); — |
 | sheetId | query | Tidak | string (uuid); — |
-| offset | query | Tidak | integer (int32); default=0 |
-| limit | query | Tidak | integer (int32); default=20 |
+| validationStatus | query | Tidak | string; pattern=VALID\|INVALID |
+| saveStatus | query | Tidak | string; pattern=SAVED\|UNSAVED |
+| offset | query | Tidak | integer (int32); minimum=0 |
+| limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
 
 #### Contoh request
 
@@ -7874,7 +7953,7 @@ Body request: **tidak ada**.
 
 #### Response
 
-Schema: [PageResponseExcelCandidate](data-contracts.md#pageresponseexcelcandidate).
+Schema: [CandidatePage](data-contracts.md#candidatepage).
 
 ```json
 {
@@ -7905,7 +7984,9 @@ Schema: [PageResponseExcelCandidate](data-contracts.md#pageresponseexcelcandidat
           }
         ],
         "explanation": "Dua ditambah tiga sama dengan lima.",
-        "shuffleAllowed": false
+        "shuffleAllowed": false,
+        "images": [],
+        "answerType": "SINGLE_CHOICE"
       },
       "draftContent": null,
       "validationErrors": [],
@@ -7916,7 +7997,13 @@ Schema: [PageResponseExcelCandidate](data-contracts.md#pageresponseexcelcandidat
   ],
   "total": 1,
   "offset": 0,
-  "limit": 20
+  "limit": 20,
+  "summary": {
+    "validCount": 1,
+    "invalidCount": 0,
+    "savedCount": 0,
+    "unsavedCount": 1
+  }
 }
 ```
 
@@ -7926,6 +8013,7 @@ Schema: [PageResponseExcelCandidate](data-contracts.md#pageresponseexcelcandidat
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
 - 400 VALIDATION_FAILED.
 - 409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e122"></a>
@@ -7979,7 +8067,9 @@ Body: [CandidateCorrection](data-contracts.md#candidatecorrection). Wajib/valida
       }
     ],
     "explanation": "Dua ditambah tiga sama dengan lima.",
-    "shuffleAllowed": false
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
   }
 }
 ```
@@ -8015,7 +8105,9 @@ Schema: [ExcelCandidate](data-contracts.md#excelcandidate).
       }
     ],
     "explanation": "Dua ditambah tiga sama dengan lima.",
-    "shuffleAllowed": false
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
   },
   "draftContent": null,
   "validationErrors": [],
@@ -8032,6 +8124,7 @@ Schema: [ExcelCandidate](data-contracts.md#excelcandidate).
 - 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
 - 400 VALIDATION_FAILED.
 - 409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e123"></a>
@@ -8105,7 +8198,9 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
         }
       ],
       "explanation": "Dua ditambah tiga sama dengan lima.",
-      "shuffleAllowed": false
+      "shuffleAllowed": false,
+      "images": [],
+      "answerType": "SINGLE_CHOICE"
     }
   }
 ]
@@ -8118,6 +8213,7 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
 - 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
 - 400 VALIDATION_FAILED.
 - 409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED.
+- 410 IMPORT_TRASHED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e124"></a>
@@ -8125,7 +8221,7 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
 
 **GET `/api/v1/admin/question-sets`**
 
-Admin membaca metadata/stok sumber untuk menyusun blueprint; tidak mendapat akses file, kandidat atau kunci soal.
+Admin membaca metadata/stok sumber untuk menyusun blueprint; tidak mendapat akses file, kandidat atau kunci soal. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.
 
 Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
 
@@ -8139,6 +8235,7 @@ Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
 | search | query | Tidak | string; minLength=0; maxLength=120 |
 | offset | query | Tidak | integer (int32); minimum=0 |
 | limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+| usageScope | query | Tidak | string; pattern=PRACTICE\|TRYOUT\|BOTH |
 
 #### Contoh request
 
@@ -8165,7 +8262,8 @@ Schema: [PageResponseQuestionSource](data-contracts.md#pageresponsequestionsourc
       "title": "Sumber UTBK 2025 paket A",
       "status": "ACTIVE",
       "questionCount": 100,
-      "publishedCount": 80
+      "publishedCount": 80,
+      "usageScope": "BOTH"
     }
   ],
   "total": 1,
@@ -8219,7 +8317,8 @@ Schema: [QuestionSource](data-contracts.md#questionsource).
   "title": "Sumber UTBK 2025 paket A",
   "status": "ACTIVE",
   "questionCount": 100,
-  "publishedCount": 80
+  "publishedCount": 80,
+  "usageScope": "BOTH"
 }
 ```
 
@@ -8229,6 +8328,1029 @@ Schema: [QuestionSource](data-contracts.md#questionsource).
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
 - 400 VALIDATION_FAILED.
 - 409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Revisi publikasi dan antrean petugas
+
+<a id="e126"></a>
+### 126. Status publikasi dan revision
+
+**GET `/api/v1/staff/questions/{id}/publication`**
+
+Status master terpisah dari status konten versi. publishedVersionId dapat null untuk master yang belum terbit. affectedBlueprintCount menghitung paket aktif yang sesuai subtes, tujuan, topic/year dan sumber; bukan jumlah paket yang pasti kekurangan stok.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/questions/00000000-0000-4000-8000-000000000007/publication HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PublicationState](data-contracts.md#publicationstate).
+
+```json
+{
+  "questionId": "00000000-0000-4000-8000-000000000007",
+  "publishedVersionId": "00000000-0000-4000-8000-000000000008",
+  "publicationStatus": "UNPUBLISHED",
+  "revision": 2,
+  "usageScope": "TRYOUT",
+  "affectedBlueprintCount": 1
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 VALIDATION_FAILED.
+- 403 ACCESS_DENIED.
+- 409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e127"></a>
+### 127. Tarik publikasi soal
+
+**POST `/api/v1/staff/questions/{id}/unpublish`**
+
+Wajib versi publikasi/revisi terbaru dan alasan. Menarik seluruh versi master dari pool baru, tanpa fallback versi lama. Snapshot dan scoring sesi lama tetap. Konflik stale 409 PUBLICATION_STALE.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/questions/00000000-0000-4000-8000-000000000007/unpublish HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [PublicationRequest](data-contracts.md#publicationrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedPublishedVersionId": "00000000-0000-4000-8000-000000000008",
+  "expectedRevision": 1,
+  "reason": "Tarik soal untuk review kunci jawaban"
+}
+```
+
+#### Response
+
+Schema: [PublicationState](data-contracts.md#publicationstate).
+
+```json
+{
+  "questionId": "00000000-0000-4000-8000-000000000007",
+  "publishedVersionId": "00000000-0000-4000-8000-000000000008",
+  "publicationStatus": "UNPUBLISHED",
+  "revision": 2,
+  "usageScope": "TRYOUT",
+  "affectedBlueprintCount": 1
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 VALIDATION_FAILED.
+- 403 ACCESS_DENIED.
+- 409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e128"></a>
+### 128. Terbitkan kembali soal yang ditarik
+
+**POST `/api/v1/staff/questions/{id}/republish`**
+
+Wajib membaca publication lagi setelah unpublish. Pemeriksaan versi/revisi dan alasan; clear penarikan dan publish versi terkini atomik. Normal publish menolak master ditarik dengan QUESTION_WITHDRAWN.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/questions/00000000-0000-4000-8000-000000000007/republish HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [PublicationRequest](data-contracts.md#publicationrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedPublishedVersionId": "00000000-0000-4000-8000-000000000008",
+  "expectedRevision": 1,
+  "reason": "Tarik soal untuk review kunci jawaban"
+}
+```
+
+#### Response
+
+Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000007",
+  "versionId": "00000000-0000-4000-8000-000000000008",
+  "code": "Q-00000000-0000-4000-8000-000000000007",
+  "version": 1,
+  "status": "DRAFT",
+  "subtestId": "00000000-0000-4000-8000-000000000004",
+  "topicId": "00000000-0000-4000-8000-000000000005",
+  "sourceYear": 2026,
+  "sourceTitle": "Contoh PDF PastiSiap",
+  "sourcePage": 1,
+  "content": {
+    "stemText": "Berapa hasil 2 + 3?",
+    "options": [
+      {
+        "code": "A",
+        "text": "4",
+        "correct": false,
+        "weight": 0
+      },
+      {
+        "code": "B",
+        "text": "5",
+        "correct": true,
+        "weight": 1
+      }
+    ],
+    "explanation": "Dua ditambah tiga sama dengan lima.",
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE"
+  }
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 VALIDATION_FAILED.
+- 403 ACCESS_DENIED.
+- 409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e129"></a>
+### 129. Antrean perlu tindakan
+
+**GET `/api/v1/staff/action-queue`**
+
+Filter actionCode=IMPORT_FAILED|CANDIDATE_INVALID|CANDIDATE_UNSAVED|DRAFT_REVIEW; offset>=0, limit1..100. Satu entri per impor dengan prioritas gagal lalu invalid lalu unsaved, ditambah draft master terbaru. Urutan updatedAt,resourceId,itemType stabil.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| actionCode | query | Tidak | string; pattern=IMPORT_FAILED\|CANDIDATE_INVALID\|CANDIDATE_UNSAVED\|DRAFT_REVIEW |
+| offset | query | Tidak | integer (int32); minimum=0 |
+| limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/action-queue HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PageResponseActionItem](data-contracts.md#pageresponseactionitem).
+
+```json
+{
+  "items": [
+    {
+      "itemType": "IMPORT",
+      "resourceId": "00000000-0000-4000-8000-000000000101",
+      "title": "Sumber UTBK 2025 paket A",
+      "actionCode": "CANDIDATE_UNSAVED",
+      "status": "READY",
+      "createdAt": "2026-11-22T01:00:00Z",
+      "updatedAt": "2026-11-22T01:00:00Z"
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 VALIDATION_FAILED.
+- 403 ACCESS_DENIED.
+- 409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e130"></a>
+### 130. Retry workbook gagal sementara
+
+**POST `/api/v1/staff/workbook-imports/{id}/retry`**
+
+Hanya FAILED dengan WORKBOOK_EXTRACTION_FAILED dan tanpa kandidat review; memakai job lama. Invalid/unsupported file atau kandidat existing menghasilkan 409; upload ulang file yang diperbaiki. Retry berulang saat queued/berjalan ditolak tanpa job ganda. Aturan sama berlaku melalui endpoint retry legacy.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/workbook-imports/00000000-0000-4000-8000-000000000006/retry HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [MutationReason](data-contracts.md#mutationreason). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
+}
+```
+
+#### Response
+
+Schema: [WorkbookImport](data-contracts.md#workbookimport).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000101",
+  "questionSetId": "00000000-0000-4000-8000-000000000100",
+  "fileId": "00000000-0000-4000-8000-000000000021",
+  "inputFormat": "XLSX",
+  "status": "READY",
+  "candidateCount": 2,
+  "validCount": 2,
+  "invalidCount": 0,
+  "errorCode": null,
+  "jobStatus": "SUCCEEDED",
+  "createdAt": "2026-11-21T07:00:00Z",
+  "sheets": [
+    {
+      "id": "00000000-0000-4000-8000-000000000102",
+      "sheetName": "NUMERIK",
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "sheetIndex": 0,
+      "status": "READY",
+      "candidateCount": 2,
+      "invalidCount": 0
+    }
+  ],
+  "templateVersionId": "00000000-0000-4000-8000-000000000120"
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 VALIDATION_FAILED.
+- 403 ACCESS_DENIED.
+- 409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE.
+- 410 IMPORT_TRASHED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Template otomatis dan gambar soal
+
+<a id="e131"></a>
+### 131. Template resmi per jenis ujian
+
+**GET `/api/v1/staff/workbook-templates`**
+
+Query examTypeId wajib. Versi pertama dibekukan dari kode subtes aktif, urutan kode alfabetis. Perubahan taxonomy tidak mengubah versi yang sudah terbit. Daftar diurutkan versi terbaru.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| examTypeId | query | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/workbook-templates HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: array dari [TemplateVersion](data-contracts.md#templateversion).
+
+```json
+[
+  {
+    "id": "00000000-0000-4000-8000-000000000120",
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "version": 1,
+    "status": "PUBLISHED",
+    "headers": [
+      "question_code",
+      "topic_id",
+      "question_text",
+      "option_a",
+      "option_b",
+      "option_c",
+      "option_d",
+      "option_e",
+      "correct_answer",
+      "explanation",
+      "difficulty",
+      "shuffle_allowed",
+      "weight_a",
+      "weight_b",
+      "weight_c",
+      "weight_d",
+      "weight_e",
+      "question_image",
+      "explanation_image"
+    ],
+    "sheets": [
+      {
+        "position": 0,
+        "sheetName": "NUMERIK",
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Numerik"
+      }
+    ]
+  }
+]
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e132"></a>
+### 132. Detail template terversi
+
+**GET `/api/v1/staff/workbook-templates/{id}`**
+
+Nama, posisi sheet, header dan subtes ditetapkan backend. Versi terbit immutable.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/workbook-templates/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [TemplateVersion](data-contracts.md#templateversion).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000120",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "version": 1,
+  "status": "PUBLISHED",
+  "headers": [
+    "question_code",
+    "topic_id",
+    "question_text",
+    "option_a",
+    "option_b",
+    "option_c",
+    "option_d",
+    "option_e",
+    "correct_answer",
+    "explanation",
+    "difficulty",
+    "shuffle_allowed",
+    "weight_a",
+    "weight_b",
+    "weight_c",
+    "weight_d",
+    "weight_e",
+    "question_image",
+    "explanation_image"
+  ],
+  "sheets": [
+    {
+      "position": 0,
+      "sheetName": "NUMERIK",
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Numerik"
+    }
+  ]
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e133"></a>
+### 133. Unduh template resmi
+
+**GET `/api/v1/staff/workbook-templates/{id}/download`**
+
+File XLSX dengan sheet/urutan/header resmi. Dapat diisi dengan teks dan gambar PNG/JPEG yang ditempel pada sel di baris soal.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/workbook-templates/00000000-0000-4000-8000-000000000006/download HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+Cache-Control: no-store
+
+[binary file]
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e134"></a>
+### 134. Gambar kandidat dan master privat
+
+**GET `/api/v1/staff/assets/{id}`**
+
+ID adalah fileId pada QuestionContent.images. Hanya raster PNG/JPEG privat purpose QUESTION_ASSET. File sumber atau ID tidak dikenal tidak dapat dibaca melalui endpoint ini. Gambar pembahasan pada sesi siswa hanya dapat dibaca setelah score_run tersedia; kepemilikan attempt selalu diperiksa.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/assets/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+```http
+HTTP/1.1 200 OK
+Content-Type: image/png
+Cache-Control: no-store
+
+[binary file]
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e135"></a>
+### 135. Baca ulang kunci Excel lama
+
+**POST `/api/v1/staff/workbook-imports/{id}/refresh-answer-keys`**
+
+Membaca file asli kembali untuk memperbarui kunci eksplisit dan answerType pada kandidat yang belum diedit/disimpan. Mempertahankan teks dan referensi gambar. Tidak menerbitkan master. Hanya READY/NEEDS_INPUT dengan sumber aktif. Aman diulang.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/workbook-imports/00000000-0000-4000-8000-000000000006/refresh-answer-keys HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [MutationReason](data-contracts.md#mutationreason). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
+}
+```
+
+#### Response
+
+Schema: [KeyRefreshReport](data-contracts.md#keyrefreshreport).
+
+```json
+{
+  "batchId": "00000000-0000-4000-8000-000000000101",
+  "updated": 50,
+  "unchanged": 110,
+  "skippedSaved": 0,
+  "skippedEdited": 0
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 409 IMPORT_NOT_REVIEWABLE.
+- 410 IMPORT_TRASHED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Tempat sampah unggahan
+
+<a id="e136"></a>
+### 136. Riwayat unggahan terpadu dan tempat sampah
+
+**GET `/api/v1/staff/upload-history`**
+
+Daftar PDF/Excel tanpa request metadata per kartu. Filter format=PDF|EXCEL, status, trashed=false (default) atau true, offset>=0 dan limit1..100. Menyertakan nama file/sumber, pengunggah, revision, jumlah master berbeda dan permissions sesuai caller. Izin bersifat petunjuk; mutasi selalu memeriksa ulang. Nama akun tidak tersedia memakai fallback. Tidak berisi kunci soal.
+
+Akses: **Session + role QUESTION_STAFF atau PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| format | query | Tidak | string; pattern=PDF\|EXCEL |
+| status | query | Tidak | string; pattern=QUEUED\|READY\|NEEDS_INPUT\|FAILED |
+| trashed | query | Tidak | boolean; — |
+| offset | query | Tidak | integer (int32); minimum=0 |
+| limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/upload-history HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PageResponseUploadHistoryItem](data-contracts.md#pageresponseuploadhistoryitem).
+
+```json
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "inputFormat": "XLSM",
+      "originalName": "SNBT_TO9.xlsm",
+      "sourceTitle": "SNBT TO9",
+      "createdAt": "2026-11-22T01:00:00Z",
+      "uploader": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "displayName": "Tim Konten"
+      },
+      "status": "READY",
+      "jobStatus": "SUCCEEDED",
+      "candidateCount": 160,
+      "validCount": 116,
+      "invalidCount": 44,
+      "savedQuestionCount": 12,
+      "revision": 3,
+      "deletedAt": null,
+      "permissions": {
+        "canDelete": true,
+        "deleteBlockedReason": null,
+        "canRestore": false,
+        "restoreBlockedReason": "NOT_IN_TRASH"
+      }
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e137"></a>
+### 137. Buang unggahan PDF
+
+**POST `/api/v1/staff/imports/{id}/trash`**
+
+Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.
+
+Akses: **Session + role QUESTION_STAFF atau PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/imports/00000000-0000-4000-8000-000000000020/trash HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [UploadMutation](data-contracts.md#uploadmutation). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedRevision": 3,
+  "reason": "Bersihkan unggahan testing yang sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000020",
+  "inputFormat": "XLSM",
+  "originalName": "SNBT_TO9.xlsm",
+  "sourceTitle": "SNBT TO9",
+  "createdAt": "2026-11-22T01:00:00Z",
+  "uploader": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "displayName": "Tim Konten"
+  },
+  "status": "READY",
+  "jobStatus": "SUCCEEDED",
+  "candidateCount": 160,
+  "validCount": 116,
+  "invalidCount": 44,
+  "savedQuestionCount": 12,
+  "revision": 4,
+  "deletedAt": "2026-11-22T02:00:00Z",
+  "permissions": {
+    "canDelete": false,
+    "deleteBlockedReason": "ALREADY_TRASHED",
+    "canRestore": true,
+    "restoreBlockedReason": null
+  }
+}
+```
+
+- Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.
+- Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.
+- Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 403 NOT_UPLOAD_OWNER.
+- 404 NOT_FOUND (termasuk format endpoint salah).
+- 409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e138"></a>
+### 138. Pulihkan unggahan PDF
+
+**POST `/api/v1/staff/imports/{id}/restore`**
+
+Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.
+
+Akses: **Session + role QUESTION_STAFF atau PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/imports/00000000-0000-4000-8000-000000000020/restore HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [UploadMutation](data-contracts.md#uploadmutation). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedRevision": 3,
+  "reason": "Bersihkan unggahan testing yang sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000020",
+  "inputFormat": "XLSM",
+  "originalName": "SNBT_TO9.xlsm",
+  "sourceTitle": "SNBT TO9",
+  "createdAt": "2026-11-22T01:00:00Z",
+  "uploader": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "displayName": "Tim Konten"
+  },
+  "status": "READY",
+  "jobStatus": "SUCCEEDED",
+  "candidateCount": 160,
+  "validCount": 116,
+  "invalidCount": 44,
+  "savedQuestionCount": 12,
+  "revision": 5,
+  "deletedAt": null,
+  "permissions": {
+    "canDelete": true,
+    "deleteBlockedReason": null,
+    "canRestore": false,
+    "restoreBlockedReason": "NOT_IN_TRASH"
+  }
+}
+```
+
+- Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.
+- Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.
+- Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 403 NOT_UPLOAD_OWNER.
+- 404 NOT_FOUND (termasuk format endpoint salah).
+- 409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e139"></a>
+### 139. Buang unggahan Excel
+
+**POST `/api/v1/staff/workbook-imports/{id}/trash`**
+
+Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.
+
+Akses: **Session + role QUESTION_STAFF atau PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/workbook-imports/00000000-0000-4000-8000-000000000006/trash HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [UploadMutation](data-contracts.md#uploadmutation). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedRevision": 3,
+  "reason": "Bersihkan unggahan testing yang sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000020",
+  "inputFormat": "XLSM",
+  "originalName": "SNBT_TO9.xlsm",
+  "sourceTitle": "SNBT TO9",
+  "createdAt": "2026-11-22T01:00:00Z",
+  "uploader": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "displayName": "Tim Konten"
+  },
+  "status": "READY",
+  "jobStatus": "SUCCEEDED",
+  "candidateCount": 160,
+  "validCount": 116,
+  "invalidCount": 44,
+  "savedQuestionCount": 12,
+  "revision": 4,
+  "deletedAt": "2026-11-22T02:00:00Z",
+  "permissions": {
+    "canDelete": false,
+    "deleteBlockedReason": "ALREADY_TRASHED",
+    "canRestore": true,
+    "restoreBlockedReason": null
+  }
+}
+```
+
+- Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.
+- Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.
+- Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 403 NOT_UPLOAD_OWNER.
+- 404 NOT_FOUND (termasuk format endpoint salah).
+- 409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e140"></a>
+### 140. Pulihkan unggahan Excel
+
+**POST `/api/v1/staff/workbook-imports/{id}/restore`**
+
+Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.
+
+Akses: **Session + role QUESTION_STAFF atau PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/workbook-imports/00000000-0000-4000-8000-000000000006/restore HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [UploadMutation](data-contracts.md#uploadmutation). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedRevision": 3,
+  "reason": "Bersihkan unggahan testing yang sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000020",
+  "inputFormat": "XLSM",
+  "originalName": "SNBT_TO9.xlsm",
+  "sourceTitle": "SNBT TO9",
+  "createdAt": "2026-11-22T01:00:00Z",
+  "uploader": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "displayName": "Tim Konten"
+  },
+  "status": "READY",
+  "jobStatus": "SUCCEEDED",
+  "candidateCount": 160,
+  "validCount": 116,
+  "invalidCount": 44,
+  "savedQuestionCount": 12,
+  "revision": 5,
+  "deletedAt": null,
+  "permissions": {
+    "canDelete": true,
+    "deleteBlockedReason": null,
+    "canRestore": false,
+    "restoreBlockedReason": "NOT_IN_TRASH"
+  }
+}
+```
+
+- Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.
+- Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.
+- Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 403 NOT_UPLOAD_OWNER.
+- 404 NOT_FOUND (termasuk format endpoint salah).
+- 409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 ## Sumber dan pemeliharaan

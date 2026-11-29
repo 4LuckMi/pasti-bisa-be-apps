@@ -19,7 +19,7 @@ yang sudah dirender, navigasi bab, dan tombol Cetak/Simpan PDF. HTML dapat dibac
 | [Operasional dan pengujian](05-operations.md) | Docker, konfigurasi, Flyway, Postman, troubleshooting, deployment | Engineer, QA |
 | [OpenAPI lengkap](openapi.json) | Kontrak API yang diperkaya dengan auth/error, termasuk endpoint security/infrastruktur | Integrasi, generator client |
 | [Snapshot OpenAPI runtime](openapi-runtime.json) | Hasil langsung `/api-docs`; sebagian endpoint filter Security tidak muncul di sini | Audit kontrak |
-| [Metadata skema](database-schema.json) | Metadata 45 tabel/353 kolom dari PostgreSQL V9; tidak memuat baris pengguna | Audit skema |
+| [Metadata skema](database-schema.json) | Metadata 50 tabel/387 kolom dari PostgreSQL V14; tidak memuat baris pengguna | Audit skema |
 
 Mulai dari arsitektur untuk gambaran besar; frontend dapat langsung membaca referensi endpoint dan kamus DTO.
 Diagram Mermaid disertakan di Markdown agar dapat dipelihara bersama kode; versi SVG tersedia pada
@@ -55,8 +55,8 @@ Pembayaran/refund aktual masih memerlukan adapter provider; permintaan refund ba
 
 - [README cara menjalankan](../../README.md)
 - [Postman collection](../../postman/PastiSiap-Backend.postman_collection.json)
-- [Riset/keputusan implementasi learning](../learning-architecture-plan.md)
-- [Tutorial mencoba learning API](../learning-api.md)
+- [Riset/keputusan implementasi learning](../learning/learning-architecture-plan.md)
+- [Tutorial mencoba learning API](../learning/learning-api.md)
 - [Migrasi Flyway](../../src/main/resources/db/migration)
 
 Untuk mencoba cepat: pastikan `.env` memakai profil `demo` atau `oauth,demo`, lalu jalankan

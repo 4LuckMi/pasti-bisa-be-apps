@@ -38,7 +38,7 @@ public final class ScoreCalculator {
             int c = 0, w = 0, e = 0;
             BigDecimal points = BigDecimal.ZERO, maximum = BigDecimal.ZERO;
             for (ScoringItem item : group.getValue()) {
-                boolean answered = item.selectedOptionId() != null;
+                boolean answered = !item.selectedOptionIds().isEmpty();
                 if (!answered) e++; else if (item.correct()) c++; else w++;
                 BigDecimal itemPoints = !answered ? number(policy, "emptyPoints", BigDecimal.ZERO)
                         : policy.method().equals("OPTION_WEIGHT") ? item.selectedWeight()

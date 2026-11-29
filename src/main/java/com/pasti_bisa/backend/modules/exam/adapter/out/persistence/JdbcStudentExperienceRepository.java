@@ -97,15 +97,39 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
         for(var completed:days){if(!completed.equals(expected))break;streak++;expected=expected.minusDays(1);}
         int used=jdbc.query("SELECT used_count FROM quota_day WHERE user_id=(SELECT id FROM app_user WHERE email_canonical=:email) AND day_wib=:day",
                 new MapSqlParameterSource("email",email).addValue("day",day),(r,n)->r.getInt(1)).stream().findFirst().orElse(0);
+        var membership=membership(email,now);String tier=membership.tier();
+        var goal=jdbc.queryForObject("""
+            SELECT daily_target_questions,weekly_target_sessions FROM goal_configuration
+            WHERE membership_tier=:tier AND active ORDER BY version DESC LIMIT 1
+            """,new MapSqlParameterSource("tier",tier),(r,n)->new int[]{r.getInt(1),r.getInt(2)});
+        LocalDate weekStart=day.with(java.time.DayOfWeek.MONDAY),weekEnd=weekStart.plusDays(6);
+        var goalParams=new MapSqlParameterSource("email",email)
+            .addValue("dayStart",day.atStartOfDay(WIB).toOffsetDateTime()).addValue("dayEnd",day.plusDays(1).atStartOfDay(WIB).toOffsetDateTime())
+            .addValue("weekStart",weekStart.atStartOfDay(WIB).toOffsetDateTime()).addValue("weekEnd",weekEnd.plusDays(1).atStartOfDay(WIB).toOffsetDateTime());
+        int answered=jdbc.queryForObject("""
+            SELECT count(DISTINCT i.id) FROM answer ans JOIN attempt_item i ON i.id=ans.attempt_item_id
+            JOIN attempt a ON a.id=i.attempt_id JOIN app_user u ON u.id=a.user_id
+            WHERE u.email_canonical=:email AND ans.received_at>=:dayStart AND ans.received_at<:dayEnd
+            """,goalParams,Integer.class);
+        int weekly=jdbc.queryForObject("""
+            SELECT count(*) FROM attempt a JOIN app_user u ON u.id=a.user_id
+            WHERE u.email_canonical=:email AND a.status='COMPLETED' AND a.finalized_at>=:weekStart AND a.finalized_at<:weekEnd
+            """,goalParams,Integer.class);
+        var points=jdbc.query("""
+            SELECT b.balance,b.updated_at FROM points_balance b JOIN app_user u ON u.id=b.user_id WHERE u.email_canonical=:email
+            """,new MapSqlParameterSource("email",email),(r,n)->new PointsSummary(r.getInt(1),time(r,"updated_at"))).stream()
+            .findFirst().orElse(new PointsSummary(0,null));
         return new Dashboard(q.category(),q.mode(),totals.tryouts(),totals.practices(),totals.completed(),totals.elapsed(),streak,groups,
                 jdbc.query(ENTRY_COLUMNS+HISTORY+" ORDER BY a.started_at DESC,a.id DESC LIMIT 5",p,ENTRY),
-                new QuotaResponse(day,used,2,Math.max(0,2-used)),membership(email,now));
+                new QuotaResponse(day,used,membership.dailyTryoutLimit(),Math.max(0,membership.dailyTryoutLimit()-used)),membership,
+                new DailyGoal(goal[0],answered,answered>=goal[0]),new WeeklyGoal(goal[1],weekly,weekStart,weekEnd,weekly>=goal[1]),points,null);
     }
     @Override public Membership membership(String email,Instant now){
         var p=new MapSqlParameterSource("email",email).addValue("now",offset(now));
         var grants=jdbc.query("""
                 SELECT g.starts_at,g.ends_at,o.plan_id,o.plan_code_snapshot,p.name AS plan_name,o.months_snapshot,
-                o.amount_minor,o.currency,coalesce((o.benefits_snapshot->>'fullLeaderboard')::boolean,false) AS full_leaderboard
+                o.amount_minor,o.currency,coalesce((o.benefits_snapshot->>'fullLeaderboard')::boolean,false) AS full_leaderboard,
+                (SELECT daily_tryout_limit FROM quota_configuration WHERE membership_tier='PREMIUM') AS daily_limit
                 FROM entitlement_grant g JOIN purchase_order o ON o.id=g.order_id
                 JOIN plan p ON p.id=o.plan_id JOIN app_user u ON u.id=g.user_id LEFT JOIN subscription s ON s.id=g.subscription_id
                 WHERE u.email_canonical=:email AND o.user_id=g.user_id AND o.status='PAID' AND g.revoked_at IS NULL
@@ -114,8 +138,9 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
                 """,p,(r,n)->new Membership("PREMIUM",time(r,"starts_at"),time(r,"ends_at"),
                     new MembershipPlan(r.getObject("plan_id",UUID.class),r.getString("plan_code_snapshot"),r.getString("plan_name"),
                         r.getInt("months_snapshot"),r.getLong("amount_minor"),r.getString("currency")),
-                    new Benefits(r.getBoolean("full_leaderboard")),3,2));
-        return grants.stream().findFirst().orElseGet(()->new Membership("FREE",null,null,null,new Benefits(false),3,2));
+                    new Benefits(r.getBoolean("full_leaderboard")),3,r.getInt("daily_limit")));
+        int freeLimit=jdbc.queryForObject("SELECT daily_tryout_limit FROM quota_configuration WHERE membership_tier='FREE'",new MapSqlParameterSource(),Integer.class);
+        return grants.stream().findFirst().orElseGet(()->new Membership("FREE",null,null,null,new Benefits(false),3,freeLimit));
     }
     private static final RowMapper<Plan> PLAN=(r,n)->new Plan(r.getObject("id",UUID.class),r.getString("code"),r.getString("family_code"),
             r.getInt("revision"),r.getString("name"),r.getInt("months"),r.getLong("amount_minor"),r.getString("currency"),new Benefits(r.getBoolean("full_leaderboard")));
@@ -148,11 +173,27 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
             JOIN attempt ranked ON ranked.id=sr.attempt_id AND ranked.status='COMPLETED' AND ranked.terminal_reason IN ('SUBMITTED','TIMED_OUT')
             JOIN user_profile up ON up.user_id=le.user_id AND up.leaderboard_opt_in
             JOIN app_user u ON u.id=le.user_id AND u.status='ACTIVE'
-            LEFT JOIN target t ON t.id=up.target_id WHERE le.cohort_id=:id
+            LEFT JOIN target t ON t.id=up.target_id
+            LEFT JOIN LATERAL (
+              SELECT se.rank,se.total_score,sr.comparison_at FROM leaderboard_snapshot_entry se
+              JOIN leaderboard_snapshot_run sr ON sr.id=se.snapshot_run_id
+              WHERE sr.cohort_id=le.cohort_id AND se.user_id=le.user_id
+              ORDER BY sr.comparison_at DESC,sr.id DESC LIMIT 1
+            ) previous ON true
+            WHERE le.cohort_id=:id
             """;
-    private static final String RANK_COLUMNS="SELECT le.rank,le.display_name_snapshot,sr.total_score,t.kind,t.institution,t.program,u.email_canonical=:email AS current_user ";
+    private static final String RANK_COLUMNS="""
+            SELECT le.rank,le.display_name_snapshot,sr.total_score,t.kind,t.institution,t.program,
+              u.email_canonical=:email AS current_user,previous.rank AS previous_rank,
+              CASE WHEN previous.rank IS NULL THEN NULL ELSE previous.rank-le.rank END AS rank_delta,
+              previous.total_score AS previous_total_score,
+              CASE WHEN previous.total_score IS NULL THEN NULL ELSE sr.total_score-previous.total_score END AS score_delta,
+              previous.comparison_at
+            """;
     private static final RowMapper<RankingEntry> RANK=(r,n)->new RankingEntry(r.getInt("rank"),r.getString("display_name_snapshot"),r.getBigDecimal("total_score"),
-            r.getString("kind"),r.getString("institution"),r.getString("program"),r.getBoolean("current_user"));
+            r.getString("kind"),r.getString("institution"),r.getString("program"),r.getBoolean("current_user"),
+            r.getObject("previous_rank",Integer.class),r.getObject("rank_delta",Integer.class),r.getBigDecimal("previous_total_score"),
+            r.getBigDecimal("score_delta"),time(r,"comparison_at"));
     @Override public Rankings rankings(String email,UUID id,RankingQuery q,Instant now){
         var p=new MapSqlParameterSource("id",id).addValue("email",email).addValue("now",offset(now));
         var cohort=jdbc.queryForObject(COHORT_COLUMNS+COHORT_FROM+" AND h.id=:id",p,(r,n)->cohort(r,now));
@@ -174,7 +215,7 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
             .addValue("offset",q.offset()).addValue("limit",q.limit());}
     // Readiness uses the same latest published version and taxonomy filters as exam selection.
     private static final String TRYOUT_CTE="""
-            WITH cards AS (SELECT b.id,b.code,b.title,b.created_at,c.code AS category,e.id AS exam_type_id,e.name AS exam_type,
+            WITH cards AS (SELECT b.id,b.code,b.title,b.created_at,b.package_number,b.edition_year,b.description,c.code AS category,e.id AS exam_type_id,e.name AS exam_type,
             v.id AS version_id,v.duration_seconds,
             (SELECT coalesce(sum(s.item_count),0) FROM blueprint_section s WHERE s.blueprint_version_id=v.id)::int AS question_count,
             EXISTS(SELECT 1 FROM blueprint_section s WHERE s.blueprint_version_id=v.id)
@@ -191,6 +232,7 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
               AND a.terminal_reason IN ('SUBMITTED','TIMED_OUT') AND a.user_id=(SELECT id FROM app_user WHERE email_canonical=:email)
               ORDER BY sr.computed_at DESC,sr.id DESC LIMIT 1) latest ON true
             WHERE b.mode='TRYOUT' AND b.status IN ('ACTIVE','PUBLISHED')
+            AND b.source_question_set_id IS NULL
             AND (:category::varchar IS NULL OR c.code=:category) AND (:examType::uuid IS NULL OR e.id=:examType)
             AND (:subtest::uuid IS NULL OR EXISTS(SELECT 1 FROM blueprint_section s WHERE s.blueprint_version_id=v.id AND s.subtest_id=:subtest))
             AND (:search::varchar IS NULL OR position(lower(:search) IN lower(b.title||' '||b.code))>0))
@@ -200,13 +242,14 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
         return new PageResponse<>(jdbc.query(TRYOUT_CTE+"SELECT *"+filter+("TITLE".equals(q.sort())?" ORDER BY title,id":" ORDER BY created_at DESC,id")+" LIMIT :limit OFFSET :offset",p,
             (r,n)->new TryoutCard(r.getObject("id",UUID.class),r.getString("code"),r.getString("title"),r.getString("category"),
                 r.getObject("exam_type_id",UUID.class),r.getString("exam_type"),r.getObject("version_id",UUID.class),r.getInt("duration_seconds"),
-                r.getInt("question_count"),r.getBoolean("ready"),r.getLong("attempt_count"),r.getBigDecimal("total_score"),time(r,"computed_at"))),
+                r.getInt("question_count"),r.getBoolean("ready"),r.getLong("attempt_count"),r.getBigDecimal("total_score"),time(r,"computed_at"),
+                r.getObject("package_number",Integer.class),r.getObject("edition_year",Integer.class),r.getString("description"))),
             jdbc.queryForObject(TRYOUT_CTE+"SELECT count(*)"+filter,p,Long.class),q.offset(),q.limit());
     }
     private static final String TOPIC_CTE="""
             WITH cards AS (SELECT t.id,t.name AS topic,s.id AS subtest_id,s.code AS subtest_code,s.name AS subtest,
             e.id AS exam_type_id,e.name AS exam_type,c.code AS category,
-            (SELECT count(*) FROM published_question_pool p WHERE p.topic_id=t.id) AS question_count
+            (SELECT count(*) FROM published_question_pool p WHERE p.topic_id=t.id AND question_usage_allowed(p.question_id,'PRACTICE')) AS question_count
             FROM topic t JOIN subtest s ON s.id=t.subtest_id AND s.active JOIN exam_type e ON e.id=s.exam_type_id AND e.active
             JOIN exam_category c ON c.id=e.category_id AND c.active WHERE t.active
             AND (:category::varchar IS NULL OR c.code=:category) AND (:examType::uuid IS NULL OR e.id=:examType)

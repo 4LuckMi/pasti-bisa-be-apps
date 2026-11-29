@@ -20,7 +20,8 @@ import com.pasti_bisa.backend.shared.web.ApiRequestLoggingFilter;
 @PreAuthorize("hasRole('PLATFORM_ADMIN')")
 public class CatalogManagementController {
     private final CatalogManagementService service;
-    public CatalogManagementController(CatalogManagementService service) { this.service=service; }
+    private final com.pasti_bisa.backend.modules.administration.application.AdminCatalogMutationService mutations;
+    public CatalogManagementController(CatalogManagementService service,com.pasti_bisa.backend.modules.administration.application.AdminCatalogMutationService mutations) { this.service=service;this.mutations=mutations; }
     private String rid(HttpServletRequest r) { return ApiRequestLoggingFilter.requestId(r); }
     @GetMapping("/taxonomy") public TaxonomyTree taxonomy() { return service.taxonomy(); }
     @PostMapping("/categories") @ResponseStatus(HttpStatus.CREATED) public TaxonomyItem createCategory(Authentication a,@Valid @RequestBody CategoryRequest b,HttpServletRequest r) { return service.category(a.getName(),null,b,rid(r)); }
@@ -40,9 +41,12 @@ public class CatalogManagementController {
     @PostMapping("/scoring-policies") @ResponseStatus(HttpStatus.CREATED) public PolicyResponse policy(Authentication a,@Valid @RequestBody PolicyRequest b,HttpServletRequest r) { return service.policy(a.getName(),b,rid(r)); }
     @GetMapping("/blueprints") public PageResponse<BlueprintResponse> blueprints(@Valid @ParameterObject @ModelAttribute ListQuery q) { return service.blueprints(q); }
     @GetMapping("/blueprints/{id}") public BlueprintDetail blueprint(@PathVariable UUID id) { return service.blueprint(id); }
-    @PostMapping("/blueprints") @ResponseStatus(HttpStatus.CREATED) public BlueprintResponse createBlueprint(Authentication a,@Valid @RequestBody BlueprintRequest b,HttpServletRequest r) { return service.createBlueprint(a.getName(),b,rid(r)); }
-    @PostMapping("/blueprints/{id}/versions") @ResponseStatus(HttpStatus.CREATED) public BlueprintVersion version(Authentication a,@PathVariable UUID id,@Valid @RequestBody BlueprintVersionRequest b,HttpServletRequest r) { return service.version(a.getName(),id,b,rid(r)); }
+    @PostMapping("/blueprints/{id}/preview-readiness") public CompositionPreview preview(@PathVariable UUID id,@Valid @RequestBody PreviewRequest body){return service.preview(id,body);}
+    @GetMapping("/blueprints/{id}/visibility") public BlueprintVisibility visibility(@PathVariable UUID id){return service.visibility(id);}
+    @PostMapping("/blueprints") @ResponseStatus(HttpStatus.CREATED) public BlueprintResponse createBlueprint(Authentication a,@Valid @RequestBody BlueprintRequest b,HttpServletRequest r,@RequestHeader(value="Idempotency-Key",required=false) String key) { return mutations.create(a.getName(),b,rid(r),key); }
+    @PostMapping("/blueprints/{id}/versions") @ResponseStatus(HttpStatus.CREATED) public BlueprintVersion version(Authentication a,@PathVariable UUID id,@Valid @RequestBody BlueprintVersionRequest b,HttpServletRequest r,@RequestHeader(value="Idempotency-Key",required=false) String key) { return mutations.version(a.getName(),id,b,rid(r),key); }
     @GetMapping("/blueprints/{id}/versions/{versionId}/readiness") public BlueprintVersion readiness(@PathVariable UUID id,@PathVariable UUID versionId) { return service.readiness(id,versionId); }
     @PostMapping("/blueprints/{id}/versions/{versionId}/publish") public BlueprintDetail publish(Authentication a,@PathVariable UUID id,@PathVariable UUID versionId,@Valid @RequestBody PublishRequest b,HttpServletRequest r) { return service.publish(a.getName(),id,versionId,b,rid(r)); }
     @PatchMapping("/blueprints/{id}/status") public BlueprintDetail status(Authentication a,@PathVariable UUID id,@Valid @RequestBody BlueprintStatusRequest b,HttpServletRequest r) { return service.status(a.getName(),id,b,rid(r)); }
+    @PatchMapping("/blueprints/{id}/metadata") public BlueprintResponse metadata(Authentication a,@PathVariable UUID id,@Valid @RequestBody BlueprintMetadataRequest b,HttpServletRequest r) { return service.metadata(a.getName(),id,b,rid(r)); }
 }

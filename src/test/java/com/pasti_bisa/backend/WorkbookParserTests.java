@@ -44,11 +44,11 @@ class WorkbookParserTests {
         assertThatThrownBy(()->parser.parse(file("badHeader"),mappings)).isInstanceOf(BusinessException.class);
         assertThatThrownBy(()->parser.parse(file("hidden"),mappings)).isInstanceOf(BusinessException.class);
     }
-    @Test void oversizedExpandedZipAndMacrosAreRejectedBeforePoiLoadsWorkbook()throws Exception{
+    @Test void oversizedExpandedZipAndInvalidMacroPackagesAreRejected()throws Exception{
         Path path=directory.resolve("expanded.xlsx");
         try(var zip=new ZipOutputStream(Files.newOutputStream(path))){zip.putNextEntry(new ZipEntry("large.xml"));for(int n=0;n<17;n++)zip.write(new byte[1024*1024]);zip.closeEntry();}
         assertThatThrownBy(()->parser.parse(path,List.of())).isInstanceOf(BusinessException.class).extracting(e->((BusinessException)e).code()).isEqualTo("WORKBOOK_LIMIT");
         Path macro=directory.resolve("macro.xlsx");try(var zip=new ZipOutputStream(Files.newOutputStream(macro))){zip.putNextEntry(new ZipEntry("xl/vbaProject.bin"));zip.write(1);zip.closeEntry();}
-        assertThatThrownBy(()->parser.parse(macro,List.of())).isInstanceOf(BusinessException.class).extracting(e->((BusinessException)e).code()).isEqualTo("UNSUPPORTED_WORKBOOK");
+        assertThatThrownBy(()->parser.parse(macro,List.of())).isInstanceOf(BusinessException.class).extracting(e->((BusinessException)e).code()).isEqualTo("INVALID_WORKBOOK");
     }
 }

@@ -18,6 +18,8 @@ public interface WorkbookRepository {
     WorkbookWork work(UUID id);
     void extracted(WorkbookWork work,List<ParsedSheet> sheets);
     void failed(UUID id,String code);
+    List<ExcelCandidate> candidatesByIds(UUID batch,List<UUID> ids);
+    KeyRefreshReport refreshAnswerKeys(UUID actor,UUID batch,List<ParsedSheet> parsed,String reason);
     PageResponse<ExcelCandidate> candidates(UUID id,UUID sheetId,int offset,int limit);
     ExcelCandidate correct(UUID actor,UUID batch,UUID candidate,CandidateCorrection body);
     List<QuestionResponse> save(UUID actor,UUID batch,SaveWorkbookCandidates body);

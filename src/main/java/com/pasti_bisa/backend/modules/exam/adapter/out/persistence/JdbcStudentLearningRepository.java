@@ -40,6 +40,7 @@ public class JdbcStudentLearningRepository implements StudentLearningRepository 
                     ORDER BY score.computed_at DESC LIMIT 1
                 ) latest ON TRUE
                 WHERE blueprint.mode = 'TRYOUT' AND blueprint.status IN ('ACTIVE', 'PUBLISHED')
+                  AND blueprint.source_question_set_id IS NULL
                   AND exam_type.active AND category.active
                   AND (CAST(:category AS varchar) IS NULL OR upper(category.code) = upper(:category))
                 ORDER BY blueprint.created_at DESC
@@ -59,7 +60,7 @@ public class JdbcStudentLearningRepository implements StudentLearningRepository 
                 JOIN subtest ON subtest.id = topic.subtest_id
                 JOIN exam_type ON exam_type.id = subtest.exam_type_id
                 JOIN exam_category category ON category.id = exam_type.category_id
-                LEFT JOIN published_question_pool pool ON pool.topic_id=topic.id
+                LEFT JOIN published_question_pool pool ON pool.topic_id=topic.id AND question_usage_allowed(pool.question_id,'PRACTICE')
                 WHERE topic.active AND subtest.active AND exam_type.active AND category.active
                   AND (CAST(:category AS varchar) IS NULL OR upper(category.code) = upper(:category))
                 GROUP BY topic.id, subtest.code, subtest.name, category.code
@@ -73,7 +74,7 @@ public class JdbcStudentLearningRepository implements StudentLearningRepository 
         return jdbc.queryForObject("""
                 SELECT t.id,t.name AS topic,s.id AS subtest_id,s.code AS subtest_code,s.name AS subtest,
                        e.id AS exam_type_id,e.name AS exam_type,c.code AS category,
-                       (SELECT COUNT(*) FROM published_question_pool p WHERE p.topic_id=t.id) AS question_count
+                       (SELECT COUNT(*) FROM published_question_pool p WHERE p.topic_id=t.id AND question_usage_allowed(p.question_id,'PRACTICE')) AS question_count
                 FROM topic t JOIN subtest s ON s.id=t.subtest_id JOIN exam_type e ON e.id=s.exam_type_id
                 JOIN exam_category c ON c.id=e.category_id WHERE t.id=:id AND t.active AND s.active AND e.active AND c.active
                 """,new MapSqlParameterSource("id",id),(rs,row)->{

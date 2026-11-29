@@ -8,6 +8,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Objects;
+import java.util.HashSet;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -139,6 +141,23 @@ public class JdbcExamRepository implements ExamRepository {
         return jdbc.query("SELECT used_count FROM quota_day WHERE user_id=:id AND day_wib=:day",p("id",userId).addValue("day",day),
                 (rs,row)->rs.getInt(1)).stream().findFirst().orElse(0);
     }
+    @Override public int dailyQuotaLimit(UUID userId,Instant now){
+        return jdbc.queryForObject("""
+            SELECT q.daily_tryout_limit FROM quota_configuration q WHERE q.membership_tier=CASE WHEN EXISTS(
+              SELECT 1 FROM entitlement_grant g LEFT JOIN subscription s ON s.id=g.subscription_id
+              JOIN purchase_order o ON o.id=g.order_id
+              WHERE g.user_id=:user AND o.status='PAID' AND g.revoked_at IS NULL AND g.starts_at<=:now AND g.ends_at>:now
+                AND (g.subscription_id IS NULL OR s.status='ACTIVE')) THEN 'PREMIUM' ELSE 'FREE' END
+            """,p("user",userId).addValue("now",java.sql.Timestamp.from(now)),Integer.class);
+    }
+    @Override public boolean consumeBonusQuota(UUID userId,String mode,Instant now){
+        var grants=jdbc.query("""
+            SELECT id FROM quota_grant WHERE user_id=:user AND mode=:mode AND used_count<granted_count
+              AND (expires_at IS NULL OR expires_at>:now) ORDER BY expires_at NULLS LAST,id FOR UPDATE SKIP LOCKED LIMIT 1
+            """,p("user",userId).addValue("mode",mode).addValue("now",java.sql.Timestamp.from(now)),(r,n)->r.getObject(1,UUID.class));
+        if(grants.isEmpty())return false;
+        jdbc.update("UPDATE quota_grant SET used_count=used_count+1 WHERE id=:id",p("id",grants.getFirst()));return true;
+    }
     @Override public void insertAttempt(UUID id,UUID userId,Blueprint b,String mode,String key,String hash,Instant now,Instant deadline) {
         jdbc.update("""
                 INSERT INTO attempt(id,user_id,blueprint_version_id,mode,status,idempotency_key,request_hash,started_at,deadline_at)
@@ -160,7 +179,7 @@ public class JdbcExamRepository implements ExamRepository {
     }
     @Override public List<Navigation> navigation(UUID id) {
         return jdbc.query("""
-                SELECT item.position, answer.selected_option_id IS NOT NULL AS answered, COALESCE(answer.flagged,false) AS flagged,
+                SELECT item.position, EXISTS(SELECT 1 FROM answer_selection sel WHERE sel.attempt_item_id=item.id) AS answered, COALESCE(answer.flagged,false) AS flagged,
                        COALESCE(answer.revision,0) AS revision FROM attempt_item item LEFT JOIN answer ON answer.attempt_item_id=item.id
                 WHERE item.attempt_id=:id ORDER BY item.position
                 """,p("id",id),(rs,row)->new Navigation(rs.getInt("position"),rs.getBoolean("answered"),rs.getBoolean("flagged"),rs.getInt("revision")));
@@ -183,14 +202,16 @@ public class JdbcExamRepository implements ExamRepository {
         return new CourseContext(context.title(),context.category(),context.examType(),context.topicId(),context.topicName(),sections);
     }
     @Override public AnswerResponse saveAnswer(UUID attemptId,int position,AnswerRequest answer,Instant now) {
-        var params=p("id",attemptId).addValue("position",position).addValue("optionId",answer.selectedOptionId())
-                .addValue("flagged",answer.flagged()).addValue("revision",answer.expectedRevision());
-        UUID itemId=jdbc.queryForObject("SELECT id FROM attempt_item WHERE attempt_id=:id AND position=:position",params,UUID.class);
-        params.addValue("itemId",itemId);
-        if(answer.selectedOptionId()!=null && !Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM question_option o JOIN attempt_item i ON i.question_version_id=o.question_version_id
-                               WHERE i.id=:itemId AND o.id=:optionId)
-                """,params,Boolean.class))) throw new BusinessException(400,"INVALID_OPTION","Option does not belong to this question");
+        if(answer.selectedOptionId()!=null&&answer.selectedOptionIds()!=null)throw new BusinessException(400,"AMBIGUOUS_SELECTION","Send selectedOptionId or selectedOptionIds, not both");
+        var choices=answer.selectedOptionIds()!=null?answer.selectedOptionIds():answer.selectedOptionId()==null?List.<UUID>of():List.of(answer.selectedOptionId());
+        if(choices.size()>5||choices.stream().anyMatch(Objects::isNull)||new HashSet<>(choices).size()!=choices.size())throw new BusinessException(400,"INVALID_SELECTION","Use up to five unique option IDs");
+        choices=choices.stream().sorted().toList();
+        var params=p("id",attemptId).addValue("position",position).addValue("flagged",answer.flagged()).addValue("revision",answer.expectedRevision());
+        UUID itemId=jdbc.queryForObject("SELECT id FROM attempt_item WHERE attempt_id=:id AND position=:position",params,UUID.class);params.addValue("itemId",itemId);
+        String kind=jdbc.queryForObject("SELECT v.answer_type FROM attempt_item i JOIN question_version v ON v.id=i.question_version_id WHERE i.id=:itemId",params,String.class);
+        if(kind.equals("SINGLE_CHOICE")&&choices.size()>1)throw new BusinessException(400,"INVALID_SELECTION","Single-choice questions accept at most one option");
+        for(UUID choice:choices)if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM question_option o JOIN attempt_item i ON i.question_version_id=o.question_version_id WHERE i.id=:itemId AND o.id=:optionId)",params.addValue("optionId",choice),Boolean.class)))throw new BusinessException(400,"INVALID_OPTION","Option does not belong to this snapshot question");
+        UUID legacy=kind.equals("SINGLE_CHOICE")&&!choices.isEmpty()?choices.getFirst():null;params.addValue("optionId",legacy);
         int changed=jdbc.update("""
                 INSERT INTO answer(attempt_item_id,selected_option_id,flagged,revision)
                 SELECT :itemId,:optionId,:flagged,1 WHERE :revision=0
@@ -203,7 +224,9 @@ public class JdbcExamRepository implements ExamRepository {
                 WHERE attempt_item_id=:itemId AND revision=:revision
                 """,params);
         if(changed!=1) throw new BusinessException(409,"REVISION_CONFLICT","Fetch the latest question before saving again");
-        return new AnswerResponse(position,answer.selectedOptionId(),answer.flagged(),answer.expectedRevision()+1,now);
+        jdbc.update("DELETE FROM answer_selection WHERE attempt_item_id=:itemId",params);
+        for(UUID choice:choices)jdbc.update("INSERT INTO answer_selection(attempt_item_id,option_id) VALUES(:itemId,:choice)",params.addValue("choice",choice));
+        return new AnswerResponse(position,legacy,answer.flagged(),answer.expectedRevision()+1,now,choices);
     }
     @Override public void finalizeAttempt(UUID id,String reason,Instant now) {
         jdbc.update("UPDATE attempt SET status='FINALIZING',terminal_reason=:reason,finalized_at=:now WHERE id=:id AND status='IN_PROGRESS'",
@@ -226,14 +249,15 @@ public class JdbcExamRepository implements ExamRepository {
     }
     @Override public List<ScoringItem> scoringItems(UUID id) {
         return jdbc.query("""
-                SELECT q.subtest_id, a.selected_option_id, COALESCE(o.correct_key,false) AS correct,
+                SELECT q.subtest_id, (SELECT option_id FROM answer_selection WHERE attempt_item_id=i.id ORDER BY option_id LIMIT 1) AS selected_option_id, answer_matches_key(i.id) AS correct,
                        COALESCE(o.score_weight,0) AS selected_weight,
-                       (SELECT max(score_weight) FROM question_option WHERE question_version_id=i.question_version_id) AS max_weight
+                       (SELECT max(score_weight) FROM question_option WHERE question_version_id=i.question_version_id) AS max_weight,
+                       ARRAY(SELECT option_id FROM answer_selection WHERE attempt_item_id=i.id ORDER BY option_id) AS selected_ids
                 FROM attempt_item i JOIN question q ON q.id=i.question_id
                 LEFT JOIN answer a ON a.attempt_item_id=i.id LEFT JOIN question_option o ON o.id=a.selected_option_id
                 WHERE i.attempt_id=:id ORDER BY i.position
                 """,p("id",id),(rs,row)->new ScoringItem(rs.getObject("subtest_id",UUID.class),rs.getObject("selected_option_id",UUID.class),
-                    rs.getBoolean("correct"),rs.getBigDecimal("selected_weight"),rs.getBigDecimal("max_weight")));
+                    rs.getBoolean("correct"),rs.getBigDecimal("selected_weight"),rs.getBigDecimal("max_weight"),java.util.Arrays.stream((Object[])rs.getArray("selected_ids").getArray()).map(UUID.class::cast).toList()));
     }
     @Override public void saveScore(Attempt attempt,ScorePolicy policy,Calculation score) {
         var details=json.createObjectNode().put("label","Indeks latihan PastiSiap; bukan skor resmi")
