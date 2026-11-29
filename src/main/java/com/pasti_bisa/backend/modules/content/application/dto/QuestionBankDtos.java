@@ -10,7 +10,7 @@ import com.pasti_bisa.backend.modules.content.application.dto.ContentDtos.*;
 public final class QuestionBankDtos {
     private QuestionBankDtos() {}
     public record BankQuery(@Size(max=180) String search,UUID categoryId,UUID examTypeId,UUID subtestId,UUID topicId,
-            @Min(1900) @Max(2200) Integer sourceYear,@Pattern(regexp="DRAFT|PUBLISHED|ARCHIVED") String status,
+            @Min(1900) @Max(2200) Integer sourceYear,@Pattern(regexp="DRAFT|PUBLISHED|UNPUBLISHED|ARCHIVED") String status,
             UUID batchId,@Min(0) Integer offset,@Min(1) @Max(100) Integer limit) {
         public BankQuery { if(offset==null) offset=0;if(limit==null) limit=10; }
     }

@@ -18,23 +18,25 @@ public class JdbcQuestionBankRepository implements QuestionBankRepository {
     private final NamedParameterJdbcTemplate jdbc;
     private final ContentRepository content;
     private final JsonMapper json;
-    public JdbcQuestionBankRepository(NamedParameterJdbcTemplate jdbc,ContentRepository content,JsonMapper json) { this.jdbc=jdbc;this.content=content;this.json=json; }
+    private final QuestionImageRepository imageFiles;
+    public JdbcQuestionBankRepository(NamedParameterJdbcTemplate jdbc,ContentRepository content,JsonMapper json,QuestionImageRepository imageFiles) { this.jdbc=jdbc;this.content=content;this.json=json;this.imageFiles=imageFiles; }
     private MapSqlParameterSource p(String key,Object value) { return new MapSqlParameterSource(key,value); }
     private static final String BANK_FROM="""
         FROM question q JOIN subtest s ON s.id=q.subtest_id JOIN exam_type e ON e.id=s.exam_type_id JOIN exam_category c ON c.id=e.category_id
         LEFT JOIN topic t ON t.id=q.topic_id LEFT JOIN import_candidate candidate ON candidate.id=q.candidate_id
         JOIN LATERAL(SELECT * FROM question_version WHERE question_id=q.id ORDER BY version DESC LIMIT 1) v ON true
-        WHERE (:category::uuid IS NULL OR c.id=:category) AND (:type::uuid IS NULL OR e.id=:type)
+        WHERE e.code<>'DEMO' AND (:category::uuid IS NULL OR c.id=:category) AND (:type::uuid IS NULL OR e.id=:type)
           AND (:subtest::uuid IS NULL OR s.id=:subtest) AND (:topic::uuid IS NULL OR t.id=:topic)
-          AND (:year::int IS NULL OR v.source_year=:year) AND (:batch::uuid IS NULL OR candidate.batch_id=:batch)
-          AND ((:status::varchar IS NULL AND q.archived_at IS NULL) OR (:status='ARCHIVED' AND q.archived_at IS NOT NULL) OR (v.status=:status AND q.archived_at IS NULL))
+          AND (:year::int IS NULL OR v.source_year=:year) AND (:batch::uuid IS NULL OR EXISTS(
+            SELECT 1 FROM staff_upload_question linked WHERE linked.batch_id=:batch AND linked.question_id=q.id))
+          AND ((:status::varchar IS NULL AND q.archived_at IS NULL) OR (:status='ARCHIVED' AND q.archived_at IS NOT NULL) OR (:status='UNPUBLISHED' AND q.withdrawn_at IS NOT NULL AND q.archived_at IS NULL) OR (v.status=:status AND q.archived_at IS NULL AND q.withdrawn_at IS NULL))
           AND (:search::varchar IS NULL OR q.code ILIKE '%'||:search||'%' OR v.stem->>'text' ILIKE '%'||:search||'%' OR v.source_title ILIKE '%'||:search||'%')
         """;
     @Override public PageResponse<QuestionSummary> search(BankQuery q) {
         var params=p("category",q.categoryId()).addValue("type",q.examTypeId()).addValue("subtest",q.subtestId()).addValue("topic",q.topicId()).addValue("year",q.sourceYear()).addValue("batch",q.batchId()).addValue("status",q.status()).addValue("search",q.search()).addValue("offset",q.offset()).addValue("limit",q.limit());
         var items=jdbc.query("""
-            SELECT q.id,q.code,v.id AS version_id,v.version,CASE WHEN q.archived_at IS NOT NULL THEN 'ARCHIVED' ELSE v.status END AS state,
-              v.editor_revision,c.code AS category,e.name AS type,s.name AS subtest,t.name AS topic,v.source_year,v.source_title,left(v.stem->>'text',160) AS preview,candidate.batch_id
+            SELECT q.id,q.code,v.id AS version_id,v.version,CASE WHEN q.archived_at IS NOT NULL THEN 'ARCHIVED' WHEN q.withdrawn_at IS NOT NULL THEN 'UNPUBLISHED' ELSE v.status END AS state,
+              v.editor_revision,c.code AS category,e.name AS type,s.name AS subtest,t.name AS topic,v.source_year,v.source_title,left(v.stem->>'text',160) AS preview,coalesce(:batch::uuid,candidate.batch_id) AS batch_id
             """+BANK_FROM+" ORDER BY q.created_at DESC,q.id DESC LIMIT :limit OFFSET :offset",params,(rs,row)->new QuestionSummary(rs.getObject("id",UUID.class),rs.getString("code"),rs.getObject("version_id",UUID.class),rs.getInt("version"),rs.getString("state"),rs.getLong("editor_revision"),rs.getString("category"),rs.getString("type"),rs.getString("subtest"),rs.getString("topic"),rs.getObject("source_year",Integer.class),rs.getString("source_title"),rs.getString("preview"),rs.getObject("batch_id",UUID.class)));
         return new PageResponse<>(items,jdbc.queryForObject("SELECT count(*) "+BANK_FROM,params,Long.class),q.offset(),q.limit());
     }
@@ -53,7 +55,7 @@ public class JdbcQuestionBankRepository implements QuestionBankRepository {
         if(!current.question().versionId().equals(body.expectedVersionId()) || current.revision()!=body.expectedRevision()) throw new BusinessException(409,"REVISION_CONFLICT","Draft changed; reload before saving");
         var params=p("id",body.expectedVersionId()).addValue("stem",json.writeValueAsString(json.createObjectNode().put("text",body.content().stemText())))
             .addValue("explanation",body.content().explanation()).addValue("shuffle",body.content().shuffleAllowed());
-        jdbc.update("UPDATE question_version SET stem=:stem::jsonb,explanation=:explanation,shuffle_allowed=:shuffle,editor_revision=editor_revision+1 WHERE id=:id",params);
+        jdbc.update("UPDATE question_version SET stem=:stem::jsonb,explanation=:explanation,shuffle_allowed=:shuffle,answer_type=:answerType,editor_revision=editor_revision+1 WHERE id=:id",params.addValue("answerType",body.content().answerType()));
         jdbc.update("DELETE FROM question_option WHERE question_version_id=:id",params);
         int position=1;for(var option:body.content().options()) {
             jdbc.update("""
@@ -62,10 +64,11 @@ public class JdbcQuestionBankRepository implements QuestionBankRepository {
                 """,p("version",body.expectedVersionId()).addValue("code",option.code()).addValue("content",json.writeValueAsString(json.createObjectNode().put("text",option.text())))
                     .addValue("position",position++).addValue("correct",option.correct()).addValue("weight",option.weight()));
         }
+        imageFiles.bind(body.expectedVersionId(),body.content().images());
         return draft(id);
     }
     private static final String IMPORT_FROM="""
-        FROM import_batch b JOIN stored_file f ON f.id=b.file_id WHERE (:subtest::uuid IS NULL OR b.subtest_id=:subtest)
+        FROM import_batch b JOIN stored_file f ON f.id=b.file_id WHERE b.deleted_at IS NULL AND (:subtest::uuid IS NULL OR b.subtest_id=:subtest)
           AND (:uploader::uuid IS NULL OR b.uploader_id=:uploader) AND (:status::varchar IS NULL OR b.status=:status)
           AND (:search::varchar IS NULL OR f.original_name ILIKE '%'||:search||'%' OR b.source_title ILIKE '%'||:search||'%' OR b.id::text=:search)
         """;
@@ -75,20 +78,26 @@ public class JdbcQuestionBankRepository implements QuestionBankRepository {
             (rs,row)->new ImportSummary(content.importById(rs.getObject("id",UUID.class)),rs.getString("original_name"),rs.getObject("uploader_id",UUID.class)));
         return new PageResponse<>(items,jdbc.queryForObject("SELECT count(*) "+IMPORT_FROM,params,Long.class),q.offset(),q.limit());
     }
-    @Override public ImportResponse retry(UUID actor,UUID id) {
-        var job=jdbc.queryForObject("SELECT id,status FROM job WHERE type='IMPORT_PDF' AND dedup_key=:key FOR UPDATE",p("key","import:"+id),
+    @Override public ImportResponse retry(UUID actor,UUID id) { ImportBatchGuard.active(jdbc,id,true);
+        jdbc.queryForObject("SELECT id FROM import_batch WHERE id=:id FOR UPDATE",p("id",id),UUID.class);
+        if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT input_format='XLSX' FROM import_batch WHERE id=:id",p("id",id),Boolean.class))){
+            if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT status='FAILED' AND error_code='WORKBOOK_EXTRACTION_FAILED' AND NOT EXISTS(SELECT 1 FROM import_candidate c WHERE c.batch_id=import_batch.id) FROM import_batch WHERE id=:id",p("id",id),Boolean.class)))
+                throw new BusinessException(409,"UPLOAD_AGAIN_REQUIRED","Only transient failed workbooks without review candidates can be retried");
+        }
+        var job=jdbc.queryForObject("SELECT id,status FROM job WHERE type IN ('IMPORT_PDF','IMPORT_XLSX') AND dedup_key=:key FOR UPDATE",p("key","import:"+id),
             (rs,row)->new JobState(rs.getObject("id",UUID.class),rs.getString("status")));
         if(!job.status().equals("FAILED")) throw new BusinessException(409,"JOB_NOT_RETRYABLE","Wait for automatic retries; only exhausted failed jobs can be manually retried");
         jdbc.update("UPDATE job SET status='QUEUED',retry_count=0,last_error=NULL,lease_until=NULL,lease_token=NULL,lease_owner=NULL,run_after=now() WHERE id=:id",p("id",job.id()));
-        jdbc.update("UPDATE import_batch SET status='QUEUED',error_code=NULL,updated_at=now() WHERE id=:id",p("id",id));return content.importById(id);
+        jdbc.update("UPDATE import_batch SET status='QUEUED',error_code=NULL,updated_at=now() WHERE id=:id",p("id",id));
+        jdbc.update("UPDATE import_sheet SET status='QUEUED' WHERE batch_id=:id AND status='FAILED'",p("id",id));return content.importById(id);
     }
     private record JobState(UUID id,String status) {}
     @Override public StaffDashboard dashboard() {
         return jdbc.queryForObject("""
-            SELECT (SELECT count(*) FROM question q WHERE q.archived_at IS NULL AND EXISTS(SELECT 1 FROM question_version v WHERE v.question_id=q.id AND v.status='PUBLISHED')) AS published,
-              (SELECT count(*) FROM question q JOIN LATERAL(SELECT status FROM question_version WHERE question_id=q.id ORDER BY version DESC LIMIT 1) v ON true WHERE q.archived_at IS NULL AND v.status='DRAFT') AS draft,
-              (SELECT count(*) FROM question WHERE archived_at IS NOT NULL) AS archived,(SELECT count(*) FROM import_batch) AS imports,
-              (SELECT count(*) FROM import_batch WHERE status='NEEDS_INPUT') AS needs_input,(SELECT count(*) FROM import_batch WHERE status='FAILED') AS failed
+            SELECT (SELECT count(*) FROM published_question_pool p JOIN subtest s ON s.id=p.subtest_id JOIN exam_type e ON e.id=s.exam_type_id WHERE e.code<>'DEMO') AS published,
+              (SELECT count(*) FROM question q JOIN subtest s ON s.id=q.subtest_id JOIN exam_type e ON e.id=s.exam_type_id JOIN LATERAL(SELECT status FROM question_version WHERE question_id=q.id ORDER BY version DESC LIMIT 1) v ON true WHERE e.code<>'DEMO' AND q.archived_at IS NULL AND v.status='DRAFT') AS draft,
+              (SELECT count(*) FROM question q JOIN subtest s ON s.id=q.subtest_id JOIN exam_type e ON e.id=s.exam_type_id WHERE e.code<>'DEMO' AND q.archived_at IS NOT NULL) AS archived,(SELECT count(*) FROM import_batch WHERE deleted_at IS NULL) AS imports,
+              (SELECT count(*) FROM import_batch WHERE deleted_at IS NULL AND status='NEEDS_INPUT') AS needs_input,(SELECT count(*) FROM import_batch WHERE deleted_at IS NULL AND status='FAILED') AS failed
             """,new MapSqlParameterSource(),(rs,row)->new StaffDashboard(rs.getLong("published"),rs.getLong("draft"),rs.getLong("archived"),rs.getLong("imports"),rs.getLong("needs_input"),rs.getLong("failed")));
     }
     @Override public PageResponse<ContentAudit> audit(int offset,int limit) {
@@ -98,15 +107,13 @@ public class JdbcQuestionBankRepository implements QuestionBankRepository {
     }
     private static final String REQUIREMENTS_FROM="""
         FROM blueprint b JOIN blueprint_version v ON v.blueprint_id=b.id JOIN blueprint_section s ON s.blueprint_version_id=v.id
-        JOIN subtest t ON t.id=s.subtest_id WHERE b.mode='TRYOUT' AND b.status<>'ARCHIVED'
+        JOIN subtest t ON t.id=s.subtest_id WHERE b.mode='TRYOUT' AND NOT b.demo AND b.status<>'ARCHIVED'
         AND v.version=(SELECT max(version) FROM blueprint_version WHERE blueprint_id=b.id)
         """;
     @Override public PageResponse<PoolRequirement> requirements(int offset,int limit) {
         var items=jdbc.query("""
             SELECT b.id,b.title,v.id AS version_id,v.version,s.position,s.subtest_id,t.name,s.item_count,
-              (SELECT count(*) FROM question q JOIN LATERAL(SELECT source_year FROM question_version WHERE question_id=q.id AND status='PUBLISHED' ORDER BY version DESC LIMIT 1) qv ON true
-               WHERE q.subtest_id=s.subtest_id AND q.archived_at IS NULL AND (s.filters->>'topicId' IS NULL OR q.topic_id=(s.filters->>'topicId')::uuid)
-                 AND (s.filters->>'sourceYear' IS NULL OR qv.source_year=(s.filters->>'sourceYear')::int)) AS available
+              question_section_available(s.id) AS available
             """+REQUIREMENTS_FROM+" ORDER BY b.id,s.position LIMIT :limit OFFSET :offset",p("limit",limit).addValue("offset",offset),
             (rs,row)->new PoolRequirement(rs.getObject("id",UUID.class),rs.getString("title"),rs.getObject("version_id",UUID.class),rs.getInt("version"),rs.getInt("position"),rs.getObject("subtest_id",UUID.class),rs.getString("name"),rs.getInt("item_count"),rs.getLong("available")));
         return new PageResponse<>(items,jdbc.queryForObject("SELECT count(*) "+REQUIREMENTS_FROM,new MapSqlParameterSource(),Long.class),offset,limit);

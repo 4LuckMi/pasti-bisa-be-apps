@@ -24,7 +24,7 @@ public final class AttemptQuestionDtos {
             int revision,
             Boolean correct,
             String explanation,
-            QuestionScope scope) {}
+            QuestionScope scope,List<QuestionImageResponse> images,String answerType,List<String> selectedOptionIds) {}
 
     // Database projections stay internal; services control which fields reach the response.
     public record QuestionRow(
@@ -37,8 +37,12 @@ public final class AttemptQuestionDtos {
             int revision,
             boolean finalized,
             String explanation,
-            QuestionScope scope) {}
+            QuestionScope scope,String answerType,List<UUID> selectedOptionIds) {
+        public QuestionRow(UUID versionId,int position,JsonNode stem,JsonNode optionOrder,UUID selectedOptionId,boolean flagged,int revision,boolean finalized,String explanation,QuestionScope scope){this(versionId,position,stem,optionOrder,selectedOptionId,flagged,revision,finalized,explanation,scope,"SINGLE_CHOICE",selectedOptionId==null?List.of():List.of(selectedOptionId));}
+    }
 
     public record OptionRow(UUID id, String code, JsonNode content, boolean correct) {}
+    public record QuestionImageResponse(UUID assetId,String target,String optionCode,int position,String url){}
+    public record ImageRow(UUID id,String target,String optionCode,int position){}
     public record AssetFile(String relativePath, String mimeType) {}
 }

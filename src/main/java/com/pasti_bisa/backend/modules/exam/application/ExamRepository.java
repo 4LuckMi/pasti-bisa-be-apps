@@ -21,6 +21,8 @@ public interface ExamRepository {
     List<PoolItem> pool(UUID userId, Section section, boolean excludeToday, LocalDate day);
     List<Option> options(UUID versionId);
     int usedQuota(UUID userId, LocalDate day);
+    int dailyQuotaLimit(UUID userId, Instant now);
+    boolean consumeBonusQuota(UUID userId,String mode,Instant now);
     void insertAttempt(UUID id, UUID userId, Blueprint blueprint, String mode, String key, String hash, Instant now, Instant deadline);
     void insertItem(UUID attemptId, UUID sectionId, PoolItem item, int position, List<String> optionOrder);
     void consumeQuota(UUID userId, UUID attemptId, LocalDate day);

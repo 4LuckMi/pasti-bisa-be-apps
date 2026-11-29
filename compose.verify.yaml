@@ -31,7 +31,7 @@ services:
       - ./src:/workspace/src:ro
       - verify_target:/workspace/target
       - verify_maven:/root/.m2
-    command: ["mvn", "-B", "-ntp", "-Dtest=ApiRequestLoggingTests,StudentDtoTests,LearningIntegrationTests,ContentRulesTests,ContentStorageTests,AdministrationIntegrationTests", "test"]
+    command: ["mvn", "-B", "-ntp", "-Dtest=ApiRequestLoggingTests,StudentDtoTests,SourceLearningTests,StaffPublishContractTests,AdminCatalogMutationTests,LearningIntegrationTests,ContentRulesTests,ContentStorageTests,AdministrationIntegrationTests,AdminAnalyticsIntegrationTests,StudentExperienceIntegrationTests,EngagementCommerceIntegrationTests,WorkbookImportIntegrationTests,WorkbookParserTests,DemoAccountsIntegrationTests,SnbtTemplateIntegrationTests", "test"]
 volumes:
   verify_target:
   verify_maven:

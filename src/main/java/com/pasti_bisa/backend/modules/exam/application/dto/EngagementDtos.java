@@ -1,0 +1,23 @@
+package com.pasti_bisa.backend.modules.exam.application.dto;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import jakarta.validation.constraints.*;
+
+public final class EngagementDtos {
+    private EngagementDtos() {}
+    public record PointsAccount(int balance,Instant updatedAt,List<PointsEntry> recentEntries) {}
+    public record PointsEntry(UUID id,String eventType,UUID sourceId,int delta,Instant occurredAt) {}
+    public record QuotaProduct(String code,String mode,int quotaAmount,int pointsCost,Integer validityDays) {}
+    public record RedemptionRequest(@NotBlank @Size(max=48) String productCode) {}
+    public record RedemptionResponse(UUID ledgerId,String productCode,int pointsSpent,int balance,UUID quotaGrantId,
+            String mode,int grantedCount,Instant expiresAt) {}
+    public record GoalConfiguration(String membershipTier,int dailyTargetQuestions,int weeklyTargetSessions,int version,boolean active) {}
+    public record GoalConfigurationRequest(@Pattern(regexp="FREE|PREMIUM") String membershipTier,
+            @Min(1) @Max(1000) int dailyTargetQuestions,@Min(1) @Max(100) int weeklyTargetSessions,
+            @NotBlank @Size(max=500) String reason) {}
+    public record SnapshotResponse(UUID id,UUID cohortId,java.time.LocalDate comparisonPeriod,Instant comparisonAt,int entries) {}
+    public record PointsAdjustmentRequest(@NotNull UUID userId,@Min(-1000000) @Max(1000000) int delta,
+            @NotBlank @Size(max=500) String reason) {}
+}

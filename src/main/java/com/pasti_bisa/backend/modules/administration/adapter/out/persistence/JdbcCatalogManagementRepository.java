@@ -27,12 +27,16 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
         var params=p("search",q.search()).addValue("status",q.status()).addValue("limit",q.limit()).addValue("offset",q.offset());
         return new PageResponse<>(jdbc.query(select+from+" ORDER BY "+order+" LIMIT :limit OFFSET :offset",params,mapper),jdbc.queryForObject("SELECT count(*) "+from,params,Long.class),q.offset(),q.limit());
     }
-    private List<TaxonomyItem> taxonomy(String table,String parent,boolean code) {
+    private List<TaxonomyItem> taxonomy(String table,String parent,boolean code,String filter) {
         // Table/column names are constants supplied only by this class, never request input.
-        return jdbc.query("SELECT id,"+(parent==null?"NULL::uuid":parent)+" AS parent_id,"+(code?"code":"NULL::varchar")+" AS code,name,active FROM "+table+" ORDER BY name,id",
+        return jdbc.query("SELECT id,"+(parent==null?"NULL::uuid":parent)+" AS parent_id,"+(code?"code":"NULL::varchar")+" AS code,name,active FROM "+table+" "+filter+" ORDER BY name,id",
             new MapSqlParameterSource(),(rs,row)->new TaxonomyItem(rs.getObject("id",UUID.class),rs.getObject("parent_id",UUID.class),rs.getString("code"),rs.getString("name"),rs.getBoolean("active")));
     }
-    @Override public TaxonomyTree taxonomy() { return new TaxonomyTree(taxonomy("exam_category",null,true),taxonomy("exam_type","category_id",true),taxonomy("subtest","exam_type_id",true),taxonomy("topic","subtest_id",false)); }
+    @Override public TaxonomyTree taxonomy() { return new TaxonomyTree(
+        taxonomy("exam_category",null,true,""),
+        taxonomy("exam_type","category_id",true,"WHERE code<>'DEMO'"),
+        taxonomy("subtest","exam_type_id",true,"WHERE NOT EXISTS(SELECT 1 FROM exam_type e WHERE e.id=exam_type_id AND e.code='DEMO')"),
+        taxonomy("topic","subtest_id",false,"WHERE NOT EXISTS(SELECT 1 FROM subtest s JOIN exam_type e ON e.id=s.exam_type_id WHERE s.id=subtest_id AND e.code='DEMO')")); }
     private TaxonomyItem saveTaxonomy(String table,String parentColumn,UUID parent,UUID id,String code,String name,boolean active) {
         serialize();boolean create=id==null;if(create) id=UUID.randomUUID();
         var params=p("id",id).addValue("parent",parent).addValue("code",code).addValue("name",name.trim()).addValue("active",active);
@@ -89,7 +93,7 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
             r.hasNonNull("wrongPoints")?new BigDecimal(r.get("wrongPoints").asString()):null,r.hasNonNull("emptyPoints")?new BigDecimal(r.get("emptyPoints").asString()):null);
     }
     private final RowMapper<PolicyResponse> policyMapper=(rs,row)->new PolicyResponse(rs.getObject("id",UUID.class),rs.getString("code"),rs.getInt("version"),rs.getString("method"),rs.getBigDecimal("scale"),rules(rs.getString("rules")),rs.getString("status"));
-    @Override public PageResponse<PolicyResponse> policies(ListQuery q) { return page("SELECT p.* ","FROM scoring_policy p WHERE (:search::varchar IS NULL OR p.code ILIKE '%'||:search||'%') AND (:status::varchar IS NULL OR p.status=:status)",q,policyMapper,"p.code,p.version DESC"); }
+    @Override public PageResponse<PolicyResponse> policies(ListQuery q) { return page("SELECT p.* ","FROM scoring_policy p WHERE p.code<>'DEMO_BINARY' AND (:search::varchar IS NULL OR p.code ILIKE '%'||:search||'%') AND (:status::varchar IS NULL OR p.status=:status)",q,policyMapper,"p.code,p.version DESC"); }
     @Override public PolicyResponse createPolicy(PolicyRequest body) {
         serialize();var rules=json.createObjectNode();
         if(body.rules().correctPoints()!=null) rules.put("correctPoints",body.rules().correctPoints());
@@ -104,9 +108,9 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
             """,p("id",id).addValue("code",body.code()).addValue("version",version).addValue("method",body.method()).addValue("rules",encoded).addValue("scale",body.scale()));
         return jdbc.queryForObject("SELECT * FROM scoring_policy WHERE id=:id",p("id",id),policyMapper);
     }
-    private final RowMapper<BlueprintResponse> blueprintMapper=(rs,row)->new BlueprintResponse(rs.getObject("id",UUID.class),rs.getObject("exam_type_id",UUID.class),rs.getString("code"),rs.getString("title"),rs.getString("status"),rs.getObject("active_version_id",UUID.class));
-    @Override public PageResponse<BlueprintResponse> blueprints(ListQuery q) { return page("SELECT b.* ","FROM blueprint b WHERE b.mode='TRYOUT' AND (:search::varchar IS NULL OR b.title ILIKE '%'||:search||'%' OR b.code ILIKE '%'||:search||'%') AND (:status::varchar IS NULL OR b.status=:status)",q,blueprintMapper,"b.created_at DESC,b.id DESC"); }
-    private BlueprintResponse master(UUID id,boolean lock) { return jdbc.queryForObject("SELECT * FROM blueprint WHERE id=:id AND mode='TRYOUT'"+(lock?" FOR UPDATE":""),p("id",id),blueprintMapper); }
+    private final RowMapper<BlueprintResponse> blueprintMapper=(rs,row)->new BlueprintResponse(rs.getObject("id",UUID.class),rs.getObject("exam_type_id",UUID.class),rs.getString("code"),rs.getString("title"),rs.getString("status"),rs.getObject("active_version_id",UUID.class),rs.getLong("revision"),rs.getObject("package_number",Integer.class),rs.getObject("edition_year",Integer.class),rs.getString("description"));
+    @Override public PageResponse<BlueprintResponse> blueprints(ListQuery q) { return page("SELECT b.* ","FROM blueprint b WHERE b.mode='TRYOUT' AND NOT b.demo AND b.source_question_set_id IS NULL AND (:search::varchar IS NULL OR b.title ILIKE '%'||:search||'%' OR b.code ILIKE '%'||:search||'%') AND (:status::varchar IS NULL OR b.status=:status)",q,blueprintMapper,"b.created_at DESC,b.id DESC"); }
+    private BlueprintResponse master(UUID id,boolean lock) { return jdbc.queryForObject("SELECT * FROM blueprint WHERE id=:id AND mode='TRYOUT' AND NOT demo AND source_question_set_id IS NULL"+(lock?" FOR UPDATE":""),p("id",id),blueprintMapper); }
     @Override public BlueprintDetail blueprint(UUID id) {
         var master=master(id,false);
         return new BlueprintDetail(master,jdbc.query("SELECT id FROM blueprint_version WHERE blueprint_id=:id ORDER BY version DESC",p("id",id),(rs,row)->rs.getObject(1,UUID.class)).stream().map(v->version(id,v)).toList());
@@ -118,24 +122,44 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
         activeExamType(body.examTypeId());UUID id=UUID.randomUUID();
         jdbc.update("INSERT INTO blueprint(id,exam_type_id,code,title,mode,status) VALUES(:id,:type,:code,:title,'TRYOUT','DRAFT')",p("id",id).addValue("type",body.examTypeId()).addValue("code",body.code()).addValue("title",body.title().trim()));return master(id,false);
     }
-    @Override public BlueprintVersion createVersion(UUID id,BlueprintVersionRequest body) {
-        var master=master(id,true);activeExamType(master.examTypeId());
-        var policy=jdbc.queryForObject("SELECT * FROM scoring_policy WHERE id=:id AND status='ACTIVE'",p("id",body.scoringPolicyId()),policyMapper);
+    private PolicyResponse validateComposition(BlueprintResponse master,UUID policyId,List<SectionRequest> sections,boolean enforceDifficultyTotal) {
+        activeExamType(master.examTypeId());
+        var policy=jdbc.queryForObject("SELECT * FROM scoring_policy WHERE id=:id AND status='ACTIVE' AND aggregation='SUM' AND rounding='HALF_UP'",p("id",policyId),policyMapper);
         var ruleJson=jdbc.queryForObject("SELECT rules::text FROM scoring_policy WHERE id=:id",p("id",policy.id()),String.class);
         ScoreCalculator.validatePolicy(new ScorePolicy(policy.id(),policy.method(),policy.code(),policy.version(),policy.scale(),json.readTree(ruleJson)));
         var used=new HashSet<UUID>();
-        for(var section:body.sections()) {
+        for(int index=0;index<sections.size();index++) {
+            var section=sections.get(index);
+            require(section.questionSetIds().isEmpty()||section.sourceYear()==null,"AMBIGUOUS_SOURCE_FILTER","Use questionSetIds or legacy sourceYear, not both");
+            require(new HashSet<>(section.questionSetIds()).size()==section.questionSetIds().size(),"DUPLICATE_SOURCE","Source IDs must be distinct");
+            for(UUID source:section.questionSetIds())require(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM question_set WHERE id=:id AND exam_type_id=:type AND status='ACTIVE' AND usage_scope IN ('BOTH','TRYOUT'))",p("id",source).addValue("type",master.examTypeId()),Boolean.class)),"INVALID_SOURCE_SCOPE","Source must be active, allow tryout and match blueprint exam type");
+            if(!section.difficultyQuotas().isEmpty()){
+                require(section.difficultyQuotas().stream().map(DifficultyAllocation::difficulty).distinct().count()==section.difficultyQuotas().size(),"DUPLICATE_DIFFICULTY","Use each difficulty once");
+                int total=section.difficultyQuotas().stream().mapToInt(DifficultyAllocation::count).sum();
+                if(enforceDifficultyTotal&&total!=section.questionCount())throw new BusinessException(400,"INVALID_DIFFICULTY_ALLOCATION",
+                    "Difficulty counts total "+total+" but section questionCount is "+section.questionCount(),
+                    Map.of("sections["+index+"].difficultyQuotas","Total must equal questionCount ("+section.questionCount()+")"));
+            }
             require(used.add(section.subtestId()),"OVERLAPPING_SECTIONS","Use one section per subtest to prevent overlapping pools");
             require(Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM subtest s WHERE s.id=:subtest AND s.exam_type_id=:type AND s.active
                   AND (:topic::uuid IS NULL OR EXISTS(SELECT 1 FROM topic t WHERE t.id=:topic AND t.subtest_id=s.id AND t.active)))
                 """,p("subtest",section.subtestId()).addValue("type",master.examTypeId()).addValue("topic",section.topicId()),Boolean.class)),"INVALID_CONTENT_SCOPE","Section must belong to this exam type and topic scope");
         }
+        return policy;
+    }
+    @Override public BlueprintVersion createVersion(UUID id,BlueprintVersionRequest body) {
+        var master=master(id,true);
+        var policy=validateComposition(master,body.scoringPolicyId(),body.sections(),true);
         UUID versionId=UUID.randomUUID();int number=jdbc.queryForObject("SELECT COALESCE(max(version),0)+1 FROM blueprint_version WHERE blueprint_id=:id",p("id",id),Integer.class);
         jdbc.update("INSERT INTO blueprint_version(id,blueprint_id,version,duration_seconds,scoring_policy,scoring_policy_id) VALUES(:id,:master,:number,:duration,'{}',:policy)",p("id",versionId).addValue("master",id).addValue("number",number).addValue("duration",body.durationSeconds()).addValue("policy",policy.id()));
         int position=1;for(var section:body.sections()) {
             var filter=json.createObjectNode();if(section.topicId()!=null) filter.put("topicId",section.topicId().toString());if(section.sourceYear()!=null) filter.put("sourceYear",section.sourceYear());
-            jdbc.update("INSERT INTO blueprint_section(id,blueprint_version_id,subtest_id,position,item_count,filters) VALUES(gen_random_uuid(),:version,:subtest,:position,:count,:filter::jsonb)",p("version",versionId).addValue("subtest",section.subtestId()).addValue("position",position++).addValue("count",section.questionCount()).addValue("filter",json.writeValueAsString(filter)));
+            if(!section.difficultyQuotas().isEmpty())filter.set("difficultyQuotas",json.valueToTree(section.difficultyQuotas()));
+            if(section.repeatPolicy()!=null)filter.put("repeatPolicy",section.repeatPolicy());
+            UUID sectionId=UUID.randomUUID();
+            jdbc.update("INSERT INTO blueprint_section(id,blueprint_version_id,subtest_id,position,item_count,filters) VALUES(:id,:version,:subtest,:position,:count,:filter::jsonb)",p("id",sectionId).addValue("version",versionId).addValue("subtest",section.subtestId()).addValue("position",position++).addValue("count",section.questionCount()).addValue("filter",json.writeValueAsString(filter)));
+            for(UUID source:section.questionSetIds())jdbc.update("INSERT INTO blueprint_section_source(section_id,question_set_id) VALUES(:section,:source)",p("section",sectionId).addValue("source",source));
         }
         return version(id,versionId);
     }
@@ -143,24 +167,21 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
         master(id,false);
         var p=p("id",versionId).addValue("master",id);
         var sections=jdbc.query("""
-            SELECT s.id,s.position,s.subtest_id,t.name,s.item_count,(s.filters->>'topicId')::uuid AS topic_id,(s.filters->>'sourceYear')::int AS source_year,
-              CASE WHEN t.active AND e.active AND c.active AND (s.filters->>'topicId' IS NULL OR EXISTS(SELECT 1 FROM topic z WHERE z.id=(s.filters->>'topicId')::uuid AND z.active)) THEN
-              (SELECT count(*) FROM question q JOIN LATERAL(SELECT v.id,v.source_year FROM question_version v WHERE v.question_id=q.id AND v.status='PUBLISHED' ORDER BY version DESC LIMIT 1) v ON true
-               WHERE q.archived_at IS NULL AND q.subtest_id=s.subtest_id
-                 AND (q.topic_id IS NULL OR EXISTS(SELECT 1 FROM topic z WHERE z.id=q.topic_id AND z.active))
-                 AND (s.filters->>'topicId' IS NULL OR q.topic_id=(s.filters->>'topicId')::uuid)
-                 AND (s.filters->>'sourceYear' IS NULL OR v.source_year=(s.filters->>'sourceYear')::int)
-                 AND (SELECT count(*) FROM question_option o WHERE o.question_version_id=v.id) BETWEEN 2 AND 5
-                 AND (SELECT count(*) FROM question_option o WHERE o.question_version_id=v.id AND o.correct_key)=1
-                 AND (sp.method<>'OPTION_WEIGHT' OR EXISTS(SELECT 1 FROM question_option o WHERE o.question_version_id=v.id AND o.score_weight>0)))
-              ELSE 0 END AS available
+            SELECT s.id,s.position,s.subtest_id,t.name,s.item_count,s.filters,(s.filters->>'topicId')::uuid AS topic_id,(s.filters->>'sourceYear')::int AS source_year,
+              question_section_available(s.id) AS available
             FROM blueprint_section s JOIN subtest t ON t.id=s.subtest_id JOIN exam_type e ON e.id=t.exam_type_id JOIN exam_category c ON c.id=e.category_id
             JOIN blueprint_version bv ON bv.id=s.blueprint_version_id JOIN scoring_policy sp ON sp.id=bv.scoring_policy_id
             WHERE s.blueprint_version_id=:id ORDER BY s.position
-            """,p,(rs,row)->new BlueprintSection(rs.getObject("id",UUID.class),rs.getInt("position"),rs.getObject("subtest_id",UUID.class),rs.getString("name"),rs.getInt("item_count"),rs.getObject("topic_id",UUID.class),rs.getObject("source_year",Integer.class),rs.getLong("available")));
-        return jdbc.queryForObject("SELECT * FROM blueprint_version WHERE id=:id AND blueprint_id=:master",p,(rs,row)->new BlueprintVersion(versionId,rs.getInt("version"),rs.getString("status"),rs.getInt("duration_seconds"),rs.getObject("scoring_policy_id",UUID.class),sections,!sections.isEmpty()&&sections.stream().allMatch(s->s.available()>=s.questionCount())));
+            """,p,(rs,row)->{
+                var filter=json.readTree(rs.getString("filters"));var allocations=new ArrayList<DifficultyAllocation>();
+                if(filter.has("difficultyQuotas"))for(var allocation:filter.get("difficultyQuotas"))allocations.add(new DifficultyAllocation(allocation.get("difficulty").asString(),allocation.get("count").asInt()));
+                var sources=jdbc.query("SELECT question_set_id FROM blueprint_section_source WHERE section_id=:id ORDER BY question_set_id",p("id",rs.getObject("id",UUID.class)),(r,n)->r.getObject(1,UUID.class));
+                return new BlueprintSection(rs.getObject("id",UUID.class),rs.getInt("position"),rs.getObject("subtest_id",UUID.class),rs.getString("name"),rs.getInt("item_count"),rs.getObject("topic_id",UUID.class),rs.getObject("source_year",Integer.class),rs.getLong("available"),sources,allocations,filter.hasNonNull("repeatPolicy")?filter.get("repeatPolicy").asString():null,sourceMetadata(sources));
+            });
+        return jdbc.queryForObject("SELECT * FROM blueprint_version WHERE id=:id AND blueprint_id=:master",p,(rs,row)->new BlueprintVersion(versionId,rs.getInt("version"),rs.getString("status"),rs.getInt("duration_seconds"),rs.getObject("scoring_policy_id",UUID.class),sections,!sections.isEmpty()&&sections.stream().allMatch(s->s.available()>=s.questionCount()),policy(rs.getObject("scoring_policy_id",UUID.class))));
     }
     @Override public BlueprintDetail publish(UUID id,UUID versionId,PublishRequest body) {
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(149243)",new MapSqlParameterSource(),Object.class);
         var master=master(id,true);activeExamType(master.examTypeId());
         if(Objects.equals(master.activeVersionId(),versionId)) return blueprint(id);
         require(Objects.equals(master.activeVersionId(),body.expectedActiveVersionId()),"STALE_BLUEPRINT_VERSION","Active version changed; reload before publishing");
@@ -169,9 +190,103 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
         jdbc.update("UPDATE blueprint_version SET status='ACTIVE',effective_at=now() WHERE id=:id",p("id",versionId));
         jdbc.update("UPDATE blueprint SET status='ACTIVE',active_version_id=:version WHERE id=:id",p("id",id).addValue("version",versionId));return blueprint(id);
     }
-    @Override public BlueprintDetail status(UUID id,String status) {
+    @Override public BlueprintDetail status(UUID id,String status,long expectedRevision) {
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(149243)",new MapSqlParameterSource(),Object.class);
         var master=master(id,true);
+        require(master.revision()==expectedRevision,"REVISION_CONFLICT","Package changed; reload before changing its status");
         if(status.equals("ACTIVE")) { activeExamType(master.examTypeId());require(master.activeVersionId()!=null,"NO_PUBLISHED_VERSION","Publish a blueprint version before activation");require(version(id,master.activeVersionId()).ready(),"POOL_NOT_READY","Published question stock is insufficient"); }
         jdbc.update("UPDATE blueprint SET status=:status WHERE id=:id",p("id",id).addValue("status",status));return blueprint(id);
+    }
+    @Override public BlueprintResponse metadata(UUID id,BlueprintMetadataRequest body) {
+        var current=master(id,true);
+        require(current.revision()==body.expectedRevision(),"REVISION_CONFLICT","Package changed; reload before editing metadata");
+        String description=body.description()==null||body.description().isBlank()?null:body.description().trim();
+        jdbc.update("UPDATE blueprint SET package_number=:number,edition_year=:year,description=:description WHERE id=:id",
+            p("id",id).addValue("number",body.packageNumber()).addValue("year",body.editionYear()).addValue("description",description));
+        return master(id,false);
+    }
+    private PolicyResponse policy(UUID id){return jdbc.queryForObject("SELECT * FROM scoring_policy WHERE id=:id",p("id",id),policyMapper);}
+    private List<SourceMetadata> sourceMetadata(List<UUID> ids){
+        if(ids.isEmpty())return List.of();
+        return jdbc.query("SELECT * FROM question_set WHERE id IN (:ids) ORDER BY id",p("ids",ids),
+            (r,n)->new SourceMetadata(r.getObject("id",UUID.class),r.getString("code"),r.getString("title"),r.getInt("source_year"),r.getString("status"),r.getString("usage_scope")));
+    }
+    private long compositionAvailable(SectionRequest section,String method){
+        return jdbc.queryForObject("""
+            SELECT question_composition_available(:subtest,:topic,:year,ARRAY(SELECT value::uuid FROM jsonb_array_elements_text(:sources::jsonb)),:quotas::jsonb,:method,'TRYOUT')
+            """,p("subtest",section.subtestId()).addValue("topic",section.topicId()).addValue("year",section.sourceYear())
+            .addValue("sources",json.writeValueAsString(section.questionSetIds())).addValue("quotas",json.writeValueAsString(section.difficultyQuotas())).addValue("method",method),Long.class);
+    }
+    private List<DifficultyReadiness> difficultyReadiness(SectionRequest section,String method){
+        var requested=section.difficultyQuotas().stream().collect(java.util.stream.Collectors.toMap(DifficultyAllocation::difficulty,DifficultyAllocation::count));
+        var p=p("subtest",section.subtestId()).addValue("topic",section.topicId()).addValue("year",section.sourceYear())
+            .addValue("sources",json.writeValueAsString(section.questionSetIds())).addValue("method",method);
+        var available=jdbc.query("""
+            SELECT difficulty,count(*) AS available FROM published_question_pool pool
+            WHERE pool.subtest_id=:subtest AND question_usage_allowed(pool.question_id,'TRYOUT')
+              AND pool.difficulty IN ('EASY','MEDIUM','HARD')
+              AND (:topic::uuid IS NULL OR pool.topic_id=:topic) AND (:year::int IS NULL OR pool.source_year=:year)
+              AND (:method<>'OPTION_WEIGHT' OR pool.weighted_ready)
+              AND (jsonb_array_length(:sources::jsonb)=0 OR EXISTS(SELECT 1 FROM question_set_item item
+                WHERE item.question_id=pool.question_id AND item.question_set_id IN
+                  (SELECT value::uuid FROM jsonb_array_elements_text(:sources::jsonb))))
+            GROUP BY difficulty
+            """,p,(r,n)->Map.entry(r.getString("difficulty"),r.getLong("available"))).stream()
+            .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey,Map.Entry::getValue));
+        return List.of("EASY","MEDIUM","HARD").stream().map(difficulty->{
+            int needed=requested.getOrDefault(difficulty,0);long stock=available.getOrDefault(difficulty,0L);
+            return new DifficultyReadiness(difficulty,needed,stock,Math.max(0,needed-stock));
+        }).toList();
+    }
+    private SectionReadiness sectionReadiness(SectionRequest section,String name,long available,List<SourceMetadata> sources,String method){
+        UUID subtest=section.subtestId(),topic=section.topicId();int count=section.questionCount();
+        var reasons=new ArrayList<String>();
+        var scope=jdbc.queryForObject("SELECT s.active,(:topic::uuid IS NULL OR EXISTS(SELECT 1 FROM topic WHERE id=:topic AND active)) AS topic_active FROM subtest s WHERE s.id=:id",
+            p("id",subtest).addValue("topic",topic),(r,n)->new boolean[]{r.getBoolean("active"),r.getBoolean("topic_active")});
+        if(!scope[0])reasons.add("SUBTEST_INACTIVE");if(!scope[1])reasons.add("TOPIC_INACTIVE");
+        if(sources.stream().anyMatch(s->!s.status().equals("ACTIVE")))reasons.add("SOURCE_INACTIVE");
+        if(sources.stream().anyMatch(s->s.usageScope().equals("PRACTICE")))reasons.add("SOURCE_USAGE_MISMATCH");
+        int requestedTotal=section.difficultyQuotas().stream().mapToInt(DifficultyAllocation::count).sum();
+        boolean quotasValid=section.difficultyQuotas().isEmpty()||requestedTotal==count;
+        var difficulties=difficultyReadiness(section,method);
+        if(!quotasValid)reasons.add("DIFFICULTY_TOTAL_MISMATCH");
+        if(difficulties.stream().anyMatch(d->d.requested()>0&&d.shortage()>0))reasons.add("INSUFFICIENT_DIFFICULTY_POOL");
+        if(available<count)reasons.add("INSUFFICIENT_POOL");
+        return new SectionReadiness(subtest,name,count,available,Math.max(0,count-available),reasons,sources,requestedTotal,quotasValid,difficulties);
+    }
+    @Override public CompositionPreview preview(UUID id,PreviewRequest body){
+        var master=master(id,false);var policy=validateComposition(master,body.scoringPolicyId(),body.sections(),false);
+        var sections=body.sections().stream().map(s->sectionReadiness(s,
+            jdbc.queryForObject("SELECT name FROM subtest WHERE id=:id",p("id",s.subtestId()),String.class),
+            compositionAvailable(s,policy.method()),sourceMetadata(s.questionSetIds()),policy.method())).toList();
+        var issues=sections.stream().flatMap(s->s.reasons().stream()).distinct().toList();
+        return new CompositionPreview(id,body.durationSeconds(),policy,issues.isEmpty(),issues,sections);
+    }
+    private boolean supportedPolicy(UUID id){
+        return jdbc.queryForObject("SELECT * FROM scoring_policy WHERE id=:id",p("id",id),(r,n)->{
+            if(!r.getString("aggregation").equals("SUM")||!r.getString("rounding").equals("HALF_UP"))return false;
+            try{ScoreCalculator.validatePolicy(new ScorePolicy(id,r.getString("method"),r.getString("code"),r.getInt("version"),r.getBigDecimal("scale"),json.readTree(r.getString("rules"))));return true;}
+            catch(IllegalArgumentException unsupported){return false;}
+        });
+    }
+    @Override public BlueprintVisibility visibility(UUID id){
+        var master=master(id,false);var reasons=new ArrayList<String>();
+        boolean masterActive=List.of("ACTIVE","PUBLISHED").contains(master.status());
+        if(!masterActive)reasons.add("BLUEPRINT_NOT_ACTIVE");
+        var scope=jdbc.queryForObject("SELECT e.active,c.active AS category_active FROM exam_type e JOIN exam_category c ON c.id=e.category_id WHERE e.id=:id",
+            p("id",master.examTypeId()),(r,n)->new boolean[]{r.getBoolean("active"),r.getBoolean("category_active")});
+        if(!scope[0])reasons.add("EXAM_TYPE_INACTIVE");if(!scope[1])reasons.add("CATEGORY_INACTIVE");
+        if(master.activeVersionId()==null){reasons.add("NO_ACTIVE_VERSION");return new BlueprintVisibility(id,null,master.revision(),false,false,false,reasons,List.of());}
+        var version=version(id,master.activeVersionId());
+        boolean versionActive=List.of("ACTIVE","PUBLISHED").contains(version.status());
+        boolean policyActive=version.scoringPolicy().status().equals("ACTIVE"),supported=supportedPolicy(version.scoringPolicyId());
+        if(!versionActive)reasons.add("VERSION_NOT_ACTIVE");if(!policyActive)reasons.add("SCORING_POLICY_INACTIVE");if(!supported)reasons.add("UNSUPPORTED_SCORING_POLICY");
+        var sections=version.sections().stream().map(s->sectionReadiness(new SectionRequest(s.subtestId(),s.questionCount(),s.topicId(),s.sourceYear(),
+            s.questionSetIds(),s.difficultyQuotas(),s.repeatPolicy()),s.subtestName(),s.available(),s.sources(),version.scoringPolicy().method())).toList();
+        if(sections.isEmpty())reasons.add("NO_SECTIONS");
+        boolean ready=version.ready()&&policyActive&&supported;
+        if(!version.ready())reasons.add("POOL_NOT_READY");
+        return new BlueprintVisibility(id,master.activeVersionId(),master.revision(),masterActive&&scope[0]&&scope[1]&&versionActive&&policyActive,
+            ready,false,reasons,sections);
     }
 }

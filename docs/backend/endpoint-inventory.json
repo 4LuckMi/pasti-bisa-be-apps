@@ -115,16 +115,16 @@
     "group": "Profil dan read API siswa",
     "auth": "session",
     "response": "StudentProfileResponse",
-    "description": "Memperbarui data profil sesuai form lengkap.",
+    "description": "Partial PATCH: field yang tidak dikirim dipertahankan. Explicit null menghapus field opsional. Perubahan diserialisasi dengan lock akun.",
     "status": 200,
     "request": "UpdateStudentProfileRequest",
     "errors": [
-      "400 INVALID_REQUEST untuk kategori target tidak didukung"
+      "400 VALIDATION_FAILED dengan fieldErrors"
     ],
     "notes": [
-      "Walaupun method PATCH, displayName, schoolName, schoolGrade, targetCategory dan targetInstitution tetap wajib.",
-      "targetCategory dipetakan ke targetKind: UTBK→CAMPUS, CPNS→CIVIL_SERVICE, KEDINASAN→ACADEMY, SEKOLAH→SCHOOL.",
-      "targetProgram dan targetScore boleh null; targetScore 0–1000. leaderboardOptIn, email, roles dan userType tidak dapat diubah lewat body ini."
+      "displayName jika dikirim harus non-null dan minimal dua karakter setelah trim. targetCategory: UTBK→CAMPUS, CPNS→CIVIL_SERVICE, KEDINASAN→ACADEMY, SEKOLAH→SCHOOL.",
+      "Target terpilih memerlukan institusi. Sekolah/kelas wajib untuk target UTBK/SEKOLAH; opsional untuk CPNS/KEDINASAN. Ganti kategori harus menyertakan institusi baru. targetCategory:null menghapus target; targetScore dapat dihapus terpisah dengan null.",
+      "leaderboardOptIn hanya lewat endpoint privacy; email, roles dan userType tidak bisa diedit lewat profil."
     ],
     "index": 8,
     "runtimeController": true
@@ -258,16 +258,13 @@
     "path": "/api/v1/leaderboard",
     "title": "Baca leaderboard",
     "group": "Profil dan read API siswa",
-    "auth": "session",
+    "auth": "customer",
     "response": "LeaderboardResponse",
-    "description": "Maksimal 100 entry dari cohort aktif yang belum berakhir dan user masih opt-in.",
+    "description": "Array legacy dari satu cohort aktif terbaru sesuai kategori. Gratis dibatasi tiga; fullLeaderboard maksimal 100. Gunakan API cohort untuk pilihan periode, pagination, filter dan ownRank.",
     "status": 200,
     "array": true,
     "category": true,
-    "notes": [
-      "Array kosong adalah respons normal tanpa cohort/entry yang diprovisikan. Contoh item hanya ilustrasi kontrak.",
-      "Sesi acak tidak otomatis ditambahkan ke leaderboard."
-    ],
+    "notes": [],
     "index": 16,
     "runtimeController": true
   },
@@ -407,7 +404,7 @@
     "group": "Lifecycle tryout dan practice",
     "auth": "session",
     "response": "AttemptQuestionResponse",
-    "description": "Membaca versi soal dan urutan opsi snapshot milik pengguna.",
+    "description": "Membaca versi soal dan urutan opsi snapshot milik pengguna. images berisi assetId, target, optionCode, position dan URL privat; stem/option.content juga menyertakan assetIds untuk kompatibilitas. Gambar pembahasan tidak dikirim sebelum scoring selesai. answerType menentukan radio/checkbox. selectedOptionIds selalu daftar UUID opsi snapshot. Seluruh options.correct dan correct tetap null sebelum hasil siap.",
     "status": 200,
     "notes": [
       "position dimulai dari 1. selectedOptionId adalah UUID opsi, bukan huruf display.",
@@ -424,7 +421,7 @@
     "group": "Lifecycle tryout dan practice",
     "auth": "session",
     "response": null,
-    "description": "Memeriksa kepemilikan attempt dan relasi asset dengan versi soal sebelum mengirim binary.",
+    "description": "Memeriksa kepemilikan attempt dan relasi asset dengan versi soal sebelum mengirim binary. Gambar pembahasan pada sesi siswa hanya dapat dibaca setelah score_run tersedia; kepemilikan attempt selalu diperiksa.",
     "status": 200,
     "binary": true,
     "mime": "application/pdf atau MIME file",
@@ -443,18 +440,19 @@
     "group": "Lifecycle tryout dan practice",
     "auth": "customer",
     "response": "AnswerResponse",
-    "description": "Autosave jawaban terakhir dengan optimistic revision.",
+    "description": "Autosave jawaban terakhir dengan optimistic revision. Multi-jawaban memakai selectedOptionIds (maksimal lima UUID unik). Penilaian BINARY benar hanya jika himpunan pilihan persis sama dengan seluruh kunci; tidak ada nilai parsial. MULTIPLE_CHOICE dikecualikan dari pool OPTION_WEIGHT.",
     "status": 200,
     "request": "AnswerRequest",
     "errors": [
       "400 INVALID_OPTION",
       "409 REVISION_CONFLICT",
-      "409 ATTEMPT_CLOSED"
+      "409 ATTEMPT_CLOSED",
+      "400 INVALID_SELECTION / AMBIGUOUS_SELECTION"
     ],
     "notes": [
-      "expectedRevision wajib >=0. Awal 0, sukses menjadi 1; stale revision ditolak.",
-      "selectedOptionId null berarti mengosongkan pilihan. flagged tidak dikirim/null dianggap false.",
-      "Update parsial flagged saja tetap dapat mengosongkan pilihan; kirim selectedOptionId yang ingin dipertahankan."
+      "Gunakan selectedOptionId legacy untuk satu pilihan ATAU selectedOptionIds untuk daftar; mengirim keduanya non-null ditolak AMBIGUOUS_SELECTION.",
+      "Daftar kosong menghapus jawaban. Saat mengubah flagged, kirim ulang semua pilihan yang ingin dipertahankan.",
+      "expectedRevision wajib dan stale revision menghasilkan 409. ID dari versi soal lain ditolak."
     ],
     "index": 23,
     "runtimeController": true
@@ -533,8 +531,8 @@
     "description": "Membaca status attempt dan score terbaru.",
     "status": 200,
     "notes": [
-      "Sebelum hasil: totalScore/method/policyVersion/details null dan sections kosong. Jangan menganggap null sebagai nilai nol.",
-      "status bisa IN_PROGRESS/FINALIZING/COMPLETED. Belum ada status API FAILED khusus scoring; telusuri job/log jika lama."
+      "totalScore/method/policyVersion/details null sebelum siap; jangan dianggap nol. processing.state=NOT_STARTED/QUEUED/PROCESSING/RETRY_WAIT/FAILED/READY.",
+      "Poll hanya ketika processing.poll=true, dengan jeda minimal retryAfterSeconds. FAILED menghentikan polling; tampilkan pesan dukungan dan requestId. Admin dapat retry job FAILED. Attempt tetap FINALIZING agar snapshot dan satu sesi aktif aman; belum ada cancel/regrade siswa."
     ],
     "index": 25,
     "runtimeController": true
@@ -546,7 +544,7 @@
     "group": "Lifecycle tryout dan practice",
     "auth": "customer",
     "response": "AttemptQuestionResponse",
-    "description": "Mengembalikan semua nomor snapshot beserta jawaban/kunci/pembahasan setelah COMPLETED.",
+    "description": "Mengembalikan semua nomor snapshot beserta jawaban/kunci/pembahasan setelah COMPLETED. answerType menentukan radio/checkbox. selectedOptionIds selalu daftar UUID opsi snapshot. Seluruh options.correct dan correct tetap null sebelum hasil siap.",
     "status": 200,
     "array": true,
     "example": [
@@ -583,7 +581,11 @@
           "subtestName": "Penalaran Numerik Contoh",
           "topicId": "00000000-0000-4000-8000-000000000005",
           "topicName": "Aritmetika Dasar Contoh"
-        }
+        },
+        "answerType": "SINGLE_CHOICE",
+        "selectedOptionIds": [
+          "00000000-0000-4000-8000-000000000012"
+        ]
       }
     ],
     "errors": [
@@ -619,7 +621,7 @@
     "group": "Bank soal dan impor",
     "auth": "staff",
     "response": "ImportResponse",
-    "description": "Menyimpan sumber privat dan enqueue IMPORT_PDF di luar thread ekstraksi HTTP.",
+    "description": "Menyimpan sumber privat dan enqueue IMPORT_PDF di luar thread ekstraksi HTTP. usageScope opsional untuk kompatibilitas klien lama; tanpa field memakai BOTH. Klien baru harus mengirim tujuan eksplisit.",
     "status": 202,
     "multipart": true,
     "example": {
@@ -683,6 +685,9 @@
       "READY berarti semua kandidat dinilai lengkap oleh validator; belum otomatis terbit.",
       "Batch status dan jobStatus berbeda. Batch FAILED dapat bersamaan dengan job RETRY_WAIT."
     ],
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
     "index": 30,
     "runtimeController": true
   },
@@ -701,6 +706,9 @@
       "extractedContent bisa belum lengkap dan tidak memenuhi batas request QuestionContent; tampilkan error untuk perbaikan.",
       "sourceItemNo adalah nomor asal yang dinormalisasi per halaman untuk dedup, tidak selalu nomor cetak asli PDF."
     ],
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
     "index": 31,
     "runtimeController": true
   },
@@ -715,7 +723,8 @@
     "status": 200,
     "request": "QuestionContent",
     "errors": [
-      "409 CANDIDATE_ALREADY_SAVED"
+      "409 CANDIDATE_ALREADY_SAVED",
+      "410 IMPORT_TRASHED"
     ],
     "notes": [
       "200 body kosong. Kirim seluruh konten, bukan JSON Patch.",
@@ -738,6 +747,9 @@
       "Request berulang pada kandidat yang sudah disimpan mengembalikan master yang sama.",
       "Save bukan publish; draft belum lengkap masih dapat dibuat, kemudian publish menolak konten tidak lengkap."
     ],
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
     "index": 33,
     "runtimeController": true
   },
@@ -748,13 +760,16 @@
     "group": "Bank soal dan impor",
     "auth": "staff",
     "response": null,
-    "description": "Membaca file asli yang dapat berisi kunci untuk review petugas.",
+    "description": "Unduh sumber privat PDF atau XLSX. Content-Type dan nama ekstensi mengikuti format; tetap hanya QUESTION_STAFF.",
     "status": 200,
     "binary": true,
-    "mime": "application/pdf",
+    "mime": "application/octet-stream",
     "notes": [
       "200 binary; Content-Disposition attachment; filename=source.pdf; Cache-Control no-store.",
       "Semua QUESTION_STAFF dapat membaca batch yang valid, bukan hanya uploader. File tidak tersedia dapat menghasilkan error internal yang harus dilacak log."
+    ],
+    "errors": [
+      "410 IMPORT_TRASHED"
     ],
     "index": 34,
     "runtimeController": true
@@ -766,7 +781,7 @@
     "group": "Bank soal dan impor",
     "auth": "staff",
     "response": "StaffQuestionResponse",
-    "description": "Membuat master DRAFT tanpa perlu upload PDF.",
+    "description": "Membuat master DRAFT tanpa perlu upload PDF. usageScope opsional untuk kompatibilitas klien lama; tanpa field memakai BOTH. Klien baru harus mengirim tujuan eksplisit.",
     "status": 201,
     "request": "CreateQuestionRequest",
     "example": {
@@ -797,7 +812,9 @@
           }
         ],
         "explanation": "Dua ditambah tiga sama dengan lima.",
-        "shuffleAllowed": false
+        "shuffleAllowed": false,
+        "images": [],
+        "answerType": "SINGLE_CHOICE"
       }
     },
     "errors": [
@@ -880,7 +897,9 @@
           }
         ],
         "explanation": "Dua ditambah tiga sama dengan lima.",
-        "shuffleAllowed": false
+        "shuffleAllowed": false,
+        "images": [],
+        "answerType": "SINGLE_CHOICE"
       }
     },
     "notes": [
@@ -927,15 +946,17 @@
           }
         ],
         "explanation": "Dua ditambah tiga sama dengan lima.",
-        "shuffleAllowed": false
+        "shuffleAllowed": false,
+        "images": [],
+        "answerType": "SINGLE_CHOICE"
       }
     },
     "errors": [
       "409 QUESTION_INCOMPLETE"
     ],
     "notes": [
-      "Wajib tepat satu opsi correct, kode opsi unik A–E, 2–5 opsi, pembahasan dan source title.",
-      "Jika versi terbaru sudah PUBLISHED, respons versi yang sama. Draft baru tidak otomatis diterbitkan worker."
+      "SINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.",
+      "Tidak menerbitkan draft secara otomatis."
     ],
     "index": 39,
     "runtimeController": true
@@ -1113,6 +1134,169 @@
   },
   {
     "method": "get",
+    "path": "/api/v1/users/current/dashboard",
+    "title": "Dashboard sesuai kategori",
+    "group": "Pengalaman siswa terbaru",
+    "auth": "customer",
+    "response": "StudentDashboard",
+    "description": "Filter category dan mode. Menghitung seluruh sesi milik akun, bukan 100 baris pertama. scoreGroups memisahkan examType dan policyVersion; jangan menggabungkan rerata kelompok berbeda. Trend maksimal 12 per kelompok, urut waktu naik. elapsedSeconds adalah wall time sesi yang dibatasi deadline dan waktu server, bukan waktu interaksi aktif. Streak memakai tanggal penyelesaian WIB; skor/penyelesaian mengecualikan abandon.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 48,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/users/current/learning-history",
+    "title": "Riwayat berhalaman",
+    "group": "Pengalaman siswa terbaru",
+    "auth": "customer",
+    "response": "HistoryPage",
+    "description": "Filter category, mode, status, search, tryoutId atau topicId; from/to tanggal WIB inklusif menurut startedAt. period=WEEK berarti hari ini dan enam hari sebelumnya; MONTH berarti awal bulan sampai hari ini. period tidak dapat digabung dengan rentang tanggal. total dan summary dihitung pada seluruh hasil filter, offset default 0, limit default 6 maksimal 100.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 49,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/users/current/membership",
+    "title": "Ringkasan hak premium",
+    "group": "Pengalaman siswa terbaru",
+    "auth": "customer",
+    "response": "Membership",
+    "description": "FREE/PREMIUM berasal dari grant aktif yang belum dicabut dan order PAID. fullLeaderboard memakai benefits_snapshot, bukan konfigurasi paket saat ini. plan name merupakan label versi paket; harga, kode dan months dari snapshot order. Menonaktifkan penjualan paket tidak mencabut hak yang sudah dibeli.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 50,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/plans",
+    "title": "Daftar paket aktif",
+    "group": "Pengalaman siswa terbaru",
+    "auth": "customer",
+    "response": "PageResponsePlan",
+    "description": "Harga integer amountMinor dan currency dari database. Hanya versi paket active. Default limit 12 maksimal 100. Tidak membuat checkout atau pembayaran.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 51,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/plans/{id}",
+    "title": "Detail versi paket aktif",
+    "group": "Pengalaman siswa terbaru",
+    "auth": "customer",
+    "response": "Plan",
+    "description": "ID versi paket aktif; paket nonaktif/tidak ditemukan mendapat 404. Gunakan harga dan mata uang dari server.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 52,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/catalog/tryouts",
+    "title": "Katalog tryout berhalaman",
+    "group": "Pengalaman siswa terbaru",
+    "auth": "customer",
+    "response": "PageResponseTryoutCard",
+    "description": "Filter category, examTypeId, subtestId, search dan ready. sort NEWEST (default) atau TITLE; default limit 12 maksimal 100. Stok readiness mengikuti versi soal PUBLISHED terbaru dan taksonomi aktif; start tetap memeriksa stock/exposure personal. Tidak mengarang editionYear dari sourceYear soal.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 53,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/catalog/practice-topics",
+    "title": "Katalog topik berhalaman",
+    "group": "Pengalaman siswa terbaru",
+    "auth": "customer",
+    "response": "PageResponseTopicCard",
+    "description": "Filter category, examTypeId, subtestId, search dan ready. Urutan TITLE; NEWEST ditolak. Default limit 12 maksimal 100. ready berarti stok global >0; batas/jumlah personal tetap diperiksa saat start.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 54,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/leaderboards/cohorts",
+    "title": "Pilih kelompok leaderboard",
+    "group": "Pengalaman siswa terbaru",
+    "auth": "customer",
+    "response": "PageResponseCohort",
+    "description": "Filter category, examTypeId dan includeEnded (default false). Hanya cohort ACTIVE yang sudah dimulai; calon cohort masa depan tidak tampil. Satu cohort menunjuk tepat satu form/policy/periode/attemptPolicy. Tidak membuat cohort atau entry otomatis.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 55,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/leaderboards/cohorts/{id}/entries",
+    "title": "Peringkat satu cohort",
+    "group": "Pengalaman siswa terbaru",
+    "auth": "customer",
+    "response": "Rankings",
+    "description": "Preview gratis maksimal tiga baris pertama; offset tidak dapat melewati batas itu. ownRank tersedia terpisah bila pengguna sudah masuk entry dan menyetujui publikasi. Hak fullLeaderboard membuka pagination dan filter targetKind/targetInstitution/targetProgram (persamaan persis). Filter target tanpa hak mendapat 403 PREMIUM_REQUIRED. Rank tetap peringkat cohort ketika difilter, bukan dihitung ulang. totalParticipants mengikuti filter; accessibleTotal dibatasi 3 pada preview. Akun suspended/opt-out dan hasil abandon tidak tampil. Tidak membocorkan email/ID akun.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 56,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/users/current/privacy",
+    "title": "Baca persetujuan leaderboard",
+    "group": "Pengalaman siswa terbaru",
+    "auth": "customer",
+    "response": "PrivacyResponse",
+    "description": "Default opt-out. updatedAt null jika belum pernah mengubah persetujuan.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 57,
+    "runtimeController": true
+  },
+  {
+    "method": "patch",
+    "path": "/api/v1/users/current/privacy",
+    "title": "Ubah persetujuan leaderboard",
+    "group": "Pengalaman siswa terbaru",
+    "auth": "customer",
+    "response": "PrivacyResponse",
+    "description": "Body eksplisit leaderboardOptIn wajib. Persetujuan/waktu dan audit request dicatat atomik. Opt-out langsung menyembunyikan entry lama; opt-in tidak otomatis membuat ranking.",
+    "status": 200,
+    "request": "PrivacyRequest",
+    "index": 58,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
     "path": "/api/v1/staff/questions/{id}/draft",
     "title": "Baca atau simpan draft",
     "group": "Petugas soal lanjutan",
@@ -1124,7 +1308,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 48,
+    "index": 59,
     "runtimeController": true
   },
   {
@@ -1141,7 +1325,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 49,
+    "index": 60,
     "runtimeController": true
   },
   {
@@ -1158,7 +1342,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 50,
+    "index": 61,
     "runtimeController": true
   },
   {
@@ -1174,7 +1358,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 51,
+    "index": 62,
     "runtimeController": true
   },
   {
@@ -1191,7 +1375,10 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 52,
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
+    "index": 63,
     "runtimeController": true
   },
   {
@@ -1208,7 +1395,10 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 53,
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
+    "index": 64,
     "runtimeController": true
   },
   {
@@ -1224,7 +1414,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 54,
+    "index": 65,
     "runtimeController": true
   },
   {
@@ -1241,7 +1431,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 55,
+    "index": 66,
     "runtimeController": true
   },
   {
@@ -1258,7 +1448,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 56,
+    "index": 67,
     "runtimeController": true
   },
   {
@@ -1275,7 +1465,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 57,
+    "index": 68,
     "runtimeController": true
   },
   {
@@ -1292,7 +1482,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 58,
+    "index": 69,
     "runtimeController": true
   },
   {
@@ -1308,7 +1498,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 59,
+    "index": 70,
     "runtimeController": true
   },
   {
@@ -1325,7 +1515,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 60,
+    "index": 71,
     "runtimeController": true
   },
   {
@@ -1341,7 +1531,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 61,
+    "index": 72,
     "runtimeController": true
   },
   {
@@ -1358,7 +1548,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 62,
+    "index": 73,
     "runtimeController": true
   },
   {
@@ -1375,7 +1565,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 63,
+    "index": 74,
     "runtimeController": true
   },
   {
@@ -1393,7 +1583,7 @@
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
     "idempotency": true,
-    "index": 64,
+    "index": 75,
     "runtimeController": true
   },
   {
@@ -1416,7 +1606,7 @@
       "fieldErrors": {},
       "requestId": "example-request-id"
     },
-    "index": 65,
+    "index": 76,
     "runtimeController": true
   },
   {
@@ -1426,14 +1616,17 @@
     "group": "Admin platform",
     "auth": "admin",
     "response": "JobResponse",
-    "description": "Hanya FAILED dan jenis IMPORT_PDF/SCORE_ATTEMPT. Reset attempts/lease dan antrekan ID yang sama; PROCESSING/QUEUED/SUCCEEDED ditolak. Bukan regrade hasil selesai.",
+    "description": "Hanya FAILED dan jenis IMPORT_PDF/IMPORT_XLSX/SCORE_ATTEMPT. Reset attempts/lease dan antrekan ID yang sama; PROCESSING/QUEUED/SUCCEEDED ditolak. Bukan regrade hasil selesai.",
     "status": 200,
     "request": "MutationReason",
     "array": false,
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 66,
+    "errors": [
+      "410 IMPORT_TRASHED"
+    ],
+    "index": 77,
     "runtimeController": true
   },
   {
@@ -1450,7 +1643,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 67,
+    "index": 78,
     "runtimeController": true
   },
   {
@@ -1467,7 +1660,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 68,
+    "index": 79,
     "runtimeController": true
   },
   {
@@ -1483,7 +1676,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 69,
+    "index": 80,
     "runtimeController": true
   },
   {
@@ -1500,7 +1693,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 70,
+    "index": 81,
     "runtimeController": true
   },
   {
@@ -1510,14 +1703,14 @@
     "group": "Admin platform",
     "auth": "admin",
     "response": "BlueprintVersion",
-    "description": "Durasi 60–86400 detik, policy aktif dan section dalam jenis ujian yang sama. Satu section per subtes mencegah overlap. Filter topik/tahun eksplisit. Tidak mengubah versi terbit.",
+    "description": "Durasi 60–86400 detik, policy aktif dan section dalam jenis ujian yang sama. Satu section per subtes mencegah overlap. Filter topik/tahun eksplisit. Tidak mengubah versi terbit. questionSetIds membatasi pool ke kumpulan sumber aktif dari examType yang sama; kosong mempertahankan pool legacy. Jangan gabungkan dengan sourceYear. difficultyQuotas berisi EASY/MEDIUM/HARD unik dengan jumlah tepat questionCount. repeatPolicy=UNSEEN_TODAY (default tryout), NEVER_SEEN, atau RECYCLE_OLDEST. Tidak menurunkan jumlah/komposisi saat stok personal habis: 409 POOL_NOT_READY tanpa kuota terpakai.",
     "status": 201,
     "request": "BlueprintVersionRequest",
     "array": false,
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 71,
+    "index": 82,
     "runtimeController": true
   },
   {
@@ -1532,9 +1725,10 @@
     "request": "PublishRequest",
     "array": false,
     "notes": [
-      "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
+      "SINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.",
+      "Tidak menerbitkan draft secara otomatis."
     ],
-    "index": 72,
+    "index": 83,
     "runtimeController": true
   },
   {
@@ -1551,7 +1745,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 73,
+    "index": 84,
     "runtimeController": true
   },
   {
@@ -1568,7 +1762,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 74,
+    "index": 85,
     "runtimeController": true
   },
   {
@@ -1585,7 +1779,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 75,
+    "index": 86,
     "runtimeController": true
   },
   {
@@ -1602,7 +1796,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 76,
+    "index": 87,
     "runtimeController": true
   },
   {
@@ -1619,7 +1813,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 77,
+    "index": 88,
     "runtimeController": true
   },
   {
@@ -1636,7 +1830,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 78,
+    "index": 89,
     "runtimeController": true
   },
   {
@@ -1653,7 +1847,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 79,
+    "index": 90,
     "runtimeController": true
   },
   {
@@ -1669,7 +1863,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 80,
+    "index": 91,
     "runtimeController": true
   },
   {
@@ -1685,7 +1879,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 81,
+    "index": 92,
     "runtimeController": true
   },
   {
@@ -1701,7 +1895,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 82,
+    "index": 93,
     "runtimeController": true
   },
   {
@@ -1711,13 +1905,13 @@
     "group": "Petugas soal lanjutan",
     "auth": "staff",
     "response": "PageResponseImportSummary",
-    "description": "Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas.",
+    "description": "Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.",
     "status": 200,
     "array": false,
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 83,
+    "index": 94,
     "runtimeController": true
   },
   {
@@ -1733,7 +1927,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 84,
+    "index": 95,
     "runtimeController": true
   },
   {
@@ -1749,7 +1943,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 85,
+    "index": 96,
     "runtimeController": true
   },
   {
@@ -1765,7 +1959,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 86,
+    "index": 97,
     "runtimeController": true
   },
   {
@@ -1781,7 +1975,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 87,
+    "index": 98,
     "runtimeController": true
   },
   {
@@ -1797,7 +1991,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 88,
+    "index": 99,
     "runtimeController": true
   },
   {
@@ -1813,7 +2007,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 89,
+    "index": 100,
     "runtimeController": true
   },
   {
@@ -1829,7 +2023,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 90,
+    "index": 101,
     "runtimeController": true
   },
   {
@@ -1845,7 +2039,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 91,
+    "index": 102,
     "runtimeController": true
   },
   {
@@ -1861,7 +2055,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 92,
+    "index": 103,
     "runtimeController": true
   },
   {
@@ -1877,7 +2071,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 93,
+    "index": 104,
     "runtimeController": true
   },
   {
@@ -1893,7 +2087,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 94,
+    "index": 105,
     "runtimeController": true
   },
   {
@@ -1909,7 +2103,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 95,
+    "index": 106,
     "runtimeController": true
   },
   {
@@ -1925,7 +2119,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 96,
+    "index": 107,
     "runtimeController": true
   },
   {
@@ -1941,7 +2135,7 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 97,
+    "index": 108,
     "runtimeController": true
   },
   {
@@ -1957,7 +2151,645 @@
     "notes": [
       "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
-    "index": 98,
+    "index": 109,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/question-sets",
+    "title": "Daftar sumber soal",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "PageResponseQuestionSource",
+    "description": "Filter examTypeId, sourceYear, status, search, offset dan limit 1..100 (default 20). publishedCount menghitung master dengan versi terbit yang memenuhi kelengkapan pool, bukan jumlah seluruh revisi. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+    ],
+    "index": 110,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/question-sets",
+    "title": "Buat sumber soal",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "QuestionSource",
+    "description": "Identitas jenis ujian, kode dan tahun immutable. Upload koreksi menggunakan source ID yang sama. Kode global unik; tidak membuat tabel baru per tahun/sheet. usageScope=PRACTICE|TRYOUT|BOTH wajib eksplisit; immutable. Master hasil save mewarisi scope. Membership harus memiliki scope sama persis, tidak dapat melewati pemisahan lewat sumber lain.",
+    "status": 201,
+    "request": "SourceRequest",
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+    ],
+    "index": 111,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/question-sets/{id}",
+    "title": "Detail sumber soal",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "QuestionSource",
+    "description": "Metadata sumber dan stok. sourceYear adalah tahun sumber, berbeda dari edisi katalog tryout.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+    ],
+    "index": 112,
+    "runtimeController": true
+  },
+  {
+    "method": "patch",
+    "path": "/api/v1/staff/question-sets/{id}/status",
+    "title": "Arsip atau aktifkan sumber",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "QuestionSource",
+    "description": "Arsip menghentikan pemilihan dari blueprint yang menunjuk sumber tersebut. Tidak mengubah master soal atau snapshot sesi lama.",
+    "status": 200,
+    "request": "SourceStatus",
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+    ],
+    "index": 113,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/question-sets/{id}/items",
+    "title": "Anggota sumber soal",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "PageResponseSourceItem",
+    "description": "Daftar master, kode asal, subtes, versi terbaru/difficulty/status dan flag arsip. Versi terbaru dapat DRAFT sementara versi PUBLISHED sebelumnya masih tersedia di pool.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+    ],
+    "index": 114,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/question-sets/{id}/items",
+    "title": "Hubungkan master yang sudah ada",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "QuestionSource",
+    "description": "Relasi many-to-many tanpa menggandakan isi soal. Subtes master wajib sesuai exam type sumber. Kode asal unik per sumber/subtes; pasangan master yang sama dengan kode sama idempoten. Kode yang sudah dipakai tidak dapat diganti.",
+    "status": 200,
+    "request": "LinkSourceQuestion",
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+    ],
+    "index": 115,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/question-sets/{id}/template-mapping",
+    "title": "Pemetaan sheet template",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "SheetMapping",
+    "description": "Array sheetName dan subtestId aktif untuk metadata upload. Nama berasal dari kode subtes, dibatasi 31 karakter; benturan nama ditolak.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+    ],
+    "array": true,
+    "index": 116,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/question-sets/{id}/template",
+    "title": "Unduh template XLSX",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": null,
+    "description": "Workbook berisi header, pilihan difficulty/kunci dan sheet untuk subtes aktif. Isi teks sesuai panduan. Hapus sheet kosong dan pemetaannya jika hanya mengunggah sebagian subtes.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+    ],
+    "binary": true,
+    "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "index": 117,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/workbook-imports",
+    "title": "Upload Excel per sheet",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "WorkbookImport",
+    "description": "Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Kunci A atau daftar eksplisit B, C, D dibaca sebagai SINGLE_CHOICE atau MULTIPLE_CHOICE. Matriks benar-salah belum didukung dan tetap invalid.",
+    "status": 202,
+    "errors": [
+      "400 INVALID_UPLOAD_METADATA / AMBIGUOUS_UPLOAD / SOURCE_METADATA_MISMATCH",
+      "400 IMAGE_FORMAT / INVALID_IMAGE / IMAGE_ANCHOR_INVALID / ORPHAN_IMAGE",
+      "409 INVALID_CONTENT_SCOPE",
+      "413 FILE_TOO_LARGE"
+    ],
+    "multipart": true,
+    "metadataSchema": "WorkbookMetadata",
+    "uploadName": "questions.xlsx",
+    "uploadMime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "index": 118,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/workbook-imports",
+    "title": "Daftar impor Excel",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "PageResponseWorkbookImport",
+    "description": "Filter questionSetId/status dan pagination offset/limit. Tidak menyertakan isi/kunci soal. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+    ],
+    "index": 119,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/workbook-imports/{id}",
+    "title": "Detail hasil impor Excel",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "WorkbookImport",
+    "description": "Status batch/job, hitungan valid-invalid, dan status tiap sheet. READY berarti siap direview/disimpan, bukan otomatis published.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED",
+      "410 IMPORT_TRASHED"
+    ],
+    "index": 120,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/workbook-imports/{id}/candidates",
+    "title": "Preview kandidat Excel",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "CandidatePage",
+    "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED",
+      "410 IMPORT_TRASHED"
+    ],
+    "index": 121,
+    "runtimeController": true
+  },
+  {
+    "method": "patch",
+    "path": "/api/v1/staff/workbook-imports/{id}/candidates/{candidateId}",
+    "title": "Koreksi kandidat Excel",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "ExcelCandidate",
+    "description": "Memperbaiki kode/topik/difficulty/konten sebelum simpan. Topik harus aktif dan sesuai subtes sheet. Kandidat tersimpan tidak dapat diedit. Mengubah konten saja tidak memperbarui expectedVersionId untuk melewati konflik.",
+    "status": 200,
+    "request": "CandidateCorrection",
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED",
+      "410 IMPORT_TRASHED"
+    ],
+    "index": 122,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/workbook-imports/{id}/save",
+    "title": "Simpan kandidat Excel terpilih",
+    "group": "Sumber soal dan Excel",
+    "auth": "staff",
+    "response": "StaffQuestionResponse",
+    "description": "Maksimal 100 ID unik satu batch, semua atau rollback. Kode baru membuat master/DRAFT; perubahan pada soal terbit membuat revisi DRAFT. Konten sama termasuk bobot numerik yang setara menggunakan versi sama. Revisi hanya memakai baseline PUBLISHED yang immutable; jika master masih DRAFT saat ekstraksi, selesaikan draft lalu unggah ulang. Replay kandidat mengembalikan resolvedVersionId yang sama, bukan revisi terbaru. Tidak otomatis publish.",
+    "status": 200,
+    "request": "SaveWorkbookCandidates",
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED",
+      "410 IMPORT_TRASHED"
+    ],
+    "array": true,
+    "index": 123,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/question-sets",
+    "title": "Daftar sumber untuk komposisi",
+    "group": "Sumber soal dan Excel",
+    "auth": "admin",
+    "response": "PageResponseQuestionSource",
+    "description": "Admin membaca metadata/stok sumber untuk menyusun blueprint; tidak mendapat akses file, kandidat atau kunci soal. Mendukung filter usageScope=PRACTICE|TRYOUT|BOTH.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+    ],
+    "index": 124,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/question-sets/{id}",
+    "title": "Detail metadata sumber untuk admin",
+    "group": "Sumber soal dan Excel",
+    "auth": "admin",
+    "response": "QuestionSource",
+    "description": "Metadata jenis ujian/tahun dan hitungan soal, tanpa konten/kunci.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "409 INVALID_CONTENT_SCOPE / CANDIDATE_STALE / SOURCE_ARCHIVED"
+    ],
+    "index": 125,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/questions/{id}/publication",
+    "title": "Status publikasi dan revision",
+    "group": "Revisi publikasi dan antrean petugas",
+    "auth": "staff",
+    "response": "PublicationState",
+    "description": "Status master terpisah dari status konten versi. publishedVersionId dapat null untuk master yang belum terbit. affectedBlueprintCount menghitung paket aktif yang sesuai subtes, tujuan, topic/year dan sumber; bukan jumlah paket yang pasti kekurangan stok.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "403 ACCESS_DENIED",
+      "409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE"
+    ],
+    "index": 126,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/questions/{id}/unpublish",
+    "title": "Tarik publikasi soal",
+    "group": "Revisi publikasi dan antrean petugas",
+    "auth": "staff",
+    "response": "PublicationState",
+    "description": "Wajib versi publikasi/revisi terbaru dan alasan. Menarik seluruh versi master dari pool baru, tanpa fallback versi lama. Snapshot dan scoring sesi lama tetap. Konflik stale 409 PUBLICATION_STALE.",
+    "status": 200,
+    "request": "PublicationRequest",
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "403 ACCESS_DENIED",
+      "409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE"
+    ],
+    "index": 127,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/questions/{id}/republish",
+    "title": "Terbitkan kembali soal yang ditarik",
+    "group": "Revisi publikasi dan antrean petugas",
+    "auth": "staff",
+    "response": "StaffQuestionResponse",
+    "description": "Wajib membaca publication lagi setelah unpublish. Pemeriksaan versi/revisi dan alasan; clear penarikan dan publish versi terkini atomik. Normal publish menolak master ditarik dengan QUESTION_WITHDRAWN.",
+    "status": 200,
+    "request": "PublicationRequest",
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "403 ACCESS_DENIED",
+      "409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE"
+    ],
+    "index": 128,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/action-queue",
+    "title": "Antrean perlu tindakan",
+    "group": "Revisi publikasi dan antrean petugas",
+    "auth": "staff",
+    "response": "PageResponseActionItem",
+    "description": "Filter actionCode=IMPORT_FAILED|CANDIDATE_INVALID|CANDIDATE_UNSAVED|DRAFT_REVIEW; offset>=0, limit1..100. Satu entri per impor dengan prioritas gagal lalu invalid lalu unsaved, ditambah draft master terbaru. Urutan updatedAt,resourceId,itemType stabil.",
+    "status": 200,
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "403 ACCESS_DENIED",
+      "409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE"
+    ],
+    "index": 129,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/workbook-imports/{id}/retry",
+    "title": "Retry workbook gagal sementara",
+    "group": "Revisi publikasi dan antrean petugas",
+    "auth": "staff",
+    "response": "WorkbookImport",
+    "description": "Hanya FAILED dengan WORKBOOK_EXTRACTION_FAILED dan tanpa kandidat review; memakai job lama. Invalid/unsupported file atau kandidat existing menghasilkan 409; upload ulang file yang diperbaiki. Retry berulang saat queued/berjalan ditolak tanpa job ganda. Aturan sama berlaku melalui endpoint retry legacy.",
+    "status": 200,
+    "request": "MutationReason",
+    "errors": [
+      "400 VALIDATION_FAILED",
+      "403 ACCESS_DENIED",
+      "409 PUBLICATION_STALE / UPLOAD_AGAIN_REQUIRED / JOB_NOT_RETRYABLE",
+      "410 IMPORT_TRASHED"
+    ],
+    "index": 130,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/workbook-templates",
+    "title": "Template resmi per jenis ujian",
+    "group": "Template otomatis dan gambar soal",
+    "auth": "staff",
+    "response": "TemplateVersion",
+    "description": "Query examTypeId wajib. Versi pertama dibekukan dari kode subtes aktif, urutan kode alfabetis. Perubahan taxonomy tidak mengubah versi yang sudah terbit. Daftar diurutkan versi terbaru.",
+    "status": 200,
+    "array": true,
+    "index": 131,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/workbook-templates/{id}",
+    "title": "Detail template terversi",
+    "group": "Template otomatis dan gambar soal",
+    "auth": "staff",
+    "response": "TemplateVersion",
+    "description": "Nama, posisi sheet, header dan subtes ditetapkan backend. Versi terbit immutable.",
+    "status": 200,
+    "index": 132,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/workbook-templates/{id}/download",
+    "title": "Unduh template resmi",
+    "group": "Template otomatis dan gambar soal",
+    "auth": "staff",
+    "response": null,
+    "description": "File XLSX dengan sheet/urutan/header resmi. Dapat diisi dengan teks dan gambar PNG/JPEG yang ditempel pada sel di baris soal.",
+    "status": 200,
+    "binary": true,
+    "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "index": 133,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/assets/{id}",
+    "title": "Gambar kandidat dan master privat",
+    "group": "Template otomatis dan gambar soal",
+    "auth": "staff",
+    "response": null,
+    "description": "ID adalah fileId pada QuestionContent.images. Hanya raster PNG/JPEG privat purpose QUESTION_ASSET. File sumber atau ID tidak dikenal tidak dapat dibaca melalui endpoint ini. Gambar pembahasan pada sesi siswa hanya dapat dibaca setelah score_run tersedia; kepemilikan attempt selalu diperiksa.",
+    "status": 200,
+    "binary": true,
+    "mime": "image/png",
+    "index": 134,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/workbook-imports/{id}/refresh-answer-keys",
+    "title": "Baca ulang kunci Excel lama",
+    "group": "Template otomatis dan gambar soal",
+    "auth": "staff",
+    "response": "KeyRefreshReport",
+    "description": "Membaca file asli kembali untuk memperbarui kunci eksplisit dan answerType pada kandidat yang belum diedit/disimpan. Mempertahankan teks dan referensi gambar. Tidak menerbitkan master. Hanya READY/NEEDS_INPUT dengan sumber aktif. Aman diulang.",
+    "status": 200,
+    "request": "MutationReason",
+    "errors": [
+      "409 IMPORT_NOT_REVIEWABLE",
+      "410 IMPORT_TRASHED"
+    ],
+    "index": 135,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/upload-history",
+    "title": "Riwayat unggahan terpadu dan tempat sampah",
+    "group": "Tempat sampah unggahan",
+    "auth": "staffAdmin",
+    "response": "PageResponseUploadHistoryItem",
+    "description": "Daftar PDF/Excel tanpa request metadata per kartu. Filter format=PDF|EXCEL, status, trashed=false (default) atau true, offset>=0 dan limit1..100. Menyertakan nama file/sumber, pengunggah, revision, jumlah master berbeda dan permissions sesuai caller. Izin bersifat petunjuk; mutasi selalu memeriksa ulang. Nama akun tidak tersedia memakai fallback. Tidak berisi kunci soal.",
+    "status": 200,
+    "index": 136,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/imports/{id}/trash",
+    "title": "Buang unggahan PDF",
+    "group": "Tempat sampah unggahan",
+    "auth": "staffAdmin",
+    "response": "UploadHistoryItem",
+    "description": "Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.",
+    "status": 200,
+    "request": "UploadMutation",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "inputFormat": "XLSM",
+      "originalName": "SNBT_TO9.xlsm",
+      "sourceTitle": "SNBT TO9",
+      "createdAt": "2026-11-22T01:00:00Z",
+      "uploader": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "displayName": "Tim Konten"
+      },
+      "status": "READY",
+      "jobStatus": "SUCCEEDED",
+      "candidateCount": 160,
+      "validCount": 116,
+      "invalidCount": 44,
+      "savedQuestionCount": 12,
+      "revision": 4,
+      "deletedAt": "2026-11-22T02:00:00Z",
+      "permissions": {
+        "canDelete": false,
+        "deleteBlockedReason": "ALREADY_TRASHED",
+        "canRestore": true,
+        "restoreBlockedReason": null
+      }
+    },
+    "errors": [
+      "403 NOT_UPLOAD_OWNER",
+      "404 NOT_FOUND (termasuk format endpoint salah)",
+      "409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH"
+    ],
+    "notes": [
+      "Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.",
+      "Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.",
+      "Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY."
+    ],
+    "index": 137,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/imports/{id}/restore",
+    "title": "Pulihkan unggahan PDF",
+    "group": "Tempat sampah unggahan",
+    "auth": "staffAdmin",
+    "response": "UploadHistoryItem",
+    "description": "Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.",
+    "status": 200,
+    "request": "UploadMutation",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "inputFormat": "XLSM",
+      "originalName": "SNBT_TO9.xlsm",
+      "sourceTitle": "SNBT TO9",
+      "createdAt": "2026-11-22T01:00:00Z",
+      "uploader": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "displayName": "Tim Konten"
+      },
+      "status": "READY",
+      "jobStatus": "SUCCEEDED",
+      "candidateCount": 160,
+      "validCount": 116,
+      "invalidCount": 44,
+      "savedQuestionCount": 12,
+      "revision": 5,
+      "deletedAt": null,
+      "permissions": {
+        "canDelete": true,
+        "deleteBlockedReason": null,
+        "canRestore": false,
+        "restoreBlockedReason": "NOT_IN_TRASH"
+      }
+    },
+    "errors": [
+      "403 NOT_UPLOAD_OWNER",
+      "404 NOT_FOUND (termasuk format endpoint salah)",
+      "409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH"
+    ],
+    "notes": [
+      "Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.",
+      "Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.",
+      "Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY."
+    ],
+    "index": 138,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/workbook-imports/{id}/trash",
+    "title": "Buang unggahan Excel",
+    "group": "Tempat sampah unggahan",
+    "auth": "staffAdmin",
+    "response": "UploadHistoryItem",
+    "description": "Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.",
+    "status": 200,
+    "request": "UploadMutation",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "inputFormat": "XLSM",
+      "originalName": "SNBT_TO9.xlsm",
+      "sourceTitle": "SNBT TO9",
+      "createdAt": "2026-11-22T01:00:00Z",
+      "uploader": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "displayName": "Tim Konten"
+      },
+      "status": "READY",
+      "jobStatus": "SUCCEEDED",
+      "candidateCount": 160,
+      "validCount": 116,
+      "invalidCount": 44,
+      "savedQuestionCount": 12,
+      "revision": 4,
+      "deletedAt": "2026-11-22T02:00:00Z",
+      "permissions": {
+        "canDelete": false,
+        "deleteBlockedReason": "ALREADY_TRASHED",
+        "canRestore": true,
+        "restoreBlockedReason": null
+      }
+    },
+    "errors": [
+      "403 NOT_UPLOAD_OWNER",
+      "404 NOT_FOUND (termasuk format endpoint salah)",
+      "409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH"
+    ],
+    "notes": [
+      "Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.",
+      "Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.",
+      "Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY."
+    ],
+    "index": 139,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/workbook-imports/{id}/restore",
+    "title": "Pulihkan unggahan Excel",
+    "group": "Tempat sampah unggahan",
+    "auth": "staffAdmin",
+    "response": "UploadHistoryItem",
+    "description": "Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.",
+    "status": 200,
+    "request": "UploadMutation",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "inputFormat": "XLSM",
+      "originalName": "SNBT_TO9.xlsm",
+      "sourceTitle": "SNBT TO9",
+      "createdAt": "2026-11-22T01:00:00Z",
+      "uploader": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "displayName": "Tim Konten"
+      },
+      "status": "READY",
+      "jobStatus": "SUCCEEDED",
+      "candidateCount": 160,
+      "validCount": 116,
+      "invalidCount": 44,
+      "savedQuestionCount": 12,
+      "revision": 5,
+      "deletedAt": null,
+      "permissions": {
+        "canDelete": true,
+        "deleteBlockedReason": null,
+        "canRestore": false,
+        "restoreBlockedReason": "NOT_IN_TRASH"
+      }
+    },
+    "errors": [
+      "403 NOT_UPLOAD_OWNER",
+      "404 NOT_FOUND (termasuk format endpoint salah)",
+      "409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH"
+    ],
+    "notes": [
+      "Pengunggah dapat mengubah unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua. Admin memperoleh akses hanya ke riwayat dan aksi ini, bukan seluruh endpoint kunci staff.",
+      "Session, CSRF, alasan wajib dan expectedRevision diperlukan. Revision bertambah saat status, kandidat, penyimpanan atau trash berubah. Aksi diulang dengan revision lama ditolak.",
+      "Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY."
+    ],
+    "index": 140,
     "runtimeController": true
   }
 ]

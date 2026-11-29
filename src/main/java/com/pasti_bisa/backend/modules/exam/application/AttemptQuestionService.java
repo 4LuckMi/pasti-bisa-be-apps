@@ -15,7 +15,10 @@ public class AttemptQuestionService {
 
     public QuestionResponse question(QuestionQuery query) {
         QuestionRow question = repository.findQuestion(query);
+        var images=repository.findImages(question.versionId());
+        if(question.stem() instanceof tools.jackson.databind.node.ObjectNode stem){var ids=stem.putArray("assetIds");images.stream().filter(i->i.target().equals("STEM")).forEach(i->ids.add(i.id().toString()));}
         List<OptionRow> options = repository.findOptions(question.versionId());
+        for(var option:options)if(option.content() instanceof tools.jackson.databind.node.ObjectNode node){var ids=node.putArray("assetIds");images.stream().filter(i->i.target().equals("OPTION")&&option.code().equals(i.optionCode())).forEach(i->ids.add(i.id().toString()));}
         var ordered = new ArrayList<OptionRow>();
         if (question.optionOrder().isArray() && !question.optionOrder().isEmpty()) {
             for (var code : question.optionOrder()) {
@@ -26,10 +29,12 @@ public class AttemptQuestionService {
         List<OptionResponse> responseOptions = ordered.stream().map(option -> new OptionResponse(
                 option.id().toString(), option.code(), option.content(), question.finalized() ? option.correct() : null)).toList();
         UUID selected = question.selectedOptionId();
-        Boolean correct = question.finalized() && selected != null
-                ? options.stream().anyMatch(option -> option.id().equals(selected) && option.correct()) : null;
+        Boolean correct = question.finalized() && !question.selectedOptionIds().isEmpty()
+                ? new java.util.HashSet<>(question.selectedOptionIds()).equals(options.stream().filter(OptionRow::correct).map(OptionRow::id).collect(java.util.stream.Collectors.toSet())) : null;
         return new QuestionResponse(question.position(), question.stem(), responseOptions,
                 selected == null ? null : selected.toString(), question.flagged(), question.revision(), correct,
-                question.finalized() ? question.explanation() : null,question.scope());
+                question.finalized() ? question.explanation() : null,question.scope(),images.stream()
+                .filter(image->question.finalized()||!image.target().equals("EXPLANATION"))
+                .map(image->new QuestionImageResponse(image.id(),image.target(),image.optionCode(),image.position(),"/api/v1/users/current/attempts/"+query.attemptId()+"/questions/"+query.position()+"/assets/"+image.id())).toList(),question.answerType(),question.selectedOptionIds().stream().map(UUID::toString).toList());
     }
 }

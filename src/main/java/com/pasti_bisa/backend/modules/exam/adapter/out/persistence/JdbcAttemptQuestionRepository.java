@@ -25,7 +25,8 @@ public class JdbcAttemptQuestionRepository implements AttemptQuestionRepository 
     public QuestionRow findQuestion(QuestionQuery query) {
         return jdbc.queryForObject("""
                 SELECT item.question_version_id, item.position, item.option_order, version.stem, version.explanation,
-                       answer.selected_option_id, answer.flagged, answer.revision,
+                       answer.selected_option_id, answer.flagged, answer.revision,version.answer_type,
+                       ARRAY(SELECT option_id FROM answer_selection WHERE attempt_item_id=item.id ORDER BY option_id) AS selected_ids,
                        q.subtest_id,s.name AS subtest_name,q.topic_id,t.name AS topic_name,
                        EXISTS (SELECT 1 FROM score_run WHERE attempt_id = attempt.id) AS finalized
                 FROM attempt
@@ -40,7 +41,7 @@ public class JdbcAttemptQuestionRepository implements AttemptQuestionRepository 
                     rs.getObject("question_version_id", UUID.class), rs.getInt("position"), parseJson(rs.getString("stem")),
                     parseJson(rs.getString("option_order")), rs.getObject("selected_option_id", UUID.class),
                     rs.getBoolean("flagged"), rs.getInt("revision"), rs.getBoolean("finalized"), rs.getString("explanation"),
-                    new QuestionScope(rs.getObject("subtest_id",UUID.class),rs.getString("subtest_name"),rs.getObject("topic_id",UUID.class),rs.getString("topic_name"))));
+                    new QuestionScope(rs.getObject("subtest_id",UUID.class),rs.getString("subtest_name"),rs.getObject("topic_id",UUID.class),rs.getString("topic_name")),rs.getString("answer_type"),java.util.Arrays.stream((Object[])rs.getArray("selected_ids").getArray()).map(UUID.class::cast).toList()));
     }
 
     @Override
@@ -52,6 +53,8 @@ public class JdbcAttemptQuestionRepository implements AttemptQuestionRepository 
                     rs.getObject("id", UUID.class), rs.getString("option_code"), parseJson(rs.getString("content")), rs.getBoolean("correct_key")));
     }
 
+    @Override public List<ImageRow> findImages(UUID version){return jdbc.query("SELECT id,target,option_code,position FROM question_asset WHERE question_version_id=:id ORDER BY target,option_code NULLS FIRST,position,id",new MapSqlParameterSource("id",version),
+        (r,n)->new ImageRow(r.getObject("id",UUID.class),r.getString("target"),r.getString("option_code"),r.getInt("position")));}
     @Override
     public Optional<AssetFile> findAsset(QuestionQuery query, UUID assetId) {
         return jdbc.query("""
@@ -61,7 +64,7 @@ public class JdbcAttemptQuestionRepository implements AttemptQuestionRepository 
                 JOIN question_asset asset ON asset.question_version_id = item.question_version_id AND asset.id = :assetId
                 JOIN stored_file file ON file.id = asset.file_id
                 WHERE attempt.id = :attemptId AND account.email_canonical = :email AND file.visibility = 'PRIVATE'
-                  AND file.purpose = 'QUESTION_ASSET'
+                  AND file.purpose = 'QUESTION_ASSET' AND (asset.target<>'EXPLANATION' OR EXISTS(SELECT 1 FROM score_run WHERE attempt_id=attempt.id))
                 """, params(query).addValue("assetId", assetId),
                 (rs, row) -> new AssetFile(rs.getString("relative_path"), rs.getString("mime_type"))).stream().findFirst();
     }

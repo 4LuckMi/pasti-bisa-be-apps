@@ -25,5 +25,8 @@ public interface CatalogManagementRepository {
     BlueprintVersion createVersion(UUID id,BlueprintVersionRequest body);
     BlueprintVersion version(UUID id,UUID versionId);
     BlueprintDetail publish(UUID id,UUID versionId,PublishRequest body);
-    BlueprintDetail status(UUID id,String status);
+    BlueprintDetail status(UUID id,String status,long expectedRevision);
+    BlueprintResponse metadata(UUID id,BlueprintMetadataRequest body);
+    CompositionPreview preview(UUID id,PreviewRequest body);
+    BlueprintVisibility visibility(UUID id);
 }

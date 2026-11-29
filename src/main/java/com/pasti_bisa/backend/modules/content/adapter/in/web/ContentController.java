@@ -19,9 +19,10 @@ import com.pasti_bisa.backend.shared.web.BusinessException;
 @PreAuthorize("hasRole('QUESTION_STAFF')")
 public class ContentController {
     private final ContentImportService content;
+    private final com.pasti_bisa.backend.modules.content.application.StaffRevisionService revisions;
 
-    public ContentController(ContentImportService content) {
-        this.content = content;
+    public ContentController(ContentImportService content,com.pasti_bisa.backend.modules.content.application.StaffRevisionService revisions) {
+        this.content = content;this.revisions=revisions;
     }
 
     private int limit(int limit) {
@@ -81,9 +82,10 @@ public class ContentController {
 
     @GetMapping("/imports/{id}/source")
     public ResponseEntity<FileSystemResource> source(@PathVariable UUID id) throws IOException {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=source.pdf")
-                .body(new FileSystemResource(content.source(id)));
+        var path=content.source(id);boolean macro=path.toString().endsWith(".xlsm"),workbook=macro||path.toString().endsWith(".xlsx");
+        return ResponseEntity.ok().contentType(workbook?MediaType.parseMediaType(macro?WorkbookImportController.XLSM:WorkbookImportController.XLSX):MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=source"+(macro?".xlsm":workbook?".xlsx":".pdf"))
+                .body(new FileSystemResource(path));
     }
 
     @PostMapping("/questions")
@@ -111,7 +113,13 @@ public class ContentController {
     }
 
     @PostMapping("/questions/{id}/publish")
-    public QuestionResponse publish(Authentication auth, @PathVariable UUID id) {
+    public QuestionResponse publish(Authentication auth, @PathVariable UUID id,
+            @Valid @RequestBody(required=false) com.pasti_bisa.backend.modules.content.application.dto.StaffRevisionDtos.PublishOptions body) {
+        if(body!=null&&(body.expectedVersionId()!=null||body.expectedRevision()!=null||body.reason()!=null)){
+            if(body.expectedVersionId()==null||body.expectedRevision()==null||body.reason()==null||body.reason().isBlank())
+                throw new BusinessException(400,"PUBLICATION_TOKEN_REQUIRED","Send expectedVersionId, expectedRevision and a nonblank reason together");
+            return revisions.publishReviewed(auth.getName(),id,new com.pasti_bisa.backend.modules.content.application.dto.StaffRevisionDtos.PublishReviewedRequest(body.expectedVersionId(),body.expectedRevision(),body.reason()));
+        }
         return content.publish(auth.getName(), id);
     }
 

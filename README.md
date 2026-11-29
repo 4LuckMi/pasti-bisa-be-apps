@@ -2,7 +2,8 @@
 
 Backend modular monolith berbasis Spring Boot 4.1.2 dan Java 25, mengikuti PRD PastiSiap v2.0. Kontrak API dan aturan domain yang menjadi acuan ada di [PRD PastiSiap](https://skorin-flow-lab.annualgnome.chatgpt.site/).
 
-Dokumentasi lengkap tersedia di [dokumentasi teknis backend](docs/backend/README.md): arsitektur/flowchart,
+Indeks seluruh dokumen tersedia di [docs/README.md](docs/README.md). Dokumentasi teknis utama tersedia di
+[dokumentasi backend](docs/backend/README.md): arsitektur/flowchart,
 ERD dan kamus database, status fitur/roadmap, serta setiap endpoint beserta request/response dan validasinya.
 Tersedia juga [versi HTML offline](docs/backend/backend-documentation.html) dengan diagram yang sudah dirender.
 
@@ -10,20 +11,23 @@ Tersedia juga [versi HTML offline](docs/backend/backend-documentation.html) deng
 
 Backend sudah mencakup login/register, katalog, lifecycle tryout/practice, penyimpanan jawaban, scoring asinkron,
 bank soal terversi, serta upload PDF teks/scan dengan review kandidat. Riset, keputusan dan urutan implementasi
-tersedia di [rencana arsitektur](docs/learning-architecture-plan.md). Endpoint admin/petugas tersedia; UI admin dan integrasi gateway pembayaran belum dikerjakan.
+tersedia di [rencana arsitektur](docs/learning/learning-architecture-plan.md). Endpoint admin/petugas tersedia; UI admin dan integrasi gateway pembayaran belum dikerjakan.
 
 | Area | Status di repo saat ini |
 |---|---|
 | Runtime Java 25, Spring MVC, validasi, PostgreSQL | Setup tersedia |
-| Migrasi Flyway dan schema PRD | V1–V7; V7 menambahkan pencabutan sesi, revision draft/harga dan permintaan refund |
+| Migrasi Flyway dan schema PRD | V1-V19; sumber siswa, trash, ringkasan koleksi, keamanan paket admin dan pembersihan fixture demo lama |
 | Clean architecture | `modules/<domain>/{domain,application,adapter}` dan `shared` |
 | Health | `GET /api/v1/health` dan Actuator health |
 | CSRF | `GET /api/v1/csrf` mengeluarkan token session untuk mutasi |
-| Identity | Register/login password dan Google OAuth2/OIDC, profil dan target siswa, session logout dan CSRF; reset password, rate limit, dan provisioning role internal belum tersedia |
+| Identity | Register/login password dan Google OAuth2/OIDC, profil dan target siswa, session logout dan CSRF; provisioning akun internal oleh admin tersedia; reset password dan rate limit belum tersedia |
 | Katalog, tryout, practice | Detail dan kesiapan pool, start/resume idempoten, autosave revision, deadline, finalize, hasil/review |
 | Bank soal dan PDF/OCR | Upload privat, worker PDFBox/Tesseract, review kandidat, draft, publish, versi baru, arsip |
+| Excel per sheet | XLSX satu sumber/jenis/tahun; mapping subtes, staging, koreksi, versi stale guard, simpan draft dan publish terpisah |
+| Generate dari sumber | questionSetIds, alokasi difficulty dan repeatPolicy per section; snapshot sesi tetap immutable |
 | Scoring | BINARY/OPTION_WEIGHT; indeks latihan terversi, bukan skor resmi/IRT; leaderboard kompetisi tidak diisi dari sesi acak |
-| Dummy | Profil `demo`: 4 kategori/katalog, 48 soal matematika contoh dan PDF contoh 2 soal |
+| Sumber soal siswa | Katalog sumber terbit, tryout seluruh subtes dan latihan per subtes tanpa kewajiban topik; tanpa fallback dummy |
+| Akun dummy internal | Setup development eksplisit membuat admin dan petugas dengan password acak, role terpisah dan verifikasi login/akses |
 | API dan worker terpisah | Compose menjalankan PostgreSQL, API dan worker job persisten dengan lease/retry |
 | Admin | Pengguna/peran/status, taxonomy, paket/policy/blueprint terversi, readiness/publish, dashboard, audit dan retry job |
 | Keuangan | Daftar/detail order/langganan, revoke dan kasus refund PENDING_PROVIDER; gateway belum terintegrasi |
@@ -38,6 +42,7 @@ Endpoint bisnis baru sebaiknya mengikuti kontrak prefix `/api/v1` dalam bagian �
 - Docker Desktop/Compose opsional, memakai `compose.yaml` dan `Dockerfile`.
 - Tesseract OCR dengan model bahasa Indonesia dan Inggris dipasang pada image backend. PDFBox membaca teks/render; worker menjalankan OCR pada halaman dengan teks minim, di luar thread request.
 - springdoc-openapi 3.2.x dipakai untuk Spring Boot 4.1.x; PDFBox 3.0.8 dipakai untuk ekstraksi/render PDF.
+- Apache POI 6.0.0 membaca XLSX dan membuat template; workbook dibatasi sebelum dimuat, tanpa evaluasi formula/macro/link eksternal.
 - Spring Security memakai sesi server dan proteksi CSRF. Email/password dan Google OAuth tersedia. Registrasi publik selalu membuat user type `SISWA` dengan role `CUSTOMER`; admin dapat membuat akun internal SSO atau mengganti role akun existing. Bootstrap admin pertama dijelaskan pada [panduan operasional](docs/backend/05-operations.md#bootstrap-admin-pertama).
 - Google OAuth2/OIDC tersedia sebagai pilihan selain email/password. Atur `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` dari Google Cloud Console; callback lokal default `http://localhost:8080/login/oauth2/code/google` harus didaftarkan sebagai Authorized redirect URI. `OAUTH_SUCCESS_REDIRECT` mengatur halaman tujuan setelah login berhasil (default `/`).
 - Springdoc menyediakan Swagger UI pada `/swagger-ui.html` dan dokumen OpenAPI pada `/api-docs`.
@@ -51,7 +56,7 @@ Endpoint bisnis baru sebaiknya mengikuti kontrak prefix `/api/v1` dalam bagian �
    Copy-Item .env.example .env
    ```
 
-3. `SPRING_PROFILES_ACTIVE=demo` mengaktifkan katalog/soal dummy dan login email/password. Jika Google SSO sudah dikonfigurasi, gunakan `SPRING_PROFILES_ACTIVE=oauth,demo`. Untuk database tanpa fixture demo, hilangkan `demo` dari profil. Menonaktifkan profil tidak menghapus fixture yang sudah tersimpan. Profil `oauth` memerlukan kedua kredensial Google.
+3. Kosongkan `SPRING_PROFILES_ACTIVE` untuk login email/password, atau gunakan `oauth` jika Google SSO sudah dikonfigurasi. Seeder soal dummy hanya ada pada test; profil `demo` tidak menambah konten contoh pada aplikasi. V19 menghapus fixture lama yang tidak direferensikan dan menyembunyikan snapshot historis yang masih harus dipertahankan. Profil `oauth` memerlukan kedua kredensial Google.
 
 4. Jalankan PostgreSQL, API dan worker:
 
@@ -60,7 +65,7 @@ Endpoint bisnis baru sebaiknya mengikuti kontrak prefix `/api/v1` dalam bagian �
    docker compose logs -f api worker
    ```
 
-   Compose menunggu database sehat. Flyway menerapkan migration otomatis; profil demo menambah fixture idempoten. Worker memproses scoring, deadline dan impor PDF. Login ulang setelah API dibangun ulang karena session masih disimpan di memori.
+   Compose menunggu database sehat. Flyway menerapkan migration otomatis. Worker memproses scoring, deadline serta impor PDF/XLSX. Login ulang setelah API dibangun ulang karena session masih disimpan di memori.
 5. Buka `http://localhost:8080/api/v1/health`. Swagger tersedia di `http://localhost:8080/swagger-ui.html`.
 6. Hentikan layanan dengan:
 
@@ -71,6 +76,35 @@ Endpoint bisnis baru sebaiknya mengikuti kontrak prefix `/api/v1` dalam bagian �
 Data PostgreSQL tersimpan di named volume `postgres_data`; file yang diunggah disimpan di folder `storage`. `docker compose down` mempertahankan data tersebut.
 
 Nilai `.env.example` hanya untuk development lokal. Jangan gunakan password contoh atau `COOKIE_SECURE=false` pada deployment HTTPS.
+
+### Akun dummy admin dan petugas bank soal
+
+Setelah Docker berjalan, jalankan dari root repository:
+
+```powershell
+.\scripts\setup-demo-accounts.ps1
+```
+
+Script membangun image terbaru, menjalankan backend, lalu membuat dua akun lokal dan menguji login serta batas aksesnya:
+
+| Email | User type | Role |
+|---|---|---|
+| admin.demo@pastisiap.test | INTERNAL | PLATFORM_ADMIN |
+| staff.demo@pastisiap.test | INTERNAL | QUESTION_STAFF |
+
+Password acak disimpan di `target/demo-accounts.credentials.json`. Import collection
+`postman/PastiSiap-Backend.postman_collection.json` dan environment privat
+`target/PastiSiap-Demo-Accounts.postman_environment.json`, lalu gunakan folder **Local demo - admin and question staff login**.
+Ambil CSRF sebelum login dan ambil ulang setelah login sebelum mutasi. Cookie session Postman dipakai otomatis.
+Folder `target` diabaikan Git; jangan memindahkan environment berisi password ke folder dokumentasi/public Postman.
+
+Setup ulang memakai password yang sama tanpa mengubah hash/role/status akun. Gunakan `-SkipBuild` bila image sudah terbaru.
+Jika email sudah dipakai akun lain atau izin/password dummy berubah, setup berhenti tanpa memberi hak tambahan.
+Profil biasa `demo` tidak membuat akun internal; provisioning ini hanya berjalan melalui tool `demo-accounts` yang eksplisit.
+
+Backend saat ini memiliki **48 operasi API petugas**: dashboard/taxonomy, bank soal dan versi/draft/publish/arsip,
+impor PDF dan Excel beserta review kandidat, sumber soal/tahun, template, riwayat/retry, audit dan kebutuhan stok.
+Gambar PNG/JPEG pada soal, opsi dan pembahasan didukung dalam XLSX/XLSM. FE memakai template resmi dan mapping otomatis; jenis multi-jawaban/benar-salah belum didukung scoring.
 
 ### Build dan unduhan dependency
 
@@ -184,7 +218,7 @@ Register/login biasa menerima JSON; contoh register: `{"email":"siswa@example.co
 
 ### Postman
 
-Import [`postman/PastiSiap-Backend.postman_collection.json`](postman/PastiSiap-Backend.postman_collection.json) ke Postman. Collection memuat auth, profil, katalog, lifecycle tryout/practice dan bank soal/impor. Jalankan **Get CSRF Token** sebelum register/login, lalu katalog/topik untuk mengisi ID otomatis. Google SSO tetap dimulai melalui browser; cookie session harus tersedia di cookie jar Postman. Panduan urutan uji ada di [panduan learning API](docs/learning-api.md).
+Import [`postman/PastiSiap-Backend.postman_collection.json`](postman/PastiSiap-Backend.postman_collection.json) ke Postman. Collection memuat auth, profil, katalog, lifecycle tryout/practice dan bank soal/impor. Jalankan **Get CSRF Token** sebelum register/login, lalu katalog/topik untuk mengisi ID otomatis. Google SSO tetap dimulai melalui browser; cookie session harus tersedia di cookie jar Postman. Panduan urutan uji ada di [panduan learning API](docs/learning/learning-api.md).
 
 ## Struktur kode
 
@@ -221,7 +255,7 @@ Refactor DTO tidak mengubah skema database dan tidak memerlukan migration baru.
 
 ## Skema database dan Flyway
 
-Flyway menerapkan migration secara berurutan saat aplikasi mulai. `V1` membuat tabel inti, `V2` melengkapi domain PRD, `V3` menambahkan OAuth, `V4` menambahkan user type, `V5` melengkapi profil/target, `V6` menambahkan lifecycle konten/sesi, dan `V7` menambahkan revision pencabutan sesi/draft/harga serta ledger permintaan refund. Migration lama dipertahankan; perubahan selanjutnya memakai V8 atau berikutnya.
+Flyway menerapkan migration secara berurutan saat aplikasi mulai. `V1` membuat tabel inti, `V2` melengkapi domain PRD, `V3` menambahkan OAuth, `V4` menambahkan user type, `V5` melengkapi profil/target, `V6` menambahkan lifecycle konten/sesi, `V7` menambahkan revision pencabutan sesi/draft/harga serta ledger permintaan refund, `V8` menambahkan index read siswa, dan `V9` menambahkan arsitektur sumber soal serta impor Excel. Migration lama dipertahankan; V10 menambahkan usage scope, penarikan publikasi dan revision; perubahan selanjutnya memakai V11 atau berikutnya.
 
 Dengan Docker Compose, jalankan atau bangun ulang API agar Flyway memproses migration yang ada di image:
 
@@ -274,7 +308,37 @@ docker compose -p pastisiap-verify -f compose.verify.yaml down
 ```
 
 Tes mencakup Flyway, fixture, start bersamaan/idempoten, kuota, revision, deadline, kepemilikan, versi immutable,
-scoring, lease worker, upload/publish, PDF teks/scan dan pembatasan storage. Lihat [alur dan endpoint](docs/learning-api.md).
+scoring, lease worker, upload/publish, PDF teks/scan dan pembatasan storage. Lihat [alur dan endpoint](docs/learning/learning-api.md).
 
 Berikutnya: manajemen paket/blueprint dan akun internal, gateway pembayaran, recovery session, deployment/backup,
 serta uji kualitas parser dengan PDF nyata. Rumus, tabel, gambar dan layout kompleks tetap memerlukan review petugas.
+
+
+### Upload Excel dengan mapping otomatis dan gambar
+
+Halaman FE /staff/upload memakai template resmi dari GET /api/v1/staff/workbook-templates?examTypeId=...
+Petugas mengisi jenis ujian, tahun, nama sumber, tujuan dan file. Backend membuat sumber dan mapping; tidak perlu isian sheet manual.
+WorkbookMetadata memakai examTypeId, templateVersionId, sourceYear, sourceTitle dan usageScope. Untuk revisi sumber lama, questionSetId opsional dengan metadata yang cocok.
+Nama/urutan sheet harus sesuai versi template; versi terbit tidak berubah mengikuti taxonomy. Legacy questionSetId+sheets masih diterima.
+XLSX dan XLSM didukung; macro tidak dijalankan dan formula tidak dievaluasi. Tempel PNG/JPEG pada sel soal/opsi/pembahasan di baris soal yang sama.
+Gambar disimpan di storage/assets dan direferensikan oleh ID, bukan base64 di database. Pembahasan gambar siswa baru tersedia setelah scoring.
+Contoh asli pengguna diuji terpisah: 160 baris, 52 penempatan gambar dan 23 file gambar unik. 94 baris memakai format kunci multi-jawaban/benar-salah yang belum didukung; 44 di antaranya juga belum mempunyai opsi terstruktur. Baris tersebut ditahan untuk review, tidak otomatis dipublish.
+
+
+### Standar SNBT tujuh sheet
+
+Pilih jenis ujian **UTBK-SNBT (7 Subtes)** pada halaman upload. Migration V12 menyediakan template terbit yang dibekukan:
+PU → PPU → PBM → PK → LBI → LBE → PM. Demo NUMERIK tetap merupakan jenis ujian terpisah.
+Nama subtes mengikuti [Kerangka UTBK SNPMB](https://snpmb.id/fr/). Template untuk bank soal tidak memaksakan jumlah baris per sheet.
+File contoh TO9 dibagi mengikuti blok materi sumber: 1–30 PU, 31–50 PPU, 51–70 PBM, 71–90 PK, 91–120 LBI, 121–140 LBE, 141–160 PM.
+Nomor global dipertahankan sebagai question_code. Kolom legacy_score opsional mempertahankan NILAI asli; bobot jawaban tunggal juga dipetakan ke weight_a..weight_e.
+Kunci multi-jawaban/benar-salah tetap literal dan ditandai review; pembagian sheet tidak mengubah scorer menjadi multi-answer.
+File keluaran pengguna berada di outputs yang diabaikan Git. Tidak ada soal pengguna yang dimasukkan ke migration atau fixture publik.
+
+### Kunci Excel lebih dari satu
+
+Isi `correct_answer` dengan `B, C, D` untuk multi-jawaban; satu huruf untuk pilihan tunggal. Review menandai seluruh kunci. Siswa memakai checkbox dan `selectedOptionIds`; BINARY hanya memberi nilai benar jika pilihan tepat sama dengan seluruh kunci. Matriks benar-salah belum didukung. Untuk impor lama gunakan **Baca ulang kunci Excel** sebelum menyimpan draft; koreksi manual dan kandidat tersimpan dilewati.
+
+### Hapus riwayat unggahan
+
+Buka **Riwayat Unggahan → Hapus unggahan**, isi alasan dan konfirmasi. Unggahan bisa dipulihkan lewat **Tempat sampah**. Hanya pengunggah atau admin; proses worker harus selesai. Master dan hasil siswa tetap tersimpan. Ini soft delete; purge fisik belum tersedia. Kontrak lengkap ada di [operasional backend](docs/backend/05-operations.md#tempat-sampah-unggahan-v14).

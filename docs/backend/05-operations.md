@@ -76,6 +76,8 @@ scoring dan pemeriksaan expiry. Pemisahan antrean/kapasitas worker termasuk road
 | V5 | Sekolah, kelas dan skor target |
 | V6 | Mode/demo blueprint, idempotency hash/reason, metadata impor, lease token dan guard snapshot/answer/source |
 | V7 | Revision sesi/draft, keluarga/revisi harga immutable, ledger permintaan refund dan index audit |
+| V8 | Index read dashboard/riwayat siswa, versi soal terbit terbaru, dan periode cohort |
+| V9 | Kumpulan sumber/N:M, staging Excel/sheet, guard lingkup dan versi stale, sumber section immutable, view/function pool |
 
 Migrasi berjalan otomatis saat startup aplikasi. File migration harus berada dalam JAR image terbaru.
 
@@ -90,7 +92,16 @@ startup Flyway dan versi image; jangan menjalankan repair/baseline/reset secara 
 
 Profil demo memuat 4 kategori/katalog, 48 soal aritmetika generik dan PDF contoh di
 `storage/demo/sample-questions.pdf`. Fixture idempoten; menonaktifkan profil tidak menghapus data yang sudah masuk.
-Tidak ada akun internal/password default. Register publik tetap SISWA+CUSTOMER.
+Profil biasa tidak membuat akun internal/password default. Register publik tetap SISWA+CUSTOMER.
+Untuk akun dummy development terpisah, jalankan `scripts/setup-demo-accounts.ps1` dari root repository.
+Tool eksplisit ini membuat `admin.demo@pastisiap.test` (INTERNAL/PLATFORM_ADMIN) dan
+`staff.demo@pastisiap.test` (INTERNAL/QUESTION_STAFF), menggunakan password acak dari
+`target/demo-accounts.credentials.json`. Environment Postman privat dan hasil uji login/role
+ditulis ke `target/PastiSiap-Demo-Accounts.postman_environment.json` dan `target/demo-accounts-verification.json`.
+File tersebut diabaikan Git; collection publik hanya berisi placeholder password.
+Setup ulang idempoten dan menolak bentrok identitas atau perubahan password/role/status; tidak mempromosikan akun existing.
+Service Compose `demo-accounts` hanya aktif melalui profile `demo-tools`, tanpa port HTTP, dan berhenti setelah seed.
+Tidak ada perubahan migration/schema untuk fixture akun ini. Untuk deployment sebenarnya gunakan provisioning admin terkontrol di bawah.
 
 Untuk uji petugas lokal, operator memilih akun existing dan menjalankan provisioning yang eksplisit:
 
@@ -122,7 +133,21 @@ Untuk akun password existing, gunakan `PUT /admin/users/{id}/roles`. User type d
 
 ### Menjalankan endpoint internal
 
-1. Dari repo backend jalankan `docker compose up --build -d`; V7 berjalan otomatis saat API mulai.
+Saat ini ada **48 operasi petugas** yang dijaga role QUESTION_STAFF pada `/api/v1/staff/**`:
+
+| Controller | Operasi | Cakupan |
+|---|---:|---|
+| ContentController | 14 | Taxonomy read, upload/status/sumber PDF, review kandidat, save, master/detail/versi/publish/arsip |
+| QuestionBankController | 11 | Dashboard, filter bank soal, versi/detail, draft/revision, history/retry/bulk save, audit, stok pool |
+| StaffRevisionController | 5 | Publikasi/read revision, unpublish, republish, antrean tindakan, retry workbook |
+| WorkbookImportController | 14 | Sumber jenis/tahun dan item, status, mapping/template Excel, upload/list/status, review/koreksi/save kandidat |
+
+Kontrak request/response tiap operasi tersedia pada [referensi API](03-api-reference.md) dan collection Postman.
+Admin memerlukan PLATFORM_ADMIN dan tidak otomatis memperoleh QUESTION_STAFF. Akun demo memegang tepat satu role.
+Rangkaian tes mencakup upload PDF/OCR dan Excel, review/save/publish, immutability, stok/generasi dan batas akses.
+Tidak semua variasi file nyata sudah tercakup; rich asset dan essay tetap pada roadmap.
+
+1. Dari repo backend jalankan `docker compose up --build -d`; V9 berjalan otomatis saat API mulai.
 2. Import ulang collection Postman, login akun berizin lalu ambil CSRF dari session/cookie yang sama.
 3. Petugas: taxonomy → upload/status/candidates → koreksi → save draft → GET draft/revision → edit/publish.
 4. Admin: taxonomy → scoring policy → blueprint → versi → readiness → publish. Kirim active version terakhir
@@ -140,7 +165,7 @@ docker compose -p pastisiap-verify -f compose.verify.yaml down
 ```
 
 Suite memakai database tmpfs terpisah dan Maven/JDK 25 + OCR asli. Tidak menyentuh akun/database development.
-28 tes yang ada dijelaskan di roadmap; hasil pengujian sebelumnya tidak berarti semua skenario produksi lulus.
+Suite dan cakupan tes dijelaskan di roadmap; hasil pengujian sebelumnya tidak berarti semua skenario produksi lulus.
 Untuk perubahan dokumentasi/annotation, verifikasi tambahan memeriksa semua operasi runtime terdokumentasi,
 semua contoh terhadap key DTO, referensi schema/link dan tidak adanya endpoint lama pada kontrak baru.
 
@@ -159,9 +184,10 @@ SSO Google harus diselesaikan lewat browser; Postman tidak menyelesaikan consent
 | 409 revision | Fetch soal/navigator lagi dan gunakan revision terakhir |
 | FINALIZING berkepanjangan | Periksa worker dan job; admin dapat retry job FAILED, bukan PROCESSING atau hasil yang sudah selesai |
 | Batch QUEUED | Pastikan worker hidup dan storage mount sama |
-| Batch FAILED | Periksa jobId/log extractor, PDF encrypted/limit/OCR dan file tersedia |
+| Batch FAILED | Periksa errorCode/jobId/log worker; PDF encrypted/limit/OCR atau format/header/sheet XLSX, serta file sumber tersedia |
 | 500 | Cocokkan requestId response dengan log; jangan hanya membaca ringkasan startup |
 | Image registry/DNS error | Periksa koneksi/DNS/proxy Docker; ini berbeda dari compile error kode |
+| Docker read-only / no space / I/O error | Periksa ruang drive host tempat VHD Docker disimpan. Bebaskan ruang, lalu restart Docker secara terkontrol; pertahankan volume dan VHD data. |
 
 ```powershell
 docker compose logs --since 10m api | Select-String -SimpleMatch 'REQUEST_ID' -Context 0,20
@@ -182,8 +208,8 @@ Jangan menganggap bind mount storage lokal otomatis merupakan backup off-host.
 
 1. Review controller, DTO, service, migrasi dan konfigurasi yang berubah.
 2. Perbarui snapshot runtime `/api-docs` setelah rebuild, tanpa menyalin secret/session atau baris pengguna.
-3. Perbarui catatan/example pada `generate-reference.mjs`. Export ulang metadata skema jika ada migrasi baru.
-4. Jalankan `node docs/backend/generate-reference.mjs`, lalu `node docs/backend/validate-docs.mjs`.
+3. Perbarui catatan/example pada `generate-reference.mjs`, `student-reference.mjs`, `internal-reference.mjs` atau `workbook-reference.mjs`. Export ulang metadata skema jika ada migrasi baru.
+4. Jalankan generator reference, `node postman/update-internal.mjs`, `node postman/update-student-experience.mjs`, `node postman/update-workbook.mjs`, lalu `node docs/backend/validate-docs.mjs`.
 5. Review hasil Markdown, diagram dan schema; update Postman bila kontrak berubah.
 
 Generator tidak melakukan deployment, migrasi atau mutasi data pengguna; hanya membaca snapshot JSON lokal
@@ -200,6 +226,99 @@ npm install --prefix $renderRoot --no-save --package-lock=false --ignore-scripts
 node docs/backend/build-html.mjs
 ```
 
-Renderer memakai profil browser headless terpisah, memvalidasi 14 diagram dengan engine Mermaid,
+Renderer memakai profil browser headless terpisah, memvalidasi 17 diagram dengan engine Mermaid,
 menyimpan SVG dan menggabungkan seluruh bab menjadi HTML offline. Library renderer tidak diperlukan
 untuk membaca hasil HTML. Lokasi package/browser alternatif dapat diberikan sebagai dua argumen script.
+
+Argumen ketiga opsional menentukan direktori kerja renderer, misalnya ketika drive C penuh:
+
+```powershell
+$renderRoot = Join-Path $PWD 'target/documentation-runtime'
+$renderScratch = Join-Path $PWD 'target/documentation-scratch'
+$renderBrowser = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+node docs/backend/build-html.mjs $renderRoot $renderBrowser $renderScratch
+```
+
+Pasang library pada renderRoot jika belum tersedia. target/ diabaikan Git. Jika mount disk Docker tetap
+macet setelah ruang tersedia, ikuti [panduan disk WSL Microsoft](https://learn.microsoft.com/en-us/windows/wsl/disk-space).
+Penghentian seluruh WSL juga memutus distribusi Linux lain yang berjalan; simpan pekerjaan dan pastikan
+persetujuan pemilik proses sebelum melakukannya. Reset/format/delete volume bukan langkah diagnosis awal.
+
+
+## Revisi bank soal V10
+
+1. Login petugas, ambil CSRF. Sumber Excel baru wajib usageScope=PRACTICE/TRYOUT/BOTH.
+2. Upload XLSX, poll status, lalu review kandidat menggunakan sheetId, validationStatus dan saveStatus.
+3. summary kandidat mengikuti batch/sheet; total mengikuti semua filter. Save tetap atomik, tidak otomatis publish.
+4. Untuk menarik soal, GET /staff/questions/{id}/publication lalu POST /unpublish dengan expectedPublishedVersionId, expectedRevision dan reason.
+5. Untuk menerbitkan kembali, baca publication terbaru lalu POST /republish dengan baseline tersebut. Normal /publish tidak dapat melewati penarikan.
+6. Antrean GET /staff/action-queue mendukung actionCode dan pagination. Satu impor muncul sekali menurut prioritas gagal, invalid, kemudian belum disimpan; draft terbaru muncul terpisah.
+7. POST /staff/workbook-imports/{id}/retry hanya untuk kegagalan ekstraksi sementara tanpa kandidat existing. File invalid/unsupported perlu upload ulang. Jalur retry lama memakai penjagaan yang sama.
+
+Jalankan docker compose up --build -d untuk memakai kode dan migration terbaru. V10 dijalankan Flyway otomatis; tidak perlu menghapus volume.
+Field usageScope pada endpoint PDF/manual opsional demi kompatibilitas, default BOTH. Klien baru harus mengirim tujuan eksplisit.
+Tujuan master/sumber tidak dapat diubah setelah dibuat; klasifikasi ulang legacy BOTH dilakukan melalui sumber/master baru, bukan SQL massal.
+affectedBlueprintCount adalah jumlah paket aktif yang cocok dengan lingkup/subtes/topic/year/sumber, bukan jumlah yang pasti gagal readiness.
+Pada V11 format MCQ menerima XLSX/XLSM dan gambar PNG/JPEG anchored. VBA tidak dijalankan; OLE, rich in-cell image dan essay belum didukung. File asli diteruskan tanpa mengganti ekstensi.
+
+Postman: folder Question staff - publication and action queue menambahkan GET state, unpublish, republish, retry dan filter kandidat.
+Laporan tes lokal ada di target/staff-revision-tests-final.log. Tidak ada credential baru dalam collection publik.
+
+
+## Template otomatis dan gambar V11
+
+Alur utama: pilih jenis ujian → unduh template resmi → isi teks/gambar → upload → review → save draft → publish.
+GET /staff/workbook-templates?examTypeId=... mengembalikan versi dan urutan sheet. GET /staff/workbook-templates/{id}/download mengunduh XLSX.
+POST /staff/workbook-imports menerima file XLSX/XLSM dan metadata {examTypeId,templateVersionId,sourceYear,sourceTitle,usageScope}.
+Untuk revisi, questionSetId boleh ditambahkan bila metadata sama; jangan kirim sheets bersama templateVersionId.
+Identitas sumber otomatis memakai jenis, tahun, scope dan judul yang dipangkas spasinya; judul berbeda berarti sumber berbeda.
+Mapping legacy questionSetId+sheets tetap tersedia untuk file lama; nama sheet yang tidak cocok tidak ditebak oleh alur template resmi.
+
+Tempel PNG/JPEG sebagai gambar Excel biasa pada sel question_text/question_image, option_a sampai option_e, atau explanation/explanation_image.
+Anchor harus pada baris data soal yang sama, bukan header atau baris kosong. Sel bisa berisi teks sekaligus gambar atau gambar saja.
+Gambar identik dalam satu sheet memakai satu file privat dan beberapa referensi posisi. Maksimum 20 gambar per soal, 500 per workbook, 4 MiB dan 16 megapiksel per gambar; expanded workbook tetap maksimum 16 MiB.
+VBA dipertahankan dalam file asli tetapi tidak dijalankan. Formula menjadi error review; OLE, ActiveX, external references, in-cell rich images, SVG dan format non-PNG/JPEG ditolak.
+QuestionContent.images memuat fileId,target,optionCode,position. GET /staff/assets/{fileId} dipakai petugas untuk preview privat.
+Respons soal sesi memuat images dengan assetId dan URL milik sesi; stem/option.content.assetIds tetap ada untuk kompatibilitas.
+Gambar pembahasan tidak dikirim dan tidak dapat diunduh siswa sebelum scoring selesai. Asset dari attempt orang lain menghasilkan 404.
+
+Pada verifikasi awal V11, contoh XLSM pengguna terbaca read-only: 160 baris, 52 penempatan, 23 gambar unik. Saat itu 94 baris perlu review. Setelah V13, 50 kunci multi-jawaban diterima, sehingga tersisa 44 baris benar-salah dengan opsi belum terstruktur. Tidak ada OCR/tebakan opsi atau kunci otomatis.
+Tes eksternal dijalankan eksplisit dengan WORKBOOK_SAMPLE; suite standar tidak memerlukan file pribadi pengguna.
+FE upload/review/sesi dan allowlist proxy telah diselaraskan. Postman memakai folder Question staff - automatic template upload and images.
+
+
+## Standar SNBT V12
+
+Jenis ujian UTBK-SNBT (7 Subtes), code SNBT di kategori UTBK, memiliki template tetap dengan urutan PU, PPU, PBM, PK, LBI, LBE, PM.
+Template ini disediakan migration, bukan mengikuti urutan alfabet saat GET pertama; referensi subtes dan posisi dibekukan setelah PUBLISHED.
+Daftar kandidat workbook juga diurutkan mengikuti sheet_index, kemudian nomor baris, bukan UUID acak sheet.
+File contoh TO9 memakai 30/20/20/20/30/20/20 soal per sheet sesuai blok sumber. SourceItemCode mempertahankan nomor global 1–160.
+legacy_score adalah kolom kompatibilitas opsional yang diterima parser untuk mempertahankan nilai asli. Jangan menambah sheet panduan ke file impor.
+Source, teks, opsi, kunci, pembahasan, bobot dan hash 52 penempatan gambar sudah dibandingkan melalui tes file read-only.
+Pada V12 terdapat 94 baris perlu review; V13 menambahkan dukungan kunci multi-jawaban eksplisit sehingga tersisa 44 baris benar-salah yang belum memiliki opsi terstruktur.
+
+## V13: kunci dan jawaban jamak
+
+Kunci Excel eksplisit seperti `B, C, D` dipetakan ke `MULTIPLE_CHOICE`; satu huruf menjadi `SINGLE_CHOICE`. Tidak menyimpulkan kunci dari pembahasan. Opsi tetap 2–5 kode A–E. Format matriks benar-salah belum didukung.
+
+`question_version.answer_type` mengikuti versi konten. `answer_selection` menyimpan himpunan UUID opsi per `attempt_item`, dengan FK ke `answer` dan `question_option`. Trigger menjaga versi snapshot, batas satu opsi untuk single, dan menutup perubahan setelah sesi berakhir. Jawaban tunggal lama dibackfill; `selected_option_id` dipertahankan untuk kompatibilitas single.
+
+API baca soal mengirim `answerType` dan `selectedOptionIds`. Autosave multi mengirim `selectedOptionIds`, `flagged`, `expectedRevision`; jangan mengirim legacy `selectedOptionId` bersamaan. Daftar kosong menghapus pilihan. BINARY memakai kecocokan himpunan penuh, tanpa nilai parsial; pool OPTION_WEIGHT mengecualikan multi-jawaban. Kunci dan gambar pembahasan tetap tertutup sampai hasil siap.
+
+Petugas dapat memakai `POST /api/v1/staff/workbook-imports/{id}/refresh-answer-keys` dengan alasan untuk membaca ulang kunci file asli. Teks/gambar dipertahankan; kandidat yang diedit/disimpan dilewati, tidak otomatis publish. Tombol FE: **Baca ulang kunci Excel**.
+
+Verifikasi file TO9: 160 kandidat, **116 valid dan 44 invalid** setelah 50 kunci multi dipulihkan. Kandidat PU pertama memiliki kunci B, C, D. 44 lainnya memerlukan dukungan matriks benar-salah/opsi terstruktur. Pengujian backend 56 lulus; frontend typecheck dan 81 tes lulus.
+
+## Tempat sampah unggahan V14
+
+Halaman **Riwayat Unggahan** menyediakan **Hapus unggahan**, **Tempat sampah**, dan **Pulihkan unggahan**. Nama file, sumber, tanggal WIB dan nama pengunggah berasal dari backend. FE memakai `GET /api/v1/staff/upload-history` dengan filter `format=PDF|EXCEL`, `status`, `trashed`, `offset`, `limit`; endpoint riwayat legacy tetap tersedia dan mengecualikan tempat sampah.
+
+Mutasi PDF: `POST /api/v1/staff/imports/{id}/trash` atau `/restore`. Excel: `POST /api/v1/staff/workbook-imports/{id}/trash` atau `/restore`. Body `{expectedRevision,reason}` wajib, bersama session dan CSRF. Response `UploadHistoryItem` memuat revision/permissions terbaru. Petugas hanya unggahan sendiri; PLATFORM_ADMIN dapat mengubah semua melalui endpoint ini tanpa mendapat akses umum ke kunci/file staff.
+
+Batch harus READY/NEEDS_INPUT/FAILED dan job SUCCEEDED/FAILED. QUEUED/PROCESSING/RETRY_WAIT, lease atau transaksi bersamaan ditolak 409 IMPORT_BUSY. Revision stale ditolak IMPORT_STALE. Pengulangan dengan revision lama juga ditolak. Pembacaan dan mutasi kandidat/file sumber batch terbuang menghasilkan 410 IMPORT_TRASHED, termasuk retry job lewat admin. Restore ditolak ACTIVE_UPLOAD_EXISTS bila file identik sudah diunggah ulang dalam lingkup yang sama.
+
+`import_batch` menambah deleted_at, deleted_by, delete_reason dan revision. Trigger menambah revision pada perubahan batch; koreksi dan simpan kandidat juga memperbarui batch. Mutasi mengunci batch/job tanpa menunggu serta mencatat actor, alasan, waktu dan requestId dalam audit. Soft delete tidak mengubah status ekstraksi. Batch terbuang dikeluarkan dari daftar aktif, statistik impor dan antrean tindakan; master draft yang telah dibuat tetap dapat masuk antrean review master.
+
+Master soal, seluruh versi, koleksi sumber, relasi provenance, gambar terpakai, blueprint, snapshot sesi, jawaban dan hasil tidak dihapus. Preview gambar staging terbuang ditutup kecuali file tersebut masih digunakan master. Upload ulang tidak memakai batch yang berada di tempat sampah.
+
+**Batas implementasi:** belum ada purge fisik, penghapusan master, penjadwalan retensi, atau kedaluwarsa restore. Data masih tersimpan di database/storage sampai fitur purge berbasis pemeriksaan referensi dibuat. Usulan retensi 30 hari belum diaktifkan. Tidak ada pembersihan massal unggahan pengguna.

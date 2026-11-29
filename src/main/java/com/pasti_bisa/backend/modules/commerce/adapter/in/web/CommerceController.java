@@ -1,0 +1,25 @@
+package com.pasti_bisa.backend.modules.commerce.adapter.in.web;
+
+import java.util.UUID;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+import com.pasti_bisa.backend.modules.commerce.application.CommerceService;
+import com.pasti_bisa.backend.modules.commerce.application.dto.CommerceDtos.*;
+
+@RestController
+@RequestMapping("/api/v1")
+public class CommerceController {
+    private final CommerceService service;
+    public CommerceController(CommerceService service){this.service=service;}
+    @PostMapping("/checkout-sessions") @ResponseStatus(HttpStatus.CREATED) @PreAuthorize("hasRole('CUSTOMER')")
+    public CheckoutSession create(Authentication authentication,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody CheckoutRequest request){return service.checkout(authentication.getName(),request,key);}
+    @GetMapping("/checkout-sessions/{id}") @PreAuthorize("hasRole('CUSTOMER')")
+    public CheckoutSession checkout(Authentication authentication,@PathVariable UUID id){return service.checkout(authentication.getName(),id);}
+    @GetMapping("/payments/{id}") @PreAuthorize("hasRole('CUSTOMER')")
+    public PaymentStatus payment(Authentication authentication,@PathVariable UUID id){return service.payment(authentication.getName(),id);}
+    @PostMapping("/payments/webhooks/midtrans")
+    public WebhookResponse webhook(@RequestBody MidtransNotification notification){return service.webhook(notification);}
+}
