@@ -3,6 +3,6 @@
 .vscode
 target
 .maven-cache
-storage
+/storage
 .env
 .env.*
