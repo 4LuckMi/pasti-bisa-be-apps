@@ -342,3 +342,40 @@ Isi `correct_answer` dengan `B, C, D` untuk multi-jawaban; satu huruf untuk pili
 ### Hapus riwayat unggahan
 
 Buka **Riwayat Unggahan → Hapus unggahan**, isi alasan dan konfirmasi. Unggahan bisa dipulihkan lewat **Tempat sampah**. Hanya pengunggah atau admin; proses worker harus selesai. Master dan hasil siswa tetap tersimpan. Ini soft delete; purge fisik belum tersedia. Kontrak lengkap ada di [operasional backend](docs/backend/05-operations.md#tempat-sampah-unggahan-v14).
+
+## Server deployment
+
+- Pushes to `pipeline/dev` publish the `pipeline-dev` image channel after CI
+  passes. Use this channel for the first staging deployment before merging.
+- Pushes to `development` publish the `development` channel after CI passes.
+  Switch staging to this channel after the pilot deployment is verified.
+- Pushes to `main` publish a candidate tagged `main-<commit SHA>`. Pushing a
+  release tag such as `v1.2.0` publishes that tested candidate under the
+  release tag. Production deployment is manual.
+
+Install `compose.deploy.yaml`, `scripts/pull-deploy.sh`, and
+`scripts/deploy.sh` together in the deployment directory. Use a protected
+`.env` with `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NETWORK`,
+`API_PROXY_ALIAS`, and the applicable variables from `.env.example`.
+The API and worker share a persistent volume. Back it up with PostgreSQL.
+Configure NPM to forward the API hostname to `http://<API_PROXY_ALIAS>:8080`
+with TLS. The server account needs Docker Compose, Docker Buildx, jq, curl,
+and GHCR read access for private images.
+
+The unit files in `deploy/systemd/` run the staging pull every minute.
+After validating this command and GHCR access, install them in
+`/etc/systemd/system/` and enable `pastisiap-backend-staging.timer`.
+Log in to GHCR as the service account (root by default). After merging,
+set `DEPLOY_CHANNEL=development` in the staging directory’s
+`deploy-channel.env` to switch channels.
+
+```bash
+bash /opt/stacks/pastisiap-backend-staging/pull-deploy.sh \
+  /opt/stacks/pastisiap-backend-staging pipeline-dev \
+  https://staging-be.pastisiap.my.id/actuator/health
+```
+
+For production, run the same script with the production deployment
+directory, release tag, and HTTPS health URL. The script resolves the tag
+to a digest, checks application health, and restores the previous image
+on failure. Review Flyway migration compatibility before releasing.

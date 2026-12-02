@@ -1,0 +1,49 @@
+x-backend: &backend
+  image: ${APP_IMAGE:?Set APP_IMAGE to the release image digest}
+  restart: unless-stopped
+  env_file: .env
+  volumes:
+    - storage:/app/storage
+
+services:
+  api:
+    <<: *backend
+    environment:
+      SERVER_PORT: "8080"
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      COOKIE_SECURE: "true"
+      STORAGE_ROOT: /app/storage
+    networks:
+      database:
+      proxy:
+        aliases:
+          - ${API_PROXY_ALIAS:?Set a unique API_PROXY_ALIAS}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 45s
+      retries: 6
+
+  worker:
+    <<: *backend
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: worker
+      STORAGE_ROOT: /app/storage
+      WORKER_ENABLED: "true"
+    networks:
+      - database
+
+networks:
+  database:
+    external: true
+    name: ${DB_NETWORK:?Set DB_NETWORK to the PostgreSQL Docker network}
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-workloads-proxy}
+
+volumes:
+  storage:
