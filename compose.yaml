@@ -34,6 +34,11 @@ services:
       OAUTH_REDIRECT_URI: ${OAUTH_REDIRECT_URI:-http://localhost:8080/login/oauth2/code/google}
       OAUTH_SUCCESS_REDIRECT: ${OAUTH_SUCCESS_REDIRECT:-/}
       STORAGE_ROOT: /app/storage
+      MIDTRANS_ENABLED: ${MIDTRANS_ENABLED:-false}
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+      MIDTRANS_SIGNATURE_SECRET_KEY: ${MIDTRANS_SIGNATURE_SECRET_KEY:-}
+      MIDTRANS_SNAP_URL: ${MIDTRANS_SNAP_URL:-https://app.sandbox.midtrans.com/snap/v1/transactions}
+      MIDTRANS_API_URL: ${MIDTRANS_API_URL:-https://api.sandbox.midtrans.com/v2}
     ports:
       - "${SERVER_PORT:-8080}:8080"
     volumes:
@@ -69,6 +74,11 @@ services:
       DB_USERNAME: ${DB_USERNAME:-pastisiap}
       DB_PASSWORD: ${DB_PASSWORD:-pastisiap}
       STORAGE_ROOT: /app/storage
+      MIDTRANS_ENABLED: ${MIDTRANS_ENABLED:-false}
+      MIDTRANS_SERVER_KEY: ${MIDTRANS_SERVER_KEY:-}
+      MIDTRANS_SIGNATURE_SECRET_KEY: ${MIDTRANS_SIGNATURE_SECRET_KEY:-}
+      MIDTRANS_SNAP_URL: ${MIDTRANS_SNAP_URL:-https://app.sandbox.midtrans.com/snap/v1/transactions}
+      MIDTRANS_API_URL: ${MIDTRANS_API_URL:-https://api.sandbox.midtrans.com/v2}
       WORKER_ENABLED: "true"
       JAVA_TOOL_OPTIONS: -Xmx512m
     mem_limit: 768m

@@ -1,7 +1,7 @@
 HELP.md
 target/
 outputs/
-storage/
+/storage/
 .env
 .env.*
 !.env.example
