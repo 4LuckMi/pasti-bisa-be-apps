@@ -2,6 +2,7 @@
 
 Salin `payment-client.mjs` ke proyek frontend. Modul ES ini memakai `fetch` dan `sessionStorage` bawaan browser. Contoh mengasumsikan satu pembelian yang sedang ditangani per akun per tab. Siapkan route kembali, misalnya `/pembayaran/status`, lalu gunakan route itu sebagai URL kembali di konfigurasi Snap staging.
 
+- [Dokumentasi HTML Payment Gateway](index.html)
 - [Kontrak API, contoh JSON, dan validasi frontend](api-contract.md)
 - [Modul JavaScript untuk frontend](payment-client.mjs)
 

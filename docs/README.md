@@ -30,6 +30,8 @@ yang sedang dilakukan; jangan menggunakan file JSON generated sebagai pengganti 
 - [User redesign backend plan](frontend/user-redesign-backend-plan.md)
 - [Frontend blueprint composition fix](frontend/frontend-blueprint-composition-fix-plan.md)
 - [Kontrak dan implementasi payment gateway frontend](frontend/payment-gateway/README.md)
+- [Dokumentasi HTML Payment Gateway](frontend/payment-gateway/index.html)
+- [Log pekerjaan harian](work-log/README.md)
 
 ## File JSON
 
