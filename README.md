@@ -11,12 +11,12 @@ Tersedia juga [versi HTML offline](docs/backend/backend-documentation.html) deng
 
 Backend sudah mencakup login/register, katalog, lifecycle tryout/practice, penyimpanan jawaban, scoring asinkron,
 bank soal terversi, serta upload PDF teks/scan dengan review kandidat. Riset, keputusan dan urutan implementasi
-tersedia di [rencana arsitektur](docs/learning/learning-architecture-plan.md). Endpoint admin/petugas tersedia; UI admin dan integrasi gateway pembayaran belum dikerjakan.
+tersedia di [rencana arsitektur](docs/learning/learning-architecture-plan.md). Endpoint admin dan petugas tersedia. Pembayaran Premium memakai Midtrans Snap. Lihat [alur dan konfigurasi Midtrans](docs/backend/midtrans-payment-flow.md).
 
 | Area | Status di repo saat ini |
 |---|---|
 | Runtime Java 25, Spring MVC, validasi, PostgreSQL | Setup tersedia |
-| Migrasi Flyway dan schema PRD | V1-V19; sumber siswa, trash, ringkasan koleksi, keamanan paket admin dan pembersihan fixture demo lama |
+| Migrasi Flyway dan schema PRD | V1–V25, termasuk pemulihan checkout dan rekonsiliasi pembayaran Midtrans |
 | Clean architecture | `modules/<domain>/{domain,application,adapter}` dan `shared` |
 | Health | `GET /api/v1/health` dan Actuator health |
 | CSRF | `GET /api/v1/csrf` mengeluarkan token session untuk mutasi |
@@ -30,7 +30,7 @@ tersedia di [rencana arsitektur](docs/learning/learning-architecture-plan.md). E
 | Akun dummy internal | Setup development eksplisit membuat admin dan petugas dengan password acak, role terpisah dan verifikasi login/akses |
 | API dan worker terpisah | Compose menjalankan PostgreSQL, API dan worker job persisten dengan lease/retry |
 | Admin | Pengguna/peran/status, taxonomy, paket/policy/blueprint terversi, readiness/publish, dashboard, audit dan retry job |
-| Keuangan | Daftar/detail order/langganan, revoke dan kasus refund PENDING_PROVIDER; gateway belum terintegrasi |
+| Keuangan | Checkout Snap, webhook dan rekonsiliasi pembayaran, aktivasi Premium, daftar/detail order dan langganan, revoke dan kasus refund PENDING_PROVIDER |
 
 Endpoint bisnis baru sebaiknya mengikuti kontrak prefix `/api/v1` dalam bagian “API & batas transaksi” PRD. Untuk menjaga integritas, attempt, kuota WIB, finalisasi, webhook payment, dan publikasi konten harus dibuat sebagai transaksi idempoten dengan constraint database. Jangan menganggap kolom/tabel yang sudah ada sebagai implementasi aturan bisnis tersebut.
 
@@ -296,7 +296,7 @@ dengan `docker compose build --build-arg MAVEN_TEST_ARGS=-Dtest=ApiRequestLoggin
 - Jangan mengaktifkan `ddl-auto=update`; perubahan database dibuat lewat migrasi Flyway baru.
 - File upload harus disimpan di storage privat; jangan menyimpan PDF biner dalam PostgreSQL atau memasukkan rahasia ke payload job/log.
 - Gunakan `COOKIE_SECURE=true` di balik HTTPS. Reverse proxy dan frontend same-origin belum termasuk dalam Compose development ini.
-- Gateway pembayaran, SMTP, backup off-host, Caddy, frontend React, serta alert produksi belum dikonfigurasi karena vendor/credential/deployment belum disediakan.
+- Midtrans Snap dapat diaktifkan melalui konfigurasi environment. Lihat [konfigurasi Sandbox dan Production](docs/backend/midtrans-payment-flow.md#konfigurasi-sandbox-dan-production). SMTP, backup off-host, Caddy, frontend React, serta alert produksi memerlukan konfigurasi deployment.
 
 ## Verifikasi learning API
 
@@ -310,7 +310,7 @@ docker compose -p pastisiap-verify -f compose.verify.yaml down
 Tes mencakup Flyway, fixture, start bersamaan/idempoten, kuota, revision, deadline, kepemilikan, versi immutable,
 scoring, lease worker, upload/publish, PDF teks/scan dan pembatasan storage. Lihat [alur dan endpoint](docs/learning/learning-api.md).
 
-Berikutnya: manajemen paket/blueprint dan akun internal, gateway pembayaran, recovery session, deployment/backup,
+Berikutnya: manajemen paket/blueprint dan akun internal, pengujian pembayaran di Sandbox, recovery session, deployment/backup,
 serta uji kualitas parser dengan PDF nyata. Rumus, tabel, gambar dan layout kompleks tetap memerlukan review petugas.
 
 

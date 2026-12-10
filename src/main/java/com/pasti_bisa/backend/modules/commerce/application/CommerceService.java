@@ -2,27 +2,117 @@ package com.pasti_bisa.backend.modules.commerce.application;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.time.*;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import com.pasti_bisa.backend.modules.commerce.application.dto.CommerceDtos.*;
 import com.pasti_bisa.backend.shared.web.BusinessException;
 
 @Service
 public class CommerceService {
-    private final CommerceRepository repository;private final PaymentProvider provider;private final Clock clock;
-    public CommerceService(CommerceRepository repository,PaymentProvider provider,Clock clock){this.repository=repository;this.provider=provider;this.clock=clock;}
-    @Transactional public CheckoutSession checkout(String email,CheckoutRequest request,String key){
-        if(key==null||!key.matches("[A-Za-z0-9._:-]{8,128}"))throw new BusinessException(400,"IDEMPOTENCY_KEY_REQUIRED","Send an Idempotency-Key with 8 to 128 safe characters");
-        if(!provider.configured())throw new BusinessException(503,"PAYMENT_PROVIDER_NOT_CONFIGURED","Midtrans configuration is not installed yet");
-        Instant now=clock.instant(),expires=now.plus(Duration.ofHours(24));String hash=hash(request.planId().toString());
-        var draft=repository.prepare(email,request.planId(),key,hash,now,expires);if(draft.replay())return draft.session();
-        return repository.attachProvider(draft.session().id(),provider.create(draft.session().id(),draft.session().amountMinor(),draft.session().currency(),draft.customerEmail(),draft.planName(),expires));
+    private static final Logger log = LoggerFactory.getLogger(CommerceService.class);
+    private final CommerceRepository repository;
+    private final PaymentProvider provider;
+    private final Clock clock;
+
+    public CommerceService(CommerceRepository repository, PaymentProvider provider, Clock clock) {
+        this.repository = repository;
+        this.provider = provider;
+        this.clock = clock;
     }
-    public CheckoutSession checkout(String email,UUID id){return repository.checkout(email,id);}
-    public PaymentStatus payment(String email,UUID id){return repository.payment(email,id);}
-    @Transactional public WebhookResponse webhook(MidtransNotification notification){boolean verified=provider.verify(notification);return repository.process(notification,verified,clock.instant());}
-    private static String hash(String value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}catch(Exception e){throw new IllegalStateException(e);}}
+
+    public CheckoutSession checkout(String email, CheckoutRequest request, String key) {
+        if (key == null || !key.matches("[A-Za-z0-9._:-]{8,128}")) {
+            throw new BusinessException(400, "IDEMPOTENCY_KEY_REQUIRED", "Send an Idempotency-Key with 8 to 128 safe characters");
+        }
+        if (!provider.configured()) {
+            throw new BusinessException(503, "PAYMENT_PROVIDER_NOT_CONFIGURED", "Midtrans is not configured");
+        }
+
+        var now = clock.instant();
+        var draft = repository.prepare(email, request.planId(), key, hash(request.planId()), now.plus(Duration.ofHours(24)));
+        var session = draft.session();
+        if (!requiresCheckout(session, now)) {
+            return session;
+        }
+
+        var claim = repository.claimCheckout(session.id(), now);
+        if (claim.isEmpty()) {
+            var latest = repository.checkout(email, session.id());
+            if (!requiresCheckout(latest, now)) {
+                return latest;
+            }
+            throw new BusinessException(409, "CHECKOUT_IN_PROGRESS", "Retry checkout with the same Idempotency-Key");
+        }
+
+        var result = provider.create(session.id(), session.amountMinor(), draft.customerEmail(), draft.planName(), session.expiresAt());
+        return repository.attachProvider(session.id(), claim.get(), result);
+    }
+
+    private static boolean requiresCheckout(CheckoutSession session, Instant now) {
+        return "PENDING".equals(session.status()) && session.redirectUrl() == null && session.expiresAt() != null
+            && session.expiresAt().isAfter(now);
+    }
+
+    public CheckoutSession checkout(String email, UUID id) {
+        return repository.checkout(email, id);
+    }
+
+    public PaymentStatus payment(String email, UUID id) {
+        return repository.payment(email, id);
+    }
+
+    public WebhookResponse webhook(MidtransNotification notification) {
+        if (!provider.verify(notification)) {
+            return new WebhookResponse(false, false, "UNKNOWN");
+        }
+
+        UUID id;
+        try {
+            id = UUID.fromString(notification.order_id());
+        } catch (IllegalArgumentException e) {
+            return new WebhookResponse(false, false, "UNKNOWN");
+        }
+        if (!id.toString().equals(notification.order_id()) || !repository.isMidtransOrder(id)) {
+            return new WebhookResponse(false, false, "UNKNOWN");
+        }
+
+        return provider.status(id)
+            .map(status -> repository.process(id, status, clock.instant()))
+            .orElseThrow(() -> new BusinessException(502, "PAYMENT_STATUS_UNAVAILABLE", "Midtrans transaction status is not available yet"));
+    }
+
+    public void reconcilePendingPayments() {
+        if (!provider.configured()) {
+            return;
+        }
+        for (UUID id : repository.claimPendingPayments(clock.instant())) {
+            try {
+                var status = provider.status(id);
+                var now = clock.instant();
+                if (status.isPresent()) {
+                    repository.process(id, status.get(), now);
+                } else {
+                    repository.expireUnstartedOrder(id, now);
+                }
+            } catch (RuntimeException e) {
+                log.warn("Midtrans reconciliation failed for order {}", id, e);
+            }
+        }
+    }
+
+    private static String hash(UUID planId) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(planId.toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 }
