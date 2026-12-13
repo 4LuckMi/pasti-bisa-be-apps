@@ -253,6 +253,51 @@ class LearningIntegrationTests {
         exams.expire(UUID.fromString(id));drainJobs();
         assertThat(browser.send("GET","/api/v1/users/current/attempts/"+id+"/result",null,200,null).get("terminalReason").asString()).isEqualTo("TIMED_OUT");
     }
+    @Test void tryoutIntegrityEventsAreDurableIdempotentAndAutoFinalize() throws Exception {
+        var browser=new Browser().register(false);
+        String id=start(browser,UUID.randomUUID().toString());
+        var session=browser.send("GET","/api/v1/users/current/attempts/"+id,null,200,null);
+        assertThat(session.get("integrity").get("violationCount").asInt()).isZero();
+        assertThat(session.get("integrity").get("maximumViolations").asInt()).isEqualTo(3);
+
+        var stranger=new Browser().register(false);
+        String strangerEvent=UUID.randomUUID().toString();
+        stranger.send("POST","/api/v1/users/current/attempts/"+id+"/integrity-events",
+                "{\"eventId\":\""+strangerEvent+"\",\"type\":\"TAB_HIDDEN\",\"occurredAt\":\"2026-12-11T10:00:00.000Z\"}",404,strangerEvent);
+
+        String firstEvent=UUID.randomUUID().toString();
+        String firstBody="{\"eventId\":\""+firstEvent+"\",\"type\":\"TAB_HIDDEN\",\"occurredAt\":\"2026-12-11T10:00:00.000Z\"}";
+        var first=browser.send("POST","/api/v1/users/current/attempts/"+id+"/integrity-events",firstBody,200,firstEvent);
+        assertThat(first.get("violationCount").asInt()).isEqualTo(1);
+        assertThat(first.get("autoFinalized").asBoolean()).isFalse();
+        assertThat(browser.send("POST","/api/v1/users/current/attempts/"+id+"/integrity-events",firstBody,200,firstEvent)).isEqualTo(first);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM tryout_integrity_event WHERE attempt_id=?::uuid",Integer.class,id)).isEqualTo(1);
+        String conflictingEvent=UUID.randomUUID().toString();
+        browser.send("POST","/api/v1/users/current/attempts/"+id+"/integrity-events",
+                firstBody.replace(firstEvent,conflictingEvent),409,firstEvent);
+
+        for(int count=2;count<=4;count++) {
+            String event=UUID.randomUUID().toString();
+            String type=count%2==0?"FULLSCREEN_EXIT":"TAB_HIDDEN";
+            var response=browser.send("POST","/api/v1/users/current/attempts/"+id+"/integrity-events",
+                    "{\"eventId\":\""+event+"\",\"type\":\""+type+"\",\"occurredAt\":\"2026-12-11T10:00:0"+count+".000Z\"}",200,event);
+            assertThat(response.get("violationCount").asInt()).isEqualTo(count);
+            assertThat(response.get("maximumViolations").asInt()).isEqualTo(3);
+            assertThat(response.get("autoFinalized").asBoolean()).isEqualTo(count==4);
+            assertThat(response.get("status").asString()).isEqualTo(count==4?"FINALIZING":"IN_PROGRESS");
+        }
+        drainJobs();
+        var result=browser.send("GET","/api/v1/users/current/attempts/"+id+"/result",null,200,null);
+        assertThat(result.get("status").asString()).isEqualTo("COMPLETED");
+        assertThat(result.get("terminalReason").asString()).isEqualTo("INTEGRITY_VIOLATION");
+        assertThat(browser.send("GET","/api/v1/users/current/attempts/"+id,null,200,null).get("integrity").get("violationCount").asInt()).isEqualTo(4);
+
+        var practice=browser.send("POST","/api/v1/practice/attempts","{\"topicId\":\""+DemoDataSeeder.id("UTBK:topic")+"\",\"questionCount\":1}",200,UUID.randomUUID().toString());
+        assertThat(practice.get("integrity").isNull()).isTrue();
+        String practiceEvent=UUID.randomUUID().toString();
+        browser.send("POST","/api/v1/users/current/attempts/"+practice.get("attemptId").asString()+"/integrity-events",
+                "{\"eventId\":\""+practiceEvent+"\",\"type\":\"TAB_HIDDEN\",\"occurredAt\":\"2026-12-11T10:01:00.000Z\"}",409,practiceEvent);
+    }
     @Test void uploadIsPrivateDeduplicatedAndRequiresExplicitPublish() throws Exception {
         var customer=new Browser().register(false);
         customer.send("GET","/api/v1/staff/imports",null,403,null);

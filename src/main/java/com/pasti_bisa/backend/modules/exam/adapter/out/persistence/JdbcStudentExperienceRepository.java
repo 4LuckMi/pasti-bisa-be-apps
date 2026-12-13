@@ -99,9 +99,9 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
                 new MapSqlParameterSource("email",email).addValue("day",day),(r,n)->r.getInt(1)).stream().findFirst().orElse(0);
         var membership=membership(email,now);String tier=membership.tier();
         var goal=jdbc.queryForObject("""
-            SELECT daily_target_questions,weekly_target_sessions FROM goal_configuration
+            SELECT daily_target_questions,daily_target_minutes,weekly_target_sessions FROM goal_configuration
             WHERE membership_tier=:tier AND active ORDER BY version DESC LIMIT 1
-            """,new MapSqlParameterSource("tier",tier),(r,n)->new int[]{r.getInt(1),r.getInt(2)});
+            """,new MapSqlParameterSource("tier",tier),(r,n)->new int[]{r.getInt(1),r.getInt(2),r.getInt(3)});
         LocalDate weekStart=day.with(java.time.DayOfWeek.MONDAY),weekEnd=weekStart.plusDays(6);
         var goalParams=new MapSqlParameterSource("email",email)
             .addValue("dayStart",day.atStartOfDay(WIB).toOffsetDateTime()).addValue("dayEnd",day.plusDays(1).atStartOfDay(WIB).toOffsetDateTime())
@@ -113,16 +113,56 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
             """,goalParams,Integer.class);
         int weekly=jdbc.queryForObject("""
             SELECT count(*) FROM attempt a JOIN app_user u ON u.id=a.user_id
-            WHERE u.email_canonical=:email AND a.status='COMPLETED' AND a.finalized_at>=:weekStart AND a.finalized_at<:weekEnd
+            WHERE u.email_canonical=:email AND a.status='COMPLETED' AND a.terminal_reason IN ('SUBMITTED','TIMED_OUT')
+              AND a.leaderboard_cohort_id IS NULL AND a.finalized_at>=:weekStart AND a.finalized_at<:weekEnd
             """,goalParams,Integer.class);
+        long dailySeconds=jdbc.queryForObject("""
+            SELECT coalesce(sum(greatest(0,extract(epoch from
+              least(coalesce(a.last_activity_at,a.finalized_at,a.started_at),a.deadline_at,:now)
+                -greatest(a.started_at,:dayStart)))),0)::bigint
+            FROM attempt a JOIN app_user u ON u.id=a.user_id WHERE u.email_canonical=:email
+              AND a.started_at<:dayEnd AND coalesce(a.last_activity_at,a.finalized_at,:now)>=:dayStart
+            """,goalParams.addValue("now",offset(now)),Long.class);
+        var dailyBreakdown=jdbc.query("""
+            SELECT day::date AS day,
+              count(a.id) FILTER(WHERE a.status='COMPLETED' AND a.terminal_reason IN ('SUBMITTED','TIMED_OUT') AND a.leaderboard_cohort_id IS NULL) sessions,
+              coalesce(sum(greatest(0,extract(epoch from least(coalesce(a.last_activity_at,a.finalized_at,a.started_at),a.deadline_at,day+interval '1 day')
+                -greatest(a.started_at,day)))),0)::bigint seconds
+            FROM generate_series(:weekStart::timestamptz,(:weekEnd::timestamptz-interval '1 day'),interval '1 day') day
+            LEFT JOIN attempt a ON a.user_id=(SELECT id FROM app_user WHERE email_canonical=:email)
+              AND a.started_at<day+interval '1 day' AND coalesce(a.last_activity_at,a.finalized_at,a.started_at)>=day
+            GROUP BY day ORDER BY day
+            """,goalParams,(r,n)->{
+                LocalDate date=r.getObject("day",LocalDate.class);
+                return new WeeklyDay(date,date.getDayOfWeek().name(),r.getInt("sessions"),r.getLong("seconds"),date.equals(day));
+            });
         var points=jdbc.query("""
             SELECT b.balance,b.updated_at FROM points_balance b JOIN app_user u ON u.id=b.user_id WHERE u.email_canonical=:email
             """,new MapSqlParameterSource("email",email),(r,n)->new PointsSummary(r.getInt(1),time(r,"updated_at"))).stream()
             .findFirst().orElse(new PointsSummary(0,null));
+        int dailyPercentage=Math.min(100,(int)(dailySeconds*100/(goal[1]*60L)));
+        int weeklyPercentage=Math.min(100,weekly*100/goal[2]);boolean free="FREE".equals(tier);
+        var recommendation=recommendation(email);
         return new Dashboard(q.category(),q.mode(),totals.tryouts(),totals.practices(),totals.completed(),totals.elapsed(),streak,groups,
                 jdbc.query(ENTRY_COLUMNS+HISTORY+" ORDER BY a.started_at DESC,a.id DESC LIMIT 5",p,ENTRY),
                 new QuotaResponse(day,used,membership.dailyTryoutLimit(),Math.max(0,membership.dailyTryoutLimit()-used)),membership,
-                new DailyGoal(goal[0],answered,answered>=goal[0]),new WeeklyGoal(goal[1],weekly,weekStart,weekEnd,weekly>=goal[1]),points,null);
+                new DailyGoal(goal[0],answered,answered>=goal[0]),
+                new WeeklyGoal(goal[2],weekly,weekStart,weekEnd,weeklyPercentage,weekly>=goal[2],free,dailyBreakdown),
+                new DailyStudyGoal(day,goal[1],dailySeconds,(int)(dailySeconds/60),dailyPercentage,dailySeconds>=goal[1]*60L,free),
+                points,recommendation);
+    }
+    private Recommendation recommendation(String email){
+        var active=jdbc.query("""
+            SELECT a.id,b.title FROM attempt a JOIN app_user u ON u.id=a.user_id
+            JOIN blueprint_version v ON v.id=a.blueprint_version_id JOIN blueprint b ON b.id=v.blueprint_id
+            WHERE u.email_canonical=:email AND a.status='IN_PROGRESS' ORDER BY a.started_at DESC LIMIT 1
+            """,new MapSqlParameterSource("email",email),(r,n)->new Recommendation("ATTEMPT",r.getObject(1,UUID.class),r.getString(2),"RESUME_ATTEMPT","Lanjutkan sesi yang sedang berjalan"));
+        if(!active.isEmpty())return active.getFirst();
+        return jdbc.query("""
+            SELECT b.id,b.title FROM blueprint b JOIN blueprint_version v ON v.blueprint_id=b.id AND v.status='PUBLISHED'
+            WHERE b.status='PUBLISHED' ORDER BY b.created_at DESC,b.id LIMIT 1
+            """,new MapSqlParameterSource(),(r,n)->new Recommendation("TRYOUT",r.getObject(1,UUID.class),r.getString(2),"START_TRYOUT","Mulai tryout yang tersedia"))
+            .stream().findFirst().orElse(null);
     }
     @Override public Membership membership(String email,Instant now){
         var p=new MapSqlParameterSource("email",email).addValue("now",offset(now));
@@ -160,7 +200,9 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
     private static final String COHORT_COLUMNS="SELECT h.*,b.title,c.code AS category,e.id AS exam_type_id ";
     private static Cohort cohort(ResultSet r,Instant now)throws SQLException{return new Cohort(r.getObject("id",UUID.class),r.getString("title"),
             r.getString("category"),r.getObject("exam_type_id",UUID.class),r.getObject("form_id",UUID.class),r.getObject("scoring_policy_id",UUID.class),
-            time(r,"period_start"),time(r,"period_end"),r.getString("attempt_policy"),!time(r,"period_end").isAfter(now));}
+            time(r,"period_start"),time(r,"period_end"),r.getString("attempt_policy"),!time(r,"period_end").isAfter(now),r.getString("cohort_type"),
+            r.getString("code"),r.getString("event_status"),time(r,"registration_start"),time(r,"registration_end"),time(r,"attempt_start"),
+            time(r,"attempt_end"),time(r,"publication_at"));}
     @Override public PageResponse<Cohort> cohorts(CohortQuery q,Instant now){
         var p=new MapSqlParameterSource("now",offset(now)).addValue("category",q.category()).addValue("examType",q.examTypeId())
             .addValue("ended",Boolean.TRUE.equals(q.includeEnded())).addValue("limit",q.limit()).addValue("offset",q.offset());
@@ -173,7 +215,6 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
             JOIN attempt ranked ON ranked.id=sr.attempt_id AND ranked.status='COMPLETED' AND ranked.terminal_reason IN ('SUBMITTED','TIMED_OUT')
             JOIN user_profile up ON up.user_id=le.user_id AND up.leaderboard_opt_in
             JOIN app_user u ON u.id=le.user_id AND u.status='ACTIVE'
-            LEFT JOIN target t ON t.id=up.target_id
             LEFT JOIN LATERAL (
               SELECT se.rank,se.total_score,sr.comparison_at FROM leaderboard_snapshot_entry se
               JOIN leaderboard_snapshot_run sr ON sr.id=se.snapshot_run_id
@@ -183,31 +224,63 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
             WHERE le.cohort_id=:id
             """;
     private static final String RANK_COLUMNS="""
-            SELECT le.rank,le.display_name_snapshot,sr.total_score,t.kind,t.institution,t.program,
+            SELECT le.rank,le.display_name_snapshot,coalesce(le.total_score_snapshot,sr.total_score) total_score,
+              le.target_kind_snapshot kind,le.target_institution_snapshot institution,le.target_program_snapshot program,
               u.email_canonical=:email AS current_user,previous.rank AS previous_rank,
               CASE WHEN previous.rank IS NULL THEN NULL ELSE previous.rank-le.rank END AS rank_delta,
               previous.total_score AS previous_total_score,
-              CASE WHEN previous.total_score IS NULL THEN NULL ELSE sr.total_score-previous.total_score END AS score_delta,
-              previous.comparison_at
+              CASE WHEN previous.total_score IS NULL THEN NULL ELSE coalesce(le.total_score_snapshot,sr.total_score)-previous.total_score END AS score_delta,
+              previous.comparison_at,
+              (SELECT count(*) FROM attempt completed JOIN leaderboard_cohort hc ON hc.id=le.cohort_id
+                WHERE completed.user_id=le.user_id AND completed.status='COMPLETED'
+                  AND completed.terminal_reason IN ('SUBMITTED','TIMED_OUT')
+                  AND (completed.leaderboard_cohort_id=le.cohort_id OR
+                    (completed.leaderboard_cohort_id IS NULL AND completed.finalized_at>=hc.period_start AND completed.finalized_at<hc.period_end))) completed_attempts
             """;
     private static final RowMapper<RankingEntry> RANK=(r,n)->new RankingEntry(r.getInt("rank"),r.getString("display_name_snapshot"),r.getBigDecimal("total_score"),
             r.getString("kind"),r.getString("institution"),r.getString("program"),r.getBoolean("current_user"),
             r.getObject("previous_rank",Integer.class),r.getObject("rank_delta",Integer.class),r.getBigDecimal("previous_total_score"),
-            r.getBigDecimal("score_delta"),time(r,"comparison_at"));
+            r.getBigDecimal("score_delta"),time(r,"comparison_at"),movement(r.getObject("previous_rank",Integer.class),r.getInt("rank")),
+            r.getLong("completed_attempts"));
+    private static String movement(Integer previous,int current){if(previous==null)return "NEW";return previous>current?"UP":previous<current?"DOWN":"SAME";}
     @Override public Rankings rankings(String email,UUID id,RankingQuery q,Instant now){
         var p=new MapSqlParameterSource("id",id).addValue("email",email).addValue("now",offset(now));
         var cohort=jdbc.queryForObject(COHORT_COLUMNS+COHORT_FROM+" AND h.id=:id",p,(r,n)->cohort(r,now));
+        var eventState=jdbc.queryForObject("SELECT cohort_type,event_status,publication_at,last_calculated_at,published_at,ranking_policy_version,attempt_policy FROM leaderboard_cohort WHERE id=:id",p,
+            (r,n)->new Object[]{r.getString(1),r.getString(2),time(r,"publication_at"),time(r,"last_calculated_at"),time(r,"published_at"),r.getString("ranking_policy_version"),r.getString("attempt_policy")});
+        if("EVENT".equals(eventState[0])&&eventState[2]!=null&&(!"PUBLISHED".equals(eventState[1])||now.isBefore((Instant)eventState[2])))
+            throw new BusinessException(409,"LEADERBOARD_NOT_PUBLISHED","Competition ranking is not published yet");
         boolean full=membership(email,now).benefits().fullLeaderboard();
         if(!full&&q.filtered())throw new BusinessException(403,"PREMIUM_REQUIRED","Target filters require full leaderboard access");
         boolean opted=Boolean.TRUE.equals(jdbc.queryForObject("SELECT leaderboard_opt_in FROM user_profile WHERE user_id=(SELECT id FROM app_user WHERE email_canonical=:email)",p,Boolean.class));
-        String filters=" AND (:kind::varchar IS NULL OR t.kind=:kind) AND (:institution::varchar IS NULL OR t.institution=:institution) AND (:program::varchar IS NULL OR t.program=:program)";
+        String filters=" AND (:kind::varchar IS NULL OR le.target_kind_snapshot=:kind) AND (:institution::varchar IS NULL OR le.target_institution_snapshot=:institution) AND (:program::varchar IS NULL OR le.target_program_snapshot=:program)";
         p.addValue("kind",q.targetKind()).addValue("institution",q.targetInstitution()).addValue("program",q.targetProgram());
         long total=jdbc.queryForObject("SELECT count(*) "+RANK_FROM+filters,p,Long.class);
         int limit=full?q.limit():Math.min(q.limit(),Math.max(0,3-q.offset()));
         p.addValue("limit",limit).addValue("offset",q.offset());
         var rows=jdbc.query(RANK_COLUMNS+RANK_FROM+filters+" ORDER BY le.rank,le.user_id LIMIT :limit OFFSET :offset",p,RANK);
         var own=jdbc.query(RANK_COLUMNS+RANK_FROM+" AND u.email_canonical=:email",p,RANK).stream().findFirst().orElse(null);
-        return new Rankings(cohort,full?"FULL":"PREVIEW",opted,total,full?total:Math.min(3,total),q.offset(),limit,rows,own);
+        var statistics=jdbc.queryForObject("""
+            SELECT round(avg(sr.total_score),2) average,max(sr.total_score) highest,min(sr.total_score) lowest,
+              count(DISTINCT le.user_id) ranked,
+              (SELECT count(*) FROM attempt completed JOIN leaderboard_cohort hc ON hc.id=:id
+                JOIN user_profile profile ON profile.user_id=completed.user_id
+                LEFT JOIN target target_scope ON target_scope.id=profile.target_id
+                WHERE completed.status='COMPLETED' AND completed.terminal_reason IN ('SUBMITTED','TIMED_OUT')
+                  AND (completed.leaderboard_cohort_id=:id OR
+                    (completed.leaderboard_cohort_id IS NULL AND completed.finalized_at>=hc.period_start AND completed.finalized_at<hc.period_end))
+                  AND (:kind::varchar IS NULL OR target_scope.kind=:kind)
+                  AND (:institution::varchar IS NULL OR target_scope.institution=:institution)
+                  AND (:program::varchar IS NULL OR target_scope.program=:program)) attempts
+            """+RANK_FROM+filters,p,(r,n)->new RankingStatistics(r.getBigDecimal("average"),r.getBigDecimal("highest"),r.getBigDecimal("lowest"),r.getLong("attempts"),r.getLong("ranked")));
+        String scopeType=q.targetProgram()!=null?"PROGRAM":q.targetInstitution()!=null?"INSTITUTION":q.targetKind()!=null?"TARGET_KIND":"GLOBAL";
+        String label=q.targetProgram()!=null?q.targetProgram():q.targetInstitution()!=null?q.targetInstitution():q.targetKind()!=null?q.targetKind():"Peringkat Global";
+        var scope=new RankingScope(scopeType,q.targetKind(),q.targetInstitution(),q.targetProgram(),label);
+        boolean event="EVENT".equals(eventState[0]);
+        var policy=new RankingPolicy((String)eventState[5],event?"SINGLE_ATTEMPT":String.valueOf(eventState[6]),event?"FIXED_EVENT_FORM":"COHORT_SCORE",
+            event?List.of("TOTAL_SCORE_DESC","CORRECT_COUNT_DESC","EFFECTIVE_DURATION_ASC","FINALIZED_AT_ASC"):List.of("TOTAL_SCORE_DESC"),event);
+        return new Rankings(cohort,full?"FULL":"PREVIEW",opted,total,full?total:Math.min(3,total),q.offset(),limit,rows,own,
+            scope,statistics,policy,(Instant)eventState[3],(Instant)eventState[4]);
     }
 
     private MapSqlParameterSource catalogParams(CatalogQuery q){return new MapSqlParameterSource("category",q.category()).addValue("search",q.search())

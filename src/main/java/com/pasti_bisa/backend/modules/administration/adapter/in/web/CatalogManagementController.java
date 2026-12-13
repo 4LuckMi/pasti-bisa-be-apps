@@ -39,6 +39,7 @@ public class CatalogManagementController {
     @PatchMapping("/plans/{id}/availability") public PlanResponse availability(Authentication a,@PathVariable UUID id,@Valid @RequestBody ActiveRequest b,HttpServletRequest r) { return service.planActive(a.getName(),id,b,rid(r)); }
     @GetMapping("/scoring-policies") public PageResponse<PolicyResponse> policies(@Valid @ParameterObject @ModelAttribute ListQuery q) { return service.policies(q); }
     @PostMapping("/scoring-policies") @ResponseStatus(HttpStatus.CREATED) public PolicyResponse policy(Authentication a,@Valid @RequestBody PolicyRequest b,HttpServletRequest r) { return service.policy(a.getName(),b,rid(r)); }
+    @DeleteMapping("/scoring-policies/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void deletePolicy(Authentication a,@PathVariable UUID id,@RequestBody(required=false) PolicyDeleteRequest b,HttpServletRequest r) { service.deletePolicy(a.getName(),id,b,rid(r)); }
     @GetMapping("/blueprints") public PageResponse<BlueprintResponse> blueprints(@Valid @ParameterObject @ModelAttribute ListQuery q) { return service.blueprints(q); }
     @GetMapping("/blueprints/{id}") public BlueprintDetail blueprint(@PathVariable UUID id) { return service.blueprint(id); }
     @PostMapping("/blueprints/{id}/preview-readiness") public CompositionPreview preview(@PathVariable UUID id,@Valid @RequestBody PreviewRequest body){return service.preview(id,body);}

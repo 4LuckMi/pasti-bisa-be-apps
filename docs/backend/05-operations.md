@@ -18,8 +18,10 @@ COOKIE_SECURE=false
 ```
 
 Google SSO memerlukan GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET pada server dan profil `oauth` atau `oauth,demo`.
-Callback lokal yang dipakai kode adalah `http://localhost:8080/login/oauth2/code/google`; samakan dengan
-redirect URI pada client Google. `OAUTH_SUCCESS_REDIRECT` adalah tujuan sesudah login, bukan callback Google.
+Untuk aplikasi Next.js lokal, gunakan `http://localhost:3000/api/google/callback` sebagai `OAUTH_REDIRECT_URI`
+dan Authorized redirect URI pada Google. Mulai login dari `/api/google/start`; route frontend meneruskan
+code/state dan cookie session ke backend lalu mengarahkan user ke `/dashboard`. `OAUTH_SUCCESS_REDIRECT`
+backend tetap `/` pada flow proxy ini. Jangan mengarahkannya ke endpoint JSON seperti `/api/v1/users/current`.
 
 ```powershell
 docker compose up --build -d

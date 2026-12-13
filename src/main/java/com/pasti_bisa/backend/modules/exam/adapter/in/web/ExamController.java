@@ -29,6 +29,10 @@ public class ExamController {
     @GetMapping("/users/current/attempts/{id}") public SessionResponse get(Authentication auth,@PathVariable UUID id) { return exams.get(auth.getName(),id); }
     @PutMapping("/users/current/attempts/{id}/answers/{position}") public AnswerResponse answer(Authentication auth,@PathVariable UUID id,
             @PathVariable int position,@Valid @RequestBody AnswerRequest request) { return exams.answer(auth.getName(),id,position,request); }
+    @PostMapping("/users/current/attempts/{id}/integrity-events") public IntegrityEventResponse integrityEvent(Authentication auth,
+            @PathVariable UUID id,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody IntegrityEventRequest request) {
+        return exams.recordIntegrityEvent(auth.getName(),id,key,request);
+    }
     @PostMapping("/users/current/attempts/{id}/finalize") public SessionResponse finish(Authentication auth,@PathVariable UUID id,
             @RequestBody(required=false) FinalizeRequest request) { return exams.finalize(auth.getName(),id,request!=null&&Boolean.TRUE.equals(request.abandon())); }
     @GetMapping("/users/current/attempts/{id}/result") public ResultResponse result(Authentication auth,@PathVariable UUID id) { return exams.result(auth.getName(),id); }
