@@ -35,6 +35,12 @@ public class CatalogManagementService {
     @Transactional public PolicyResponse policy(String email,PolicyRequest body,String rid) {
         UUID actor=actor(email);var result=catalog.createPolicy(body);audit(actor,"SCORING_POLICY_VERSION_CREATED","SCORING_POLICY",result.id(),body.reason(),rid,result);return result;
     }
+    @Transactional public void deletePolicy(String email,UUID id,PolicyDeleteRequest body,String rid) {
+        String reason=body==null||body.reason()==null?null:body.reason().trim();
+        if(reason==null||reason.isEmpty()||reason.length()>500)throw new com.pasti_bisa.backend.shared.web.BusinessException(400,"VALIDATION_ERROR","Deletion reason is required and must not exceed 500 characters",java.util.Map.of("reason","Required, maximum 500 characters"));
+        UUID actor=actor(email);var before=catalog.deletePolicy(id);
+        administration.recordAudit(actor,"SCORING_POLICY_DELETED","SCORING_POLICY",id,reason,rid,before,null);
+    }
     public PageResponse<BlueprintResponse> blueprints(ListQuery q) { return catalog.blueprints(q); }
     public BlueprintDetail blueprint(UUID id) { return catalog.blueprint(id); }
     @Transactional public BlueprintResponse createBlueprint(String email,BlueprintRequest body,String rid) {

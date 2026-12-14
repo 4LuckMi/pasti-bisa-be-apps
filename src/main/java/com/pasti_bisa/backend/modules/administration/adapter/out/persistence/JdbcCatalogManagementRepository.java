@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.util.*;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.*;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 import com.pasti_bisa.backend.modules.administration.application.CatalogManagementRepository;
@@ -93,7 +94,24 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
             r.hasNonNull("wrongPoints")?new BigDecimal(r.get("wrongPoints").asString()):null,r.hasNonNull("emptyPoints")?new BigDecimal(r.get("emptyPoints").asString()):null);
     }
     private final RowMapper<PolicyResponse> policyMapper=(rs,row)->new PolicyResponse(rs.getObject("id",UUID.class),rs.getString("code"),rs.getInt("version"),rs.getString("method"),rs.getBigDecimal("scale"),rules(rs.getString("rules")),rs.getString("status"));
-    @Override public PageResponse<PolicyResponse> policies(ListQuery q) { return page("SELECT p.* ","FROM scoring_policy p WHERE p.code<>'DEMO_BINARY' AND (:search::varchar IS NULL OR p.code ILIKE '%'||:search||'%') AND (:status::varchar IS NULL OR p.status=:status)",q,policyMapper,"p.code,p.version DESC"); }
+    private final RowMapper<PolicyResponse> policyUsageMapper=(rs,row)->{
+        var usage=new PolicyUsage(rs.getLong("blueprint_versions"),rs.getLong("assessment_versions"),rs.getLong("score_runs"),rs.getLong("leaderboard_cohorts"));
+        return new PolicyResponse(rs.getObject("id",UUID.class),rs.getString("code"),rs.getInt("version"),rs.getString("method"),rs.getBigDecimal("scale"),rules(rs.getString("rules")),rs.getString("status"),usage.total()==0,usage);
+    };
+    private static final String POLICY_USAGE_SELECT="""
+        SELECT p.*,
+          (SELECT count(*) FROM blueprint_version v WHERE v.scoring_policy_id=p.id) AS blueprint_versions,
+          (SELECT count(*) FROM initial_assessment_version a WHERE a.scoring_policy_id=p.id) AS assessment_versions,
+          (SELECT count(*) FROM score_run s WHERE s.scoring_policy_id=p.id) AS score_runs,
+          (SELECT count(*) FROM leaderboard_cohort c WHERE c.scoring_policy_id=p.id) AS leaderboard_cohorts
+        FROM scoring_policy p
+        """;
+    @Override public PageResponse<PolicyResponse> policies(ListQuery q) {
+        var params=p("search",q.search()).addValue("status",q.status()).addValue("limit",q.limit()).addValue("offset",q.offset());
+        String filter=" WHERE p.code<>'DEMO_BINARY' AND (:search::varchar IS NULL OR p.code ILIKE '%'||:search||'%') AND (:status::varchar IS NULL OR p.status=:status)";
+        return new PageResponse<>(jdbc.query(POLICY_USAGE_SELECT+filter+" ORDER BY p.code,p.version DESC LIMIT :limit OFFSET :offset",params,policyUsageMapper),
+            jdbc.queryForObject("SELECT count(*) FROM scoring_policy p"+filter,params,Long.class),q.offset(),q.limit());
+    }
     @Override public PolicyResponse createPolicy(PolicyRequest body) {
         serialize();var rules=json.createObjectNode();
         if(body.rules().correctPoints()!=null) rules.put("correctPoints",body.rules().correctPoints());
@@ -107,6 +125,25 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
             VALUES(:id,:code,:version,:method,:rules::jsonb,'SUM',:scale,'HALF_UP',md5(:method||:rules||:scale::text),'ACTIVE')
             """,p("id",id).addValue("code",body.code()).addValue("version",version).addValue("method",body.method()).addValue("rules",encoded).addValue("scale",body.scale()));
         return jdbc.queryForObject("SELECT * FROM scoring_policy WHERE id=:id",p("id",id),policyMapper);
+    }
+    private PolicyResponse policyWithUsage(UUID id,boolean lock) {
+        var params=p("id",id);
+        var rows=jdbc.query(POLICY_USAGE_SELECT+" WHERE p.id=:id"+(lock?" FOR UPDATE OF p":""),params,policyUsageMapper);
+        if(rows.isEmpty())throw new BusinessException(404,"SCORING_POLICY_NOT_FOUND","Skema penilaian tidak ditemukan.");
+        return rows.getFirst();
+    }
+    @Override public PolicyResponse deletePolicy(UUID id) {
+        var policy=policyWithUsage(id,true);var usage=policy.usage();
+        if(!policy.deletable())throw policyInUse(usage);
+        try {
+            jdbc.update("DELETE FROM scoring_policy WHERE id=:id",p("id",id));
+        } catch(DataIntegrityViolationException conflict) {
+            throw policyInUse(usage);
+        }
+        return policy;
+    }
+    private BusinessException policyInUse(PolicyUsage usage) {
+        return new BusinessException(409,"SCORING_POLICY_IN_USE","Skema penilaian masih digunakan dan tidak dapat dihapus.",Map.of(),Map.of("usage",usage));
     }
     private final RowMapper<BlueprintResponse> blueprintMapper=(rs,row)->new BlueprintResponse(rs.getObject("id",UUID.class),rs.getObject("exam_type_id",UUID.class),rs.getString("code"),rs.getString("title"),rs.getString("status"),rs.getObject("active_version_id",UUID.class),rs.getLong("revision"),rs.getObject("package_number",Integer.class),rs.getObject("edition_year",Integer.class),rs.getString("description"));
     @Override public PageResponse<BlueprintResponse> blueprints(ListQuery q) { return page("SELECT b.* ","FROM blueprint b WHERE b.mode='TRYOUT' AND NOT b.demo AND b.source_question_set_id IS NULL AND (:search::varchar IS NULL OR b.title ILIKE '%'||:search||'%' OR b.code ILIKE '%'||:search||'%') AND (:status::varchar IS NULL OR b.status=:status)",q,blueprintMapper,"b.created_at DESC,b.id DESC"); }

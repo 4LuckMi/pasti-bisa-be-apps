@@ -11,13 +11,15 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import com.pasti_bisa.backend.modules.content.adapter.out.demo.DemoDataSeeder;
+import com.pasti_bisa.backend.modules.exam.application.EngagementService;
 import static org.assertj.core.api.Assertions.*;
 
 @ActiveProfiles("demo")
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EngagementCommerceIntegrationTests {
-    @LocalServerPort int port;@Autowired JsonMapper json;@Autowired JdbcTemplate jdbc;
-    @BeforeEach void resetGoalFixture(){jdbc.update("UPDATE goal_configuration SET daily_target_questions=20,weekly_target_sessions=5 WHERE membership_tier='FREE'");}
+    @LocalServerPort int port;@Autowired JsonMapper json;@Autowired JdbcTemplate jdbc;@Autowired EngagementService engagement;
+    @BeforeEach void resetGoalFixture(){jdbc.update("UPDATE goal_configuration SET daily_target_questions=20,daily_target_minutes=20,weekly_target_sessions=5 WHERE membership_tier='FREE'");}
     @AfterEach void restoreGoalFixture(){resetGoalFixture();}
     class Browser {
         final HttpClient client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();String csrf,email;UUID id;
@@ -36,7 +38,9 @@ class EngagementCommerceIntegrationTests {
         Browser student=new Browser().register();
         var dashboard=student.send("GET","/api/v1/users/current/dashboard",null,200,null);
         assertThat(dashboard.get("dailyGoal").get("targetQuestions").asInt()).isEqualTo(20);
+        assertThat(dashboard.get("dailyStudyGoal").get("targetMinutes").asInt()).isEqualTo(20);
         assertThat(dashboard.get("weeklyGoal").get("targetSessions").asInt()).isEqualTo(5);
+        assertThat(dashboard.get("weeklyGoal").get("days").size()).isEqualTo(7);
         assertThat(dashboard.get("points").get("balance").asInt()).isZero();
         String adjustmentKey=UUID.randomUUID().toString();admin.send("POST","/api/v1/admin/engagement/points/adjustments",Map.of("userId",student.id,"delta",200,"reason","Integration points fixture"),200,adjustmentKey);
         assertThat(student.send("GET","/api/v1/users/current/points",null,200,null).get("balance").asInt()).isEqualTo(200);
@@ -59,5 +63,22 @@ class EngagementCommerceIntegrationTests {
         var anonymous=HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1/payments/webhooks/midtrans")).header("Content-Type","application/json")
             .POST(HttpRequest.BodyPublishers.ofString("{\"order_id\":\"invalid\",\"transaction_status\":\"settlement\"}")).build(),HttpResponse.BodyHandlers.ofString());
         assertThat(anonymous.statusCode()).isEqualTo(200);assertThat(json.readTree(anonymous.body()).get("verified").asBoolean()).isFalse();
+    }
+    @Test void freeGoalRewardsUseStudyMinutesAndAreIdempotent()throws Exception{
+        Browser student=new Browser().register();
+        jdbc.update("UPDATE goal_configuration SET daily_target_minutes=20,weekly_target_sessions=1 WHERE membership_tier='FREE' AND active");
+        UUID attempt=UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO attempt(id,user_id,blueprint_version_id,mode,status,idempotency_key,started_at,deadline_at,
+              finalized_at,last_activity_at,terminal_reason)
+            VALUES(?,?,?,'TRYOUT','COMPLETED',?,now()-interval '20 minutes',now()+interval '30 minutes',now(),now(),'SUBMITTED')
+            """,attempt,student.id,DemoDataSeeder.id("UTBK:blueprint-version"),"goal-"+attempt);
+        engagement.awardAttempt(attempt);engagement.awardAttempt(attempt);
+        var points=student.send("GET","/api/v1/users/current/points",null,200,null);
+        assertThat(points.get("balance").asInt()).isEqualTo(90);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM points_ledger WHERE user_id=?",Integer.class,student.id)).isEqualTo(3);
+        var dashboard=student.send("GET","/api/v1/users/current/dashboard",null,200,null);
+        assertThat(dashboard.get("dailyStudyGoal").get("completed").asBoolean()).isTrue();
+        assertThat(dashboard.get("weeklyGoal").get("completed").asBoolean()).isTrue();
     }
 }

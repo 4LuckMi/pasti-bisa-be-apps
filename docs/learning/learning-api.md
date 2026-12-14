@@ -118,9 +118,13 @@ Semua path di bawah berawalan `/api/v1` dan membutuhkan role `CUSTOMER`.
 | GET | `/users/current/attempts`, `/users/current/attempts/{id}` | Riwayat dan navigator/revision |
 | GET | `/users/current/attempts/{id}/questions/{position}` | Isi nomor dan jawaban sendiri |
 | PUT | `/users/current/attempts/{id}/answers/{position}` | `{ "selectedOptionId": "uuid atau null", "flagged": false, "expectedRevision": 0 }` |
+| POST | `/users/current/attempts/{id}/integrity-events` | Event tryout `TAB_HIDDEN`/`FULLSCREEN_EXIT`; body `eventId` harus sama dengan `Idempotency-Key` |
 | POST | `/users/current/attempts/{id}/finalize` | `{ "abandon": false }`; `{}` berarti submit biasa |
 | GET | `/users/current/attempts/{id}/result` | Status scoring, metode, policy version dan hasil |
 | GET | `/users/current/attempts/{id}/review` | Soal/kunci/pembahasan setelah `COMPLETED` |
+| POST | `/leaderboards/cohorts/{id}/registrations` | Daftar event kompetitif; juga merekam persetujuan leaderboard |
+| GET | `/leaderboards/cohorts/{id}/registration` | Status pendaftaran dan attempt event milik user |
+| POST | `/leaderboards/cohorts/{id}/attempts` | Mulai/resume satu attempt berbasis exam form yang sama |
 
 `POOL_NOT_READY` tidak membuat attempt atau memotong kuota. Pemilihan hanya memakai versi terbit
 dalam subtes/topik/tahun yang cocok; mengutamakan belum dilihat lalu paparan tertua. Soal yang sudah
@@ -137,7 +141,11 @@ Ringkasan katalog tryout mencakup seluruh versi blueprint, termasuk versi yang s
 Session membawa `context` (judul, kategori, jenis ujian, topik dan section dari versi sesi yang dibekukan),
 serta `finalizedAt`. Soal membawa `scope` untuk nama subtes/topik. Result juga membawa `finalizedAt`,
 sehingga frontend tidak perlu mencari waktu selesai di halaman riwayat. Bedakan `terminalReason`:
-`SUBMITTED`, `TIMED_OUT`, dan `ABANDONED`. Pada riwayat, nama field tetap snake_case (`terminal_reason`).
+`SUBMITTED`, `TIMED_OUT`, `ABANDONED`, dan `INTEGRITY_VIOLATION`. Pada riwayat, nama field tetap snake_case (`terminal_reason`).
+
+Session tryout juga membawa `integrity.violationCount` dan `integrity.maximumViolations`; practice dan assessment mengembalikan `integrity: null`. Event integrity disimpan sebagai audit server, dideduplikasi berdasarkan event ID dan idempotency key, serta dihitung di bawah lock attempt yang sama dengan penyimpanan jawaban. Dengan batas default tiga, event keempat mengubah status menjadi `FINALIZING`, memakai pipeline scoring normal, dan mempertahankan jawaban yang telah tersimpan.
+
+Event leaderboard resmi memakai lifecycle `DRAFT -> OPEN -> CLOSED -> REVIEWING -> PUBLISHED`. Peserta wajib mendaftar dan hanya memperoleh satu attempt. Result dan review event mengembalikan `409 RESULT_EMBARGOED` sebelum publikasi. Ranking hanya memasukkan attempt selesai dengan form dan scoring policy event yang sama, status integritas disetujui, serta alasan terminal `SUBMITTED` atau `TIMED_OUT`.
 
 Detail topik menentukan jumlah soal awal/batas stok: default maksimal 10, batas maksimal 50 atau stok
 terbit yang tersedia, dan 120 detik per soal. Stok tetap divalidasi kembali secara transaksional saat start.
@@ -248,10 +256,22 @@ Collection terbaru memiliki folder **Student screens - current contracts**. Jala
 untuk mengisi cohortId/planId. Cohort kosong valid karena enrollment dan job pembentuk ranking belum dibuat;
 collection tidak menghasilkan ranking atau pembayaran palsu.
 
+Response ranking juga membawa `scope`, statistik yang mengikuti filter aktif, `rankingPolicy`, `calculatedAt`,
+dan `publishedAt`. Setiap entry membawa `completedAttempts` dan `rankMovement` (`UP`, `DOWN`, `SAME`, atau
+`NEW`). Delta rank/skor terisi setelah tersedia snapshot pembanding; event menyimpan snapshot ranking lama
+secara otomatis sebelum recalculation berikutnya. Target scope disalin ke entry saat kalkulasi agar leaderboard
+historis tidak berubah ketika profil siswa diperbarui.
+
 Dashboard menghitung seluruh data yang cocok dengan kategori/mode, termasuk ketika riwayat melebihi 100 sesi.
 Rerata/trend dipisahkan menurut examType dan policyVersion untuk menghindari mencampur skala ujian. Trend
 berisi maksimal 12 titik per kelompok, urut lama ke baru. elapsedSeconds adalah waktu berlalu sejak mulai,
 dibatasi finalize/deadline/waktu server; angka ini bukan rekaman waktu interaksi aktif siswa.
+
+`dailyStudyGoal` menyediakan target default 20 menit, detik/menit tercapai, persentase, status selesai, dan
+eligibilitas reward. `weeklyGoal` menyediakan target lima sesi valid serta breakdown tujuh hari WIB berisi
+jumlah sesi dan studySeconds. Attempt abandoned tetap menyumbang waktu valid tetapi tidak menambah sesi selesai
+atau reward. Reward daily/weekly hanya untuk tier FREE dan disimpan idempoten pada points ledger. Field
+`dailyGoal` berbasis jumlah soal tetap tersedia untuk kompatibilitas client lama.
 
 Riwayat mendukung category, mode, status, search, tryoutId atau topicId, from/to, period, offset, limit.
 from/to adalah tanggal WIB inklusif berdasarkan startedAt; WEEK adalah tujuh hari termasuk hari ini, MONTH

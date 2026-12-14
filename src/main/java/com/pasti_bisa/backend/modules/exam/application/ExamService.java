@@ -28,10 +28,17 @@ public class ExamService {
     private final SourceLearningRepository sources;
     private final InitialAssessmentRepository assessments;
     private final EngagementService engagement;
+    private final int maximumIntegrityViolations;
     private final SecureRandom random = new SecureRandom();
     @org.springframework.beans.factory.annotation.Autowired
-    public ExamService(ExamRepository repository, Clock clock,SourceLearningRepository sources,InitialAssessmentRepository assessments,EngagementService engagement) { this.repository = repository; this.clock = clock;this.sources=sources;this.assessments=assessments;this.engagement=engagement; }
-    public ExamService(ExamRepository repository,Clock clock,SourceLearningRepository sources){this(repository,clock,sources,null,null);}
+    public ExamService(ExamRepository repository, Clock clock,SourceLearningRepository sources,InitialAssessmentRepository assessments,
+            EngagementService engagement,@org.springframework.beans.factory.annotation.Value("${pastisiap.tryout.integrity.maximum-violations:3}") int maximumIntegrityViolations) {
+        this.repository = repository;this.clock = clock;this.sources=sources;this.assessments=assessments;this.engagement=engagement;
+        if(maximumIntegrityViolations<1)throw new IllegalArgumentException("Maximum integrity violations must be at least one");
+        this.maximumIntegrityViolations=maximumIntegrityViolations;
+    }
+    public ExamService(ExamRepository repository,Clock clock,SourceLearningRepository sources,InitialAssessmentRepository assessments,EngagementService engagement){this(repository,clock,sources,assessments,engagement,3);}
+    public ExamService(ExamRepository repository,Clock clock,SourceLearningRepository sources){this(repository,clock,sources,null,null,3);}
 
     @Transactional
     public SessionResponse startTryout(String email, String key, StartTryoutRequest request) {
@@ -163,6 +170,32 @@ public class ExamService {
     }
     @Transactional public AnswerResponse answerAssessment(String email,UUID id,int position,AnswerRequest request){requireAssessment(repository.lockOwned(id,email));return answer(email,id,position,request);}
     @Transactional
+    public IntegrityEventResponse recordIntegrityEvent(String email,UUID id,String key,IntegrityEventRequest request) {
+        if(key==null || !key.matches("[A-Za-z0-9._:-]{8,128}"))
+            throw new BusinessException(400,"IDEMPOTENCY_KEY_REQUIRED","Send an Idempotency-Key with 8 to 128 safe characters");
+        Attempt attempt=repository.lockOwned(id,email);
+        var replay=repository.integrityEvent(id,request.eventId(),key);
+        if(replay.isPresent()) {
+            var event=replay.get();
+            if(!event.eventId().equals(request.eventId())||!event.idempotencyKey().equals(key)||!event.type().equals(request.type())||!event.occurredAt().equals(request.occurredAt()))
+                throw new BusinessException(409,"IDEMPOTENCY_CONFLICT","Integrity event ID or idempotency key was used for another event");
+            return integrityResponse(attempt,event.violationCount(),event.autoFinalized());
+        }
+        if(!"TRYOUT".equals(attempt.mode()))
+            throw new BusinessException(409,"INTEGRITY_NOT_APPLICABLE","Integrity monitoring only applies to tryout attempts");
+        attempt=expireIfNeeded(attempt);
+        if(!"IN_PROGRESS".equals(attempt.status()))
+            throw new BusinessException(409,"ATTEMPT_CLOSED","The attempt is no longer accepting integrity events");
+        var event=repository.insertIntegrityEvent(id,attempt.userId(),key,request,clock.instant());
+        boolean autoFinalized=event.violationCount()>maximumIntegrityViolations;
+        if(autoFinalized) {
+            repository.finalizeAttempt(id,"INTEGRITY_VIOLATION",clock.instant());
+            repository.markIntegrityAutoFinalized(event.eventId());
+            attempt=repository.lock(id);
+        }
+        return integrityResponse(attempt,event.violationCount(),autoFinalized);
+    }
+    @Transactional
     public SessionResponse finalize(String email,UUID id,boolean abandon) {
         Attempt attempt=repository.lockOwned(id,email);
         if(attempt.status().equals("IN_PROGRESS")) {
@@ -194,14 +227,22 @@ public class ExamService {
     @Transactional
     public ResultResponse result(String email,UUID id) {
         expireIfNeeded(repository.lockOwned(id,email));
+        var publication=repository.eventPublication(id);
+        if(publication.isPresent()&&clock.instant().isBefore(publication.get()))
+            throw new BusinessException(409,"RESULT_EMBARGOED","Competition results will be available after the event publication time",
+                    java.util.Map.of(),java.util.Map.of("publicationAt",publication.get()));
         return repository.result(id);
     }
     @Transactional public ResultResponse assessmentResult(String email,UUID id){requireAssessment(repository.lockOwned(id,email));return result(email,id);}
     public TryoutDetail detail(UUID id) { return repository.detail(id); }
+    private IntegrityEventResponse integrityResponse(Attempt attempt,int count,boolean autoFinalized) {
+        return new IntegrityEventResponse(attempt.id(),attempt.status(),attempt.terminalReason(),count,maximumIntegrityViolations,autoFinalized);
+    }
     private SessionResponse session(Attempt attempt) {
         return new SessionResponse(attempt.id(),attempt.blueprintId(),attempt.mode(),attempt.status(),attempt.terminalReason(),
                 clock.instant(),attempt.startedAt(),attempt.deadlineAt(),repository.navigation(attempt.id()),attempt.finalizedAt(),
-                repository.context(attempt.blueprintVersionId(),"PRACTICE".equals(attempt.mode())));
+                repository.context(attempt.blueprintVersionId(),"PRACTICE".equals(attempt.mode())),
+                "TRYOUT".equals(attempt.mode())?new IntegrityPolicy(repository.integrityViolationCount(attempt.id()),maximumIntegrityViolations):null);
     }
     public static String hash(String value) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
