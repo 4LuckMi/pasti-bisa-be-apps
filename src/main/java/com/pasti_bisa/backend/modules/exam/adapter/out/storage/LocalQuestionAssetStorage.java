@@ -18,6 +18,9 @@ public class LocalQuestionAssetStorage implements QuestionAssetStorage {
 
     @Override
     public Optional<StoredAsset> resolve(AssetFile file) throws IOException {
+        if (!"image/png".equals(file.mimeType()) && !"image/jpeg".equals(file.mimeType())) {
+            return Optional.empty();
+        }
         try {
             return Optional.of(new StoredAsset(storage.resolve(file.relativePath()), file.mimeType()));
         } catch (NoSuchFileException e) {
