@@ -226,10 +226,41 @@ public class JdbcExamRepository implements ExamRepository {
         if(changed!=1) throw new BusinessException(409,"REVISION_CONFLICT","Fetch the latest question before saving again");
         jdbc.update("DELETE FROM answer_selection WHERE attempt_item_id=:itemId",params);
         for(UUID choice:choices)jdbc.update("INSERT INTO answer_selection(attempt_item_id,option_id) VALUES(:itemId,:choice)",params.addValue("choice",choice));
+        jdbc.update("UPDATE attempt SET last_activity_at=:now WHERE id=:id",params.addValue("now",java.sql.Timestamp.from(now)));
         return new AnswerResponse(position,legacy,answer.flagged(),answer.expectedRevision()+1,now,choices);
     }
+    @Override public Optional<IntegrityEvent> integrityEvent(UUID attemptId,UUID eventId,String idempotencyKey) {
+        return jdbc.query("""
+                SELECT event_id,idempotency_key,event_type,occurred_at,violation_count,auto_finalized
+                FROM tryout_integrity_event
+                WHERE attempt_id=:attemptId AND (event_id=:eventId OR idempotency_key=:key)
+                ORDER BY received_at LIMIT 1
+                """,p("attemptId",attemptId).addValue("eventId",eventId).addValue("key",idempotencyKey),
+                (rs,row)->new IntegrityEvent(rs.getObject("event_id",UUID.class),rs.getString("idempotency_key"),
+                        rs.getString("event_type"),instant(rs,"occurred_at"),rs.getInt("violation_count"),rs.getBoolean("auto_finalized")))
+                .stream().findFirst();
+    }
+    @Override public IntegrityEvent insertIntegrityEvent(UUID attemptId,UUID userId,String idempotencyKey,IntegrityEventRequest request,Instant now) {
+        int count=integrityViolationCount(attemptId)+1;
+        var params=p("eventId",request.eventId()).addValue("attemptId",attemptId).addValue("userId",userId)
+                .addValue("key",idempotencyKey).addValue("type",request.type())
+                .addValue("occurredAt",java.sql.Timestamp.from(request.occurredAt())).addValue("receivedAt",java.sql.Timestamp.from(now))
+                .addValue("count",count);
+        jdbc.update("""
+                INSERT INTO tryout_integrity_event(event_id,attempt_id,user_id,idempotency_key,event_type,occurred_at,received_at,violation_count)
+                VALUES (:eventId,:attemptId,:userId,:key,:type,:occurredAt,:receivedAt,:count)
+                """,params);
+        jdbc.update("UPDATE attempt SET last_activity_at=:receivedAt WHERE id=:attemptId",params);
+        return new IntegrityEvent(request.eventId(),idempotencyKey,request.type(),request.occurredAt(),count,false);
+    }
+    @Override public void markIntegrityAutoFinalized(UUID eventId) {
+        jdbc.update("UPDATE tryout_integrity_event SET auto_finalized=true WHERE event_id=:id",p("id",eventId));
+    }
+    @Override public int integrityViolationCount(UUID attemptId) {
+        return jdbc.queryForObject("SELECT count(*) FROM tryout_integrity_event WHERE attempt_id=:id",p("id",attemptId),Integer.class);
+    }
     @Override public void finalizeAttempt(UUID id,String reason,Instant now) {
-        jdbc.update("UPDATE attempt SET status='FINALIZING',terminal_reason=:reason,finalized_at=:now WHERE id=:id AND status='IN_PROGRESS'",
+        jdbc.update("UPDATE attempt SET status='FINALIZING',terminal_reason=:reason,finalized_at=:now,last_activity_at=:now WHERE id=:id AND status='IN_PROGRESS'",
                 p("id",id).addValue("reason",reason).addValue("now",java.sql.Timestamp.from(now)));
         jdbc.update("""
                 INSERT INTO job(id,type,dedup_key,payload) VALUES (gen_random_uuid(),'SCORE_ATTEMPT',:key,jsonb_build_object('attemptId',:id::text))
@@ -277,6 +308,12 @@ public class JdbcExamRepository implements ExamRepository {
                     .addValue("wrong",section.wrong()).addValue("empty",section.empty()).addValue("points",section.points())
                     .addValue("max",section.maxPoints()).addValue("accuracy",section.accuracy()));
         jdbc.update("UPDATE attempt SET status='COMPLETED' WHERE id=:attemptId",params);
+    }
+    @Override public Optional<Instant> eventPublication(UUID attemptId) {
+        return jdbc.query("""
+                SELECT coalesce(h.publication_at,now()+interval '100 years') AS publication_at FROM attempt a JOIN leaderboard_cohort h ON h.id=a.leaderboard_cohort_id
+                WHERE a.id=:id AND h.cohort_type='EVENT' AND (h.event_status<>'PUBLISHED' OR h.publication_at>now())
+                """,p("id",attemptId),(rs,row)->instant(rs,"publication_at")).stream().findFirst();
     }
     @Override public ResultResponse result(UUID id) {
         var rows=jdbc.query("""

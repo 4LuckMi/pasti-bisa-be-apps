@@ -11,12 +11,12 @@ Tersedia juga [versi HTML offline](docs/backend/backend-documentation.html) deng
 
 Backend sudah mencakup login/register, katalog, lifecycle tryout/practice, penyimpanan jawaban, scoring asinkron,
 bank soal terversi, serta upload PDF teks/scan dengan review kandidat. Riset, keputusan dan urutan implementasi
-tersedia di [rencana arsitektur](docs/learning/learning-architecture-plan.md). Endpoint admin/petugas tersedia; UI admin dan integrasi gateway pembayaran belum dikerjakan.
+tersedia di [rencana arsitektur](docs/learning/learning-architecture-plan.md). Endpoint admin dan petugas tersedia. Pembayaran Premium memakai Midtrans Snap. Lihat [alur dan konfigurasi Midtrans](docs/backend/midtrans-payment-flow.md).
 
 | Area | Status di repo saat ini |
 |---|---|
 | Runtime Java 25, Spring MVC, validasi, PostgreSQL | Setup tersedia |
-| Migrasi Flyway dan schema PRD | V1-V19; sumber siswa, trash, ringkasan koleksi, keamanan paket admin dan pembersihan fixture demo lama |
+| Migrasi Flyway dan schema PRD | V1–V25, termasuk pemulihan checkout dan rekonsiliasi pembayaran Midtrans |
 | Clean architecture | `modules/<domain>/{domain,application,adapter}` dan `shared` |
 | Health | `GET /api/v1/health` dan Actuator health |
 | CSRF | `GET /api/v1/csrf` mengeluarkan token session untuk mutasi |
@@ -30,7 +30,7 @@ tersedia di [rencana arsitektur](docs/learning/learning-architecture-plan.md). E
 | Akun dummy internal | Setup development eksplisit membuat admin dan petugas dengan password acak, role terpisah dan verifikasi login/akses |
 | API dan worker terpisah | Compose menjalankan PostgreSQL, API dan worker job persisten dengan lease/retry |
 | Admin | Pengguna/peran/status, taxonomy, paket/policy/blueprint terversi, readiness/publish, dashboard, audit dan retry job |
-| Keuangan | Daftar/detail order/langganan, revoke dan kasus refund PENDING_PROVIDER; gateway belum terintegrasi |
+| Keuangan | Checkout Snap, webhook dan rekonsiliasi pembayaran, aktivasi Premium, daftar/detail order dan langganan, revoke dan kasus refund PENDING_PROVIDER |
 
 Endpoint bisnis baru sebaiknya mengikuti kontrak prefix `/api/v1` dalam bagian “API & batas transaksi” PRD. Untuk menjaga integritas, attempt, kuota WIB, finalisasi, webhook payment, dan publikasi konten harus dibuat sebagai transaksi idempoten dengan constraint database. Jangan menganggap kolom/tabel yang sudah ada sebagai implementasi aturan bisnis tersebut.
 
@@ -44,7 +44,8 @@ Endpoint bisnis baru sebaiknya mengikuti kontrak prefix `/api/v1` dalam bagian �
 - springdoc-openapi 3.2.x dipakai untuk Spring Boot 4.1.x; PDFBox 3.0.8 dipakai untuk ekstraksi/render PDF.
 - Apache POI 6.0.0 membaca XLSX dan membuat template; workbook dibatasi sebelum dimuat, tanpa evaluasi formula/macro/link eksternal.
 - Spring Security memakai sesi server dan proteksi CSRF. Email/password dan Google OAuth tersedia. Registrasi publik selalu membuat user type `SISWA` dengan role `CUSTOMER`; admin dapat membuat akun internal SSO atau mengganti role akun existing. Bootstrap admin pertama dijelaskan pada [panduan operasional](docs/backend/05-operations.md#bootstrap-admin-pertama).
-- Google OAuth2/OIDC tersedia sebagai pilihan selain email/password. Atur `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` dari Google Cloud Console; callback lokal default `http://localhost:8080/login/oauth2/code/google` harus didaftarkan sebagai Authorized redirect URI. `OAUTH_SUCCESS_REDIRECT` mengatur halaman tujuan setelah login berhasil (default `/`).
+- CORS mengizinkan origin frontend eksplisit dari `CORS_ALLOWED_ORIGINS` (dipisahkan koma) dan mendukung session cookie. Client browser wajib memakai `credentials: "include"`; wildcard origin sengaja ditolak.
+- Google OAuth2/OIDC tersedia sebagai pilihan selain email/password. Untuk frontend Next.js lokal, daftarkan `http://localhost:3000/api/google/callback` sebagai Authorized redirect URI dan gunakan nilai yang sama pada `OAUTH_REDIRECT_URI`. Callback frontend meneruskan code/state dan session cookie ke backend, lalu mengarahkan user ke `/dashboard`. `OAUTH_SUCCESS_REDIRECT` backend tetap `/` karena redirect akhir ditentukan callback frontend.
 - Springdoc menyediakan Swagger UI pada `/swagger-ui.html` dan dokumen OpenAPI pada `/api-docs`.
 
 ## Menjalankan dengan Docker Compose (cara termudah)
@@ -194,8 +195,11 @@ restart belum dikonfigurasi; dapat memakai Spring Session JDBC/Redis bila menjad
 | `GET` | `/api/v1/practice/topics/{id}` | Detail topik, kesiapan stok, batas/default jumlah soal dan durasi per soal |
 | `GET` | `/api/v1/users/current/tryout-quota` | Kuota tryout harian berdasarkan tanggal WIB |
 | `GET` | `/api/v1/users/current/attempts` | Riwayat tryout/latihan; filter `mode`, `tryoutId` atau `topicId`, serta `offset`/`limit` |
+| `POST` | `/api/v1/users/current/attempts/{attemptId}/integrity-events` | Mencatat perpindahan tab/keluar fullscreen tryout secara idempoten dan dapat memfinalisasi otomatis |
 | `GET` | `/api/v1/users/current/subscription` | Status dan periode langganan siswa |
 | `GET` | `/api/v1/leaderboard?category=UTBK` | Peringkat cohort aktif untuk siswa yang ikut leaderboard |
+| `POST` | `/api/v1/leaderboards/cohorts/{id}/registrations` | Mendaftar event leaderboard resmi dan menyimpan persetujuan ranking |
+| `POST` | `/api/v1/leaderboards/cohorts/{id}/attempts` | Memulai atau melanjutkan satu attempt kompetitif dari exam form tetap |
 | `GET` | `/api/v1/users/current/attempts/{attemptId}/questions/{position}` | Isi soal dalam sesi milik siswa; kunci dan pembahasan hanya setelah sesi dinilai |
 | `GET` | `/api/v1/users/current/attempts/{attemptId}/questions/{position}/assets/{assetId}` | Membaca asset privat soal setelah kepemilikan sesi diverifikasi |
 | `GET` | `/oauth2/authorization/google` | Memulai login/registrasi Google OAuth2/OIDC |
@@ -214,7 +218,15 @@ Contoh:
 Invoke-RestMethod http://localhost:8080/api/v1/health
 ```
 
-Register/login biasa menerima JSON; contoh register: `{"email":"siswa@example.com","displayName":"Nama Siswa","password":"PasswordAman123!"}`. Login menerima `email` dan `password`. Keduanya mengembalikan `{ "user": { "id", "email", "displayName", "userType", "roles" } }` dan membuat session cookie. Password minimal 12 karakter. Untuk Google SSO arahkan browser ke `http://localhost:8080/oauth2/authorization/google`; akun baru mendapat type `SISWA` dan role `CUSTOMER`. Endpoint mutasi tetap mengirim CSRF header dari `GET /api/v1/csrf`; endpoint logout memerlukan token dan cookie session.
+Register/login biasa menerima JSON; contoh register: `{"email":"siswa@example.com","displayName":"Nama Siswa","password":"PasswordAman123!"}`. Login menerima `email` dan `password`. Keduanya mengembalikan `{ "user": { "id", "email", "displayName", "userType", "roles" } }` dan membuat session cookie. Password minimal 12 karakter. Untuk aplikasi frontend, arahkan browser ke `http://localhost:3000/api/google/start`; akun baru mendapat type `SISWA` dan role `CUSTOMER`, callback kembali ke frontend, lalu user diarahkan ke `/dashboard`. Endpoint mutasi tetap mengirim CSRF header dari `GET /api/v1/csrf`; endpoint logout memerlukan token dan cookie session.
+
+Untuk request frontend langsung ke API, gunakan `credentials: "include"` pada pengambilan CSRF, login, dan seluruh request berikutnya. Setelah login, ambil ulang `GET /api/v1/csrf` dengan session yang sama dan kirim token memakai nilai `headerName` dari response. Development menggunakan `COOKIE_SAME_SITE=lax`; deployment frontend dan backend yang benar-benar berbeda site harus memakai HTTPS, `COOKIE_SAME_SITE=none`, dan `COOKIE_SECURE=true`.
+
+Session `TRYOUT` membawa `integrity.violationCount` dan `integrity.maximumViolations`. Frontend mengirim event `TAB_HIDDEN` atau `FULLSCREEN_EXIT` dengan UUID yang sama pada body `eventId` dan header `Idempotency-Key`. Default mengizinkan tiga pelanggaran; pelanggaran keempat memfinalisasi sesi dengan `terminalReason=INTEGRITY_VIOLATION`. Batas dapat diatur melalui `TRYOUT_MAXIMUM_INTEGRITY_VIOLATIONS`.
+
+Leaderboard resmi menggunakan event terdaftar, satu attempt per peserta, `exam_form` dan scoring policy yang sama, serta hasil yang diembargo sampai waktu publikasi. Admin membuat event, membukanya, menutup setelah jendela attempt selesai, menghitung ranking provisional, menyelesaikan review integritas, lalu mempublikasikan ranking final. Urutan ranking memakai skor, jumlah benar, durasi efektif, dan waktu finalisasi; user yang tidak mengikuti event tidak diberi skor nol.
+
+Dashboard siswa mengembalikan `dailyStudyGoal` dengan target default 20 menit dan `weeklyGoal` dengan target lima sesi serta breakdown Senin-Minggu dalam WIB. Attempt abandoned tetap menyumbang durasi valid, tetapi hanya sesi `SUBMITTED`/`TIMED_OUT` yang memenuhi weekly challenge. Reward target harian dan mingguan hanya diberikan kepada user FREE melalui points ledger idempoten.
 
 ### Postman
 
@@ -295,8 +307,8 @@ dengan `docker compose build --build-arg MAVEN_TEST_ARGS=-Dtest=ApiRequestLoggin
 - Timestamp disimpan dalam UTC. Kuota tryout harian harus dihitung eksplisit memakai zona `Asia/Jakarta`.
 - Jangan mengaktifkan `ddl-auto=update`; perubahan database dibuat lewat migrasi Flyway baru.
 - File upload harus disimpan di storage privat; jangan menyimpan PDF biner dalam PostgreSQL atau memasukkan rahasia ke payload job/log.
-- Gunakan `COOKIE_SECURE=true` di balik HTTPS. Reverse proxy dan frontend same-origin belum termasuk dalam Compose development ini.
-- Gateway pembayaran, SMTP, backup off-host, Caddy, frontend React, serta alert produksi belum dikonfigurasi karena vendor/credential/deployment belum disediakan.
+- Gunakan `COOKIE_SECURE=true` di balik HTTPS. Isi `CORS_ALLOWED_ORIGINS` hanya dengan origin frontend tepercaya; untuk frontend cross-site gunakan juga `COOKIE_SAME_SITE=none`.
+- Midtrans Snap dapat diaktifkan melalui konfigurasi environment. Lihat [konfigurasi Sandbox dan Production](docs/backend/midtrans-payment-flow.md#konfigurasi-sandbox-dan-production). SMTP, backup off-host, Caddy, frontend React, serta alert produksi memerlukan konfigurasi deployment.
 
 ## Verifikasi learning API
 
@@ -310,7 +322,7 @@ docker compose -p pastisiap-verify -f compose.verify.yaml down
 Tes mencakup Flyway, fixture, start bersamaan/idempoten, kuota, revision, deadline, kepemilikan, versi immutable,
 scoring, lease worker, upload/publish, PDF teks/scan dan pembatasan storage. Lihat [alur dan endpoint](docs/learning/learning-api.md).
 
-Berikutnya: manajemen paket/blueprint dan akun internal, gateway pembayaran, recovery session, deployment/backup,
+Berikutnya: manajemen paket/blueprint dan akun internal, pengujian pembayaran di Sandbox, recovery session, deployment/backup,
 serta uji kualitas parser dengan PDF nyata. Rumus, tabel, gambar dan layout kompleks tetap memerlukan review petugas.
 
 

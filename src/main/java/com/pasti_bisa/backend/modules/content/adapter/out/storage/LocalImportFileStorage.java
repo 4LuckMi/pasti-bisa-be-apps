@@ -2,8 +2,6 @@ package com.pasti_bisa.backend.modules.content.adapter.out.storage;
 
 import com.pasti_bisa.backend.modules.content.application.ImportFileStorage;
 import com.pasti_bisa.backend.modules.content.application.dto.ContentDtos.StoredUpload;
-import com.pasti_bisa.backend.modules.exam.application.QuestionAssetStorage;
-import com.pasti_bisa.backend.modules.exam.application.dto.AttemptQuestionDtos.AssetFile;
 import com.pasti_bisa.backend.shared.web.BusinessException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -17,13 +15,13 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
-import java.util.Optional;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
-public class LocalImportFileStorage implements ImportFileStorage, QuestionAssetStorage {
+public class LocalImportFileStorage implements ImportFileStorage {
 
     private static final byte[] PDF_HEADER = "%PDF-".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] ZIP_HEADER = {'P', 'K', 3, 4};
@@ -38,23 +36,26 @@ public class LocalImportFileStorage implements ImportFileStorage, QuestionAssetS
 
     @Override
     public StoredUpload store(InputStream stream, String originalName) throws IOException {
-        return save(stream, UUID.randomUUID(), "imports", ".pdf", originalName, PDF_HEADER, "INVALID_PDF");
+        return save(stream, UUID.randomUUID(), "imports", ".pdf", originalName, PDF_HEADER,
+                "INVALID_PDF");
     }
 
     @Override
     public StoredUpload storeWorkbook(InputStream stream, String originalName) throws IOException {
-        return save(stream, UUID.randomUUID(), "imports", ".xlsx", originalName, ZIP_HEADER, "INVALID_WORKBOOK");
+        String name = displayName(originalName, "workbook.xlsx");
+        String extension = name.toLowerCase(Locale.ROOT).endsWith(".xlsm") ? ".xlsm" : ".xlsx";
+        return save(stream, UUID.randomUUID(), "workbooks", extension, name, ZIP_HEADER,
+                "INVALID_WORKBOOK");
     }
 
     @Override
     public StoredUpload storeImage(UUID id, byte[] bytes, String mime) throws IOException {
-        // The workbook reader validates the image bytes before handing them to storage.
         String extension = switch (mime) {
             case "image/png" -> ".png";
             case "image/jpeg" -> ".jpg";
             default -> throw new BusinessException(400, "IMAGE_FORMAT", "Only PNG/JPEG images are supported");
         };
-        return save(new ByteArrayInputStream(bytes), id, "question-assets", extension,
+        return save(new ByteArrayInputStream(bytes), id, "images", extension,
                 id + extension, new byte[0], "INVALID_IMAGE");
     }
 
@@ -113,24 +114,12 @@ public class LocalImportFileStorage implements ImportFileStorage, QuestionAssetS
     }
 
     @Override
-    public Optional<StoredAsset> resolve(AssetFile file) throws IOException {
-        if (!"image/png".equals(file.mimeType()) && !"image/jpeg".equals(file.mimeType())) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(new StoredAsset(resolve(file.relativePath()), file.mimeType()));
-        } catch (NoSuchFileException missing) {
-            return Optional.empty();
-        }
-    }
-
-    @Override
     public void deleteUncommitted(StoredUpload upload) throws IOException {
         try {
             resolve(upload.path());
             Files.deleteIfExists(checkedPath(upload.path()));
         } catch (NoSuchFileException missing) {
-            // The file has already been removed.
+            // Another cleanup may already have removed the file.
         }
     }
 

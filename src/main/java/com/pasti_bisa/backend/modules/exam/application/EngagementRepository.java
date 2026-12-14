@@ -11,6 +11,7 @@ public interface EngagementRepository {
     List<QuotaProduct> products();
     RedemptionResponse redeem(String email,String productCode,String key,Instant now);
     void awardAttempt(UUID attemptId,Instant now);
+    void awardGoals(UUID attemptId,Instant now);
     List<GoalConfiguration> goals();
     GoalConfiguration configureGoal(GoalConfigurationRequest request);
     SnapshotResponse snapshot(UUID cohortId,LocalDate period,Instant now);

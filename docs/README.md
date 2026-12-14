@@ -29,6 +29,7 @@ yang sedang dilakukan; jangan menggunakan file JSON generated sebagai pengganti 
 - [Staff upload and review adjustments](staff/staff-upload-review-adjustments.md)
 - [User redesign backend plan](frontend/user-redesign-backend-plan.md)
 - [Frontend blueprint composition fix](frontend/frontend-blueprint-composition-fix-plan.md)
+- [API pembayaran Midtrans untuk frontend](frontend/midtrans-payment-api.md)
 
 ## File JSON
 

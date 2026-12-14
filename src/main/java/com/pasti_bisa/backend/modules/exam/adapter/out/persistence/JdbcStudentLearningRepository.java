@@ -156,6 +156,7 @@ public class JdbcStudentLearningRepository implements StudentLearningRepository 
                   JOIN blueprint_version v ON v.id=f.blueprint_version_id JOIN blueprint b ON b.id=v.blueprint_id
                   JOIN exam_type e ON e.id=b.exam_type_id JOIN exam_category c ON c.id=e.category_id
                   WHERE h.status='ACTIVE' AND h.period_start<=now() AND h.period_end>now()
+                  AND (h.registration_start IS NULL OR (h.event_status='PUBLISHED' AND h.publication_at<=now()))
                   AND (:category::varchar IS NULL OR upper(c.code)=upper(:category))
                   ORDER BY h.period_start DESC,h.id LIMIT 1
                 )
