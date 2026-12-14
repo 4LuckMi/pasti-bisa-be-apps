@@ -1,12 +1,16 @@
 package com.pasti_bisa.backend.modules.content.adapter.out.storage;
 
+import com.pasti_bisa.backend.modules.content.application.ImportFileStorage;
+import com.pasti_bisa.backend.modules.content.application.dto.ContentDtos.StoredUpload;
+import com.pasti_bisa.backend.shared.web.BusinessException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
@@ -15,42 +19,33 @@ import java.util.Locale;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import com.pasti_bisa.backend.modules.content.application.ImportFileStorage;
-import com.pasti_bisa.backend.modules.content.application.dto.ContentDtos.StoredUpload;
-import com.pasti_bisa.backend.shared.web.BusinessException;
 
 @Component
 public class LocalImportFileStorage implements ImportFileStorage {
+
     private static final byte[] PDF_HEADER = "%PDF-".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] ZIP_HEADER = {'P', 'K', 3, 4};
     private final Path root;
-    private final long maxBytes;
+    private final long maxUploadBytes;
 
     public LocalImportFileStorage(@Value("${pastisiap.storage.root}") String root,
-            @Value("${pastisiap.storage.max-upload-bytes}") long maxBytes) {
+                                  @Value("${pastisiap.storage.max-upload-bytes}") long maxUploadBytes) {
         this.root = Path.of(root).toAbsolutePath().normalize();
-        this.maxBytes = maxBytes;
+        this.maxUploadBytes = maxUploadBytes;
     }
 
     @Override
     public StoredUpload store(InputStream stream, String originalName) throws IOException {
-        Path directory = directory("imports");
-        byte[] header = stream.readNBytes(PDF_HEADER.length);
-        if (!Arrays.equals(header, PDF_HEADER)) {
-            throw new BusinessException(400, "INVALID_PDF", "Upload a PDF file");
-        }
-        return save(directory, "imports", UUID.randomUUID(), ".pdf", stream, header, originalName);
+        return save(stream, UUID.randomUUID(), "imports", ".pdf", originalName, PDF_HEADER,
+                "INVALID_PDF");
     }
 
     @Override
     public StoredUpload storeWorkbook(InputStream stream, String originalName) throws IOException {
-        Path directory = directory("workbooks");
-        byte[] header = stream.readNBytes(ZIP_HEADER.length);
-        if (!Arrays.equals(header, ZIP_HEADER)) {
-            throw new BusinessException(400, "INVALID_WORKBOOK", "Upload an XLSX or XLSM workbook");
-        }
-        String extension = fileName(originalName).toLowerCase(Locale.ROOT).endsWith(".xlsm") ? ".xlsm" : ".xlsx";
-        return save(directory, "workbooks", UUID.randomUUID(), extension, stream, header, originalName);
+        String name = displayName(originalName, "workbook.xlsx");
+        String extension = name.toLowerCase(Locale.ROOT).endsWith(".xlsm") ? ".xlsm" : ".xlsx";
+        return save(stream, UUID.randomUUID(), "workbooks", extension, name, ZIP_HEADER,
+                "INVALID_WORKBOOK");
     }
 
     @Override
@@ -58,31 +53,34 @@ public class LocalImportFileStorage implements ImportFileStorage {
         String extension = switch (mime) {
             case "image/png" -> ".png";
             case "image/jpeg" -> ".jpg";
-            default -> throw new BusinessException(400, "INVALID_QUESTION_IMAGE", "Image must be PNG or JPEG");
+            default -> throw new BusinessException(400, "IMAGE_FORMAT", "Only PNG/JPEG images are supported");
         };
-        return save(directory("images"), "images", id, extension, new ByteArrayInputStream(bytes), new byte[0], id + extension);
+        return save(new ByteArrayInputStream(bytes), id, "images", extension,
+                id + extension, new byte[0], "INVALID_IMAGE");
     }
 
-    private Path directory(String name) throws IOException {
-        Path directory = Files.createDirectories(root.resolve(name)).toRealPath();
-        if (!directory.startsWith(root.toRealPath())) {
-            throw new IOException("Storage directory is outside the configured root");
+    private StoredUpload save(InputStream stream, UUID id, String directory, String extension,
+                              String originalName, byte[] signature, String invalidCode) throws IOException {
+        Path storageRoot = Files.createDirectories(root).toRealPath();
+        Path directoryPath = Files.createDirectories(storageRoot.resolve(directory)).toRealPath();
+        if (!directoryPath.startsWith(storageRoot)) {
+            throw new IOException("Storage directory escapes the storage root");
         }
-        return directory;
-    }
 
-    private StoredUpload save(Path directory, String folder, UUID id, String extension, InputStream stream,
-            byte[] prefix, String originalName) throws IOException {
-        var digest = sha256();
-        var path = directory.resolve(id + extension);
-        long size = prefix.length;
-        boolean created = false;
+        byte[] header = stream.readNBytes(signature.length);
+        if (!Arrays.equals(header, signature)) {
+            throw new BusinessException(400, invalidCode, "Invalid file signature");
+        }
+
+        String relativePath = directory + "/" + id + extension;
+        Path temporary = Files.createTempFile(directoryPath, ".upload-", ".tmp");
+        MessageDigest digest = sha256();
+        long size = header.length;
         try {
-            try (var output = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-                created = true;
+            try (var output = Files.newOutputStream(temporary)) {
                 checkSize(size);
-                output.write(prefix);
-                digest.update(prefix);
+                output.write(header);
+                digest.update(header);
                 byte[] buffer = new byte[8192];
                 int count;
                 while ((count = stream.read(buffer)) != -1) {
@@ -92,61 +90,70 @@ public class LocalImportFileStorage implements ImportFileStorage {
                     digest.update(buffer, 0, count);
                 }
             }
-        } catch (IOException | RuntimeException failure) {
-            if (created) {
-                try {
-                    Files.deleteIfExists(path);
-                } catch (IOException cleanup) {
-                    failure.addSuppressed(cleanup);
-                }
-            }
-            throw failure;
+            Files.move(temporary, directoryPath.resolve(id + extension));
+            return new StoredUpload(id, relativePath, displayName(originalName, id + extension),
+                    HexFormat.of().formatHex(digest.digest()), size);
+        } finally {
+            Files.deleteIfExists(temporary);
         }
-        return new StoredUpload(id, folder + "/" + path.getFileName(), fileName(originalName),
-            HexFormat.of().formatHex(digest.digest()), size);
     }
 
     private void checkSize(long size) {
-        if (size > maxBytes) {
-            throw new BusinessException(413, "FILE_TOO_LARGE", "Upload exceeds the storage limit");
+        if (size > maxUploadBytes) {
+            throw new BusinessException(413, "FILE_TOO_LARGE", "File exceeds the upload size limit");
         }
     }
 
     @Override
     public Path resolve(String relativePath) throws IOException {
-        Path path = root.resolve(relativePath).normalize();
-        if (!path.startsWith(root)) {
-            throw new IOException("File is outside the configured storage root");
+        Path path = checkedPath(relativePath).toRealPath();
+        if (!path.startsWith(root.toRealPath()) || !Files.isRegularFile(path)) {
+            throw new IOException("Invalid stored file");
         }
-        Path real = path.toRealPath();
-        if (!real.startsWith(root.toRealPath()) || !Files.isRegularFile(real)) {
-            throw new IOException("File is outside the configured storage root or unavailable");
-        }
-        return real;
+        return path;
     }
 
     @Override
     public void deleteUncommitted(StoredUpload upload) throws IOException {
         try {
-            Files.deleteIfExists(resolve(upload.path()));
-        } catch (java.nio.file.NoSuchFileException ignored) {
-            // Another cleanup may have removed the file.
+            resolve(upload.path());
+            Files.deleteIfExists(checkedPath(upload.path()));
+        } catch (NoSuchFileException missing) {
+            // Another cleanup may already have removed the file.
         }
     }
 
-    private static String fileName(String source) {
-        if (source == null || source.isBlank()) {
-            return "upload";
+    private Path checkedPath(String relativePath) throws IOException {
+        try {
+            Path relative = Path.of(relativePath);
+            Path path = root.resolve(relative).normalize();
+            if (!relative.isAbsolute() && path.startsWith(root) && !path.equals(root)) {
+                return path;
+            }
+        } catch (InvalidPathException invalid) {
+            throw new IOException("Invalid stored file path", invalid);
         }
-        String normalized = source.replace((char) 92, '/');
-        return normalized.substring(normalized.lastIndexOf('/') + 1);
+        throw new IOException("Stored file path escapes the storage root");
+    }
+
+    private static String displayName(String originalName, String fallback) {
+        if (originalName == null) {
+            return fallback;
+        }
+        String name = originalName.replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1).replaceAll("\\p{Cntrl}", "").strip();
+        if (name.isEmpty()) {
+            return fallback;
+        }
+        int length = Math.min(name.codePointCount(0, name.length()), 180);
+        return name.substring(0, name.offsetByCodePoints(0, length));
     }
 
     private static MessageDigest sha256() {
         try {
             return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
         }
     }
 }

@@ -1,0 +1,47 @@
+name: Development
+
+on:
+  push:
+    branches: [development, pipeline/dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-development-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/4luckmi/pasti-bisa-be-apps
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run backend verification suite
+        run: bash scripts/verify-ci.sh
+      - name: Sign in to GHCR
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Build and resolve the deployment image
+        shell: bash
+        run: |
+          sha=$(git rev-parse HEAD)
+          reference="$IMAGE:sha-$sha"
+          channel=development
+          if [[ $GITHUB_REF == refs/heads/pipeline/dev ]]; then
+            channel=pipeline-dev
+          fi
+          docker buildx build --push \
+            --tag "$reference" --tag "$IMAGE:$channel" \
+            --metadata-file "$RUNNER_TEMP/image.json" .
+          digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/image.json")
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'Published image: %s@%s\n' "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
