@@ -47,6 +47,8 @@ services:
       MIDTRANS_SIGNATURE_SECRET_KEY: ${MIDTRANS_SIGNATURE_SECRET_KEY:-}
       MIDTRANS_SNAP_URL: ${MIDTRANS_SNAP_URL:-https://app.sandbox.midtrans.com/snap/v1/transactions}
       MIDTRANS_API_URL: ${MIDTRANS_API_URL:-https://api.sandbox.midtrans.com/v2}
+      MIDTRANS_NOTIFICATION_URL: ${MIDTRANS_NOTIFICATION_URL:-}
+      MIDTRANS_FINISH_REDIRECT_URL: ${MIDTRANS_FINISH_REDIRECT_URL:-}
     ports:
       - "${SERVER_PORT:-8080}:8080"
     volumes:

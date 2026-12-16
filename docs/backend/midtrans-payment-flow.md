@@ -60,13 +60,29 @@ Aktivasi langganan dan pencatatan hak akses dilakukan bersama pembaruan order da
 |---|---|---|
 | `MIDTRANS_ENABLED` | `true` saat siap menguji | `true` saat siap menerima pembayaran |
 | `MIDTRANS_SERVER_KEY` | Server Key Sandbox dengan akses membuat transaksi Snap dan membaca status | Server Key Production dengan akses yang sama |
-| `MIDTRANS_SIGNATURE_SECRET_KEY` | Signature Secret Key Sandbox | Signature Secret Key Production |
+| `MIDTRANS_SIGNATURE_SECRET_KEY` | Kosongkan agar signature memakai Server Key Sandbox | Kosongkan agar signature memakai Server Key Production |
 | `MIDTRANS_SNAP_URL` | `https://app.sandbox.midtrans.com/snap/v1/transactions` (default) | `https://app.midtrans.com/snap/v1/transactions` |
 | `MIDTRANS_API_URL` | `https://api.sandbox.midtrans.com/v2` (default) | `https://api.midtrans.com/v2` |
+| `MIDTRANS_NOTIFICATION_URL` | URL HTTPS webhook backend staging | URL HTTPS webhook backend production |
+| `MIDTRANS_FINISH_REDIRECT_URL` | Halaman status pembayaran frontend staging | Halaman status pembayaran frontend production |
 
-Simpan kredensial di konfigurasi privat. Integrasi lama yang menggunakan Server Key untuk signature dapat mengosongkan `MIDTRANS_SIGNATURE_SECRET_KEY`. API dan worker perlu memakai konfigurasi merchant dan environment yang sama. [Kredensial Midtrans](https://docs.midtrans.com/docs/access-keys) · [Panduan Production](https://docs.midtrans.com/docs/switching-to-production-mode)
+Simpan kredensial di konfigurasi privat. Signature notifikasi standar Midtrans memakai Server Key, sehingga `MIDTRANS_SIGNATURE_SECRET_KEY` sebaiknya dikosongkan; variabel tersebut hanya dipertahankan untuk provider kompatibel yang memang memberi secret terpisah. API dan worker perlu memakai konfigurasi merchant dan environment yang sama. [Kredensial Midtrans](https://docs.midtrans.com/docs/access-keys) · [Panduan Production](https://docs.midtrans.com/docs/switching-to-production-mode)
 
-Daftarkan URL HTTPS publik yang berakhiran `/api/v1/payments/webhooks/midtrans` sebagai Payment Notification URL di dashboard Midtrans untuk environment terkait. Atur juga URL kembali ke frontend di Snap Preferences. Frontend membuka `redirectUrl` dari respons checkout dan membaca status order dari PastiSiap saat siswa kembali. [Panduan Snap](https://docs.midtrans.com/docs/snap-snap-integration-guide) · [Pengaturan webhook](https://docs.midtrans.com/docs/https-notification-webhooks)
+Backend mengirim `MIDTRANS_NOTIFICATION_URL` melalui header `X-Override-Notification` ketika membuat transaksi dan mengirim `MIDTRANS_FINISH_REDIRECT_URL` sebagai callback finish Snap. Nilai dashboard Midtrans tetap dapat diisi sebagai fallback. Frontend membuka `redirectUrl` dari respons checkout dan membaca status order dari PastiSiap saat siswa kembali. [Panduan Snap](https://docs.midtrans.com/docs/snap-snap-integration-guide) · [Pengaturan webhook](https://docs.midtrans.com/docs/https-notification-webhooks)
+
+Contoh staging:
+
+```dotenv
+MIDTRANS_ENABLED=true
+MIDTRANS_SERVER_KEY=<sandbox-server-key-yang-disimpan-sebagai-secret>
+MIDTRANS_SIGNATURE_SECRET_KEY=
+MIDTRANS_SNAP_URL=https://app.sandbox.midtrans.com/snap/v1/transactions
+MIDTRANS_API_URL=https://api.sandbox.midtrans.com/v2
+MIDTRANS_NOTIFICATION_URL=https://staging-be.pastisiap.my.id/api/v1/payments/webhooks/midtrans
+MIDTRANS_FINISH_REDIRECT_URL=https://staging.pastisiap.my.id/
+```
+
+Gunakan root frontend sebagai finish redirect sementara jika route status pembayaran belum tersedia. Setelah frontend menyediakan route yang menyimpan atau menerima konteks order dan membaca `GET /api/v1/payments/{id}`, ubah nilainya ke `https://staging.pastisiap.my.id/payment/status`.
 
 ## Rekonsiliasi dan pengujian
 
