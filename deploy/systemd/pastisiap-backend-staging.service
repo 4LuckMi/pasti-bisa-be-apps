@@ -1,0 +1,12 @@
+[Unit]
+Description=Pull and deploy the PastiSiap staging backend
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=DEPLOY_CHANNEL=pipeline-dev
+EnvironmentFile=-/opt/stacks/pastisiap-backend-staging/deploy-channel.env
+ExecStart=/bin/bash /opt/stacks/pastisiap-backend-staging/pull-deploy.sh /opt/stacks/pastisiap-backend-staging ${DEPLOY_CHANNEL} https://staging-be.pastisiap.my.id/actuator/health
+TimeoutStartSec=15min

@@ -28,7 +28,13 @@ public final class CatalogManagementDtos {
     public record PolicyRequest(@NotBlank @Pattern(regexp="[A-Z][A-Z0-9_]{1,79}") String code,
             @NotBlank @Pattern(regexp="BINARY|OPTION_WEIGHT") String method,@NotNull @DecimalMin("0.0001") @DecimalMax("1000000") BigDecimal scale,
             @NotNull @Valid ScoreRules rules,@NotBlank @Size(max=500) String reason) {}
-    public record PolicyResponse(UUID id,String code,int version,String method,BigDecimal scale,ScoreRules rules,String status) {}
+    public record PolicyUsage(long blueprintVersions,long assessmentVersions,long scoreRuns,long leaderboardCohorts,long total) {
+        public PolicyUsage(long blueprintVersions,long assessmentVersions,long scoreRuns,long leaderboardCohorts){this(blueprintVersions,assessmentVersions,scoreRuns,leaderboardCohorts,blueprintVersions+assessmentVersions+scoreRuns+leaderboardCohorts);}
+    }
+    public record PolicyResponse(UUID id,String code,int version,String method,BigDecimal scale,ScoreRules rules,String status,boolean deletable,PolicyUsage usage) {
+        public PolicyResponse(UUID id,String code,int version,String method,BigDecimal scale,ScoreRules rules,String status){this(id,code,version,method,scale,rules,status,false,null);}
+    }
+    public record PolicyDeleteRequest(String reason) {}
     public record BlueprintRequest(@NotNull UUID examTypeId,@NotBlank @Pattern(regexp="[A-Z][A-Z0-9_-]{1,59}") String code,
             @NotBlank @Size(max=180) String title,@NotBlank @Size(max=500) String reason) {}
     public record DifficultyAllocation(@NotBlank @Pattern(regexp="EASY|MEDIUM|HARD") String difficulty,@Min(1) @Max(500) int count) {}

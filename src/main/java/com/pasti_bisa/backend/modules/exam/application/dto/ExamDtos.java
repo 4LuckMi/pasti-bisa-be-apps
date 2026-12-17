@@ -7,6 +7,7 @@ import java.util.UUID;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import tools.jackson.databind.JsonNode;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -21,9 +22,17 @@ public final class ExamDtos {
     public record FinalizeRequest(Boolean abandon) {}
     public record AnswerResponse(int position, UUID selectedOptionId, boolean flagged, int revision, Instant receivedAt,List<UUID> selectedOptionIds) {}
     public record Navigation(int position, boolean answered, boolean flagged, int revision) {}
+    public record IntegrityPolicy(int violationCount, int maximumViolations) {}
+    public record IntegrityEventRequest(@NotNull UUID eventId,
+            @NotNull @Pattern(regexp="TAB_HIDDEN|FULLSCREEN_EXIT") String type,
+            @NotNull Instant occurredAt) {}
+    public record IntegrityEventResponse(UUID attemptId, String status, String terminalReason,
+            int violationCount, int maximumViolations, boolean autoFinalized) {}
+    public record IntegrityEvent(UUID eventId, String idempotencyKey, String type, Instant occurredAt,
+            int violationCount, boolean autoFinalized) {}
     public record SessionResponse(UUID attemptId, UUID tryoutId, String mode, String status, String terminalReason,
             Instant serverNow, Instant startedAt, Instant deadlineAt, List<Navigation> questions,
-            Instant finalizedAt, CourseContext context) {}
+            Instant finalizedAt, CourseContext context, IntegrityPolicy integrity) {}
     public record SessionSection(int position,UUID subtestId,String name,int questionCount) {}
     public record CourseContext(String title,String category,String examType,UUID topicId,String topicName,List<SessionSection> sections) {}
     public record SectionResponse(UUID id, UUID subtestId, String name, int position, int questionCount, long available) {}

@@ -15,6 +15,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,19 +40,25 @@ public class MidtransPaymentProvider implements PaymentProvider {
     private final String signatureSecretKey;
     private final String snapUrl;
     private final String apiUrl;
+    private final String notificationUrl;
+    private final String finishRedirectUrl;
 
     public MidtransPaymentProvider(JsonMapper json,
             @Value("${pastisiap.payment.midtrans.enabled:false}") boolean enabled,
             @Value("${pastisiap.payment.midtrans.server-key:}") String serverKey,
             @Value("${pastisiap.payment.midtrans.signature-secret-key:}") String signatureSecretKey,
             @Value("${pastisiap.payment.midtrans.snap-url}") String snapUrl,
-            @Value("${pastisiap.payment.midtrans.api-url}") String apiUrl) {
+            @Value("${pastisiap.payment.midtrans.api-url}") String apiUrl,
+            @Value("${pastisiap.payment.midtrans.notification-url:}") String notificationUrl,
+            @Value("${pastisiap.payment.midtrans.finish-redirect-url:}") String finishRedirectUrl) {
         this.json = json;
         this.enabled = enabled;
         this.serverKey = serverKey;
         this.signatureSecretKey = signatureSecretKey.isBlank() ? serverKey : signatureSecretKey;
         this.snapUrl = snapUrl;
         this.apiUrl = apiUrl.strip().replaceFirst("/+$", "");
+        this.notificationUrl = notificationUrl.strip();
+        this.finishRedirectUrl = finishRedirectUrl.strip();
     }
 
     @Override
@@ -61,14 +68,22 @@ public class MidtransPaymentProvider implements PaymentProvider {
 
     @Override
     public CheckoutResult create(UUID orderId, long amount, String email, String itemName, Instant expiresAt) {
-        var payload = Map.of(
-            "transaction_details", Map.of("order_id", orderId.toString(), "gross_amount", amount),
-            "customer_details", Map.of("email", email),
-            "item_details", List.of(Map.of("id", orderId.toString(), "price", amount, "quantity", 1, "name", itemName)),
-            "expiry", Map.of("start_time", SNAP_TIME.format(expiresAt.minus(Duration.ofHours(24))), "unit", "hour", "duration", 24)
-        );
-        var response = send(request(snapUrl).header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build());
+        var payload = new LinkedHashMap<String, Object>();
+        payload.put("transaction_details", Map.of("order_id", orderId.toString(), "gross_amount", amount));
+        payload.put("customer_details", Map.of("email", email));
+        payload.put("item_details",
+                List.of(Map.of("id", orderId.toString(), "price", amount, "quantity", 1, "name", itemName)));
+        payload.put("expiry", Map.of("start_time", SNAP_TIME.format(expiresAt.minus(Duration.ofHours(24))),
+                "unit", "hour", "duration", 24));
+        if (!finishRedirectUrl.isBlank()) {
+            payload.put("callbacks", Map.of("finish", finishRedirectUrl));
+        }
+
+        var request = request(snapUrl).header("Content-Type", "application/json");
+        if (!notificationUrl.isBlank()) {
+            request.header("X-Override-Notification", notificationUrl);
+        }
+        var response = send(request.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build());
         if (response.statusCode() != 201) {
             throw providerError("Midtrans rejected checkout creation");
         }

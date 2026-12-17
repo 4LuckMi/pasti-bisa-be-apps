@@ -56,14 +56,18 @@ public final class StudentExperienceDtos {
     public record ScoreGroup(UUID examTypeId,String examType,String policyVersion,long count,BigDecimal average,
             List<ScorePoint> trend) {}
     public record DailyGoal(int targetQuestions,int answeredQuestions,boolean completed) {}
-    public record WeeklyGoal(int targetSessions,int completedSessions,LocalDate periodStart,LocalDate periodEnd,boolean completed) {}
+    public record DailyStudyGoal(LocalDate date,int targetMinutes,long completedSeconds,int completedMinutes,
+            int percentage,boolean completed,boolean rewardEligible) {}
+    public record WeeklyDay(LocalDate date,String day,int completedSessions,long studySeconds,boolean active) {}
+    public record WeeklyGoal(int targetSessions,int completedSessions,LocalDate periodStart,LocalDate periodEnd,
+            int percentage,boolean completed,boolean rewardEligible,List<WeeklyDay> days) {}
     public record PointsSummary(int balance,Instant updatedAt) {}
     public record Recommendation(String resourceType,UUID resourceId,String title,String reasonCode,String reasonLabel) {}
     @io.swagger.v3.oas.annotations.media.Schema(name="StudentDashboard")
     public record Dashboard(String category,String mode,long totalTryouts,long totalPractices,long completed,
             long elapsedSeconds,int currentStreakDays,List<ScoreGroup> scoreGroups,List<HistoryEntry> recentActivity,
             StudentLearningDtos.QuotaResponse quota,Membership membership,DailyGoal dailyGoal,WeeklyGoal weeklyGoal,
-            PointsSummary points,Recommendation recommendation) {}
+            DailyStudyGoal dailyStudyGoal,PointsSummary points,Recommendation recommendation) {}
     public record Benefits(boolean fullLeaderboard) {}
     public record Plan(UUID id,String code,String familyCode,int revision,String name,int months,
             long amountMinor,String currency,Benefits benefits) {}
@@ -76,11 +80,20 @@ public final class StudentExperienceDtos {
     public record TopicCard(UUID id,String topic,UUID subtestId,String subtestCode,String subtest,
             UUID examTypeId,String examType,String category,long questionCount,boolean ready) {}
     public record Cohort(UUID id,String title,String category,UUID examTypeId,UUID formId,UUID scoringPolicyId,
-            Instant periodStart,Instant periodEnd,String attemptPolicy,boolean ended) {}
+            Instant periodStart,Instant periodEnd,String attemptPolicy,boolean ended,String cohortType,String code,
+            String eventStatus,Instant registrationStart,Instant registrationEnd,Instant attemptStart,Instant attemptEnd,
+            Instant publicationAt) {}
     public record RankingEntry(int rank,String displayName,BigDecimal totalScore,String targetKind,
             String targetInstitution,String targetProgram,boolean currentUser,Integer previousRank,Integer rankDelta,
-            BigDecimal previousTotalScore,BigDecimal scoreDelta,Instant comparisonAt) {}
+            BigDecimal previousTotalScore,BigDecimal scoreDelta,Instant comparisonAt,String rankMovement,
+            long completedAttempts) {}
+    public record RankingScope(String type,String targetKind,String targetInstitution,String targetProgram,String label) {}
+    public record RankingStatistics(BigDecimal averageScore,BigDecimal highestScore,BigDecimal lowestScore,
+            long completedAttempts,long rankedParticipants) {}
+    public record RankingPolicy(String version,String attemptPolicy,String scorePolicy,List<String> tieBreakers,
+            boolean integrityReviewRequired) {}
     public record Rankings(Cohort cohort,String accessTier,boolean leaderboardOptIn,long totalParticipants,
-            long accessibleTotal,int offset,int limit,List<RankingEntry> items,RankingEntry ownRank) {}
+            long accessibleTotal,int offset,int limit,List<RankingEntry> items,RankingEntry ownRank,
+            RankingScope scope,RankingStatistics statistics,RankingPolicy rankingPolicy,Instant calculatedAt,Instant publishedAt) {}
     private static String normalize(String value){return value==null||value.isBlank()?null:value.trim().toUpperCase(java.util.Locale.ROOT);}
 }

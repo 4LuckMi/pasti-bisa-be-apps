@@ -43,6 +43,8 @@ class MidtransCheckoutIntegrationTests {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Map<String, Map<String, String>> STATUSES = new ConcurrentHashMap<>();
     private static final List<String> SNAP_CALLS = new CopyOnWriteArrayList<>();
+    private static final Map<String, String> SNAP_NOTIFICATION_URLS = new ConcurrentHashMap<>();
+    private static final Map<String, String> SNAP_FINISH_URLS = new ConcurrentHashMap<>();
     private static final AtomicBoolean FAIL_SNAP = new AtomicBoolean();
     private static volatile CountDownLatch snapEntered;
     private static volatile CountDownLatch releaseSnap;
@@ -60,6 +62,8 @@ class MidtransCheckoutIntegrationTests {
         registry.add("pastisiap.payment.midtrans.signature-secret-key", () -> SIGNATURE_KEY);
         registry.add("pastisiap.payment.midtrans.snap-url", () -> base + "/snap");
         registry.add("pastisiap.payment.midtrans.api-url", () -> base + "/v2");
+        registry.add("pastisiap.payment.midtrans.notification-url", () -> "https://api-staging.example.test/api/v1/payments/webhooks/midtrans");
+        registry.add("pastisiap.payment.midtrans.finish-redirect-url", () -> "https://staging.example.test/payment/status");
     }
 
     @AfterAll
@@ -90,6 +94,10 @@ class MidtransCheckoutIntegrationTests {
             var checkout = assertStatus(retry.get(10, TimeUnit.SECONDS), 201);
             assertThat(checkout.path("id").asString()).isEqualTo(id.toString());
             assertThat(checkout.path("redirectUrl").asString()).endsWith(id.toString());
+            assertThat(SNAP_NOTIFICATION_URLS.get(id.toString()))
+                .isEqualTo("https://api-staging.example.test/api/v1/payments/webhooks/midtrans");
+            assertThat(SNAP_FINISH_URLS.get(id.toString()))
+                .isEqualTo("https://staging.example.test/payment/status");
             assertThat(assertStatus(student.checkout(plan, key), 201)).isEqualTo(checkout);
             assertThat(SNAP_CALLS.stream().filter(id.toString()::equals)).hasSize(2);
             assertThat(assertStatus(student.checkout(plan(), key), 409).path("code").asString()).isEqualTo("IDEMPOTENCY_CONFLICT");
@@ -268,8 +276,11 @@ class MidtransCheckoutIntegrationTests {
                         reply(exchange, 401, Map.of());
                         return;
                     }
-                    String id = JSON.readTree(exchange.getRequestBody()).path("transaction_details").path("order_id").asString();
+                    JsonNode requestBody = JSON.readTree(exchange.getRequestBody());
+                    String id = requestBody.path("transaction_details").path("order_id").asString();
                     SNAP_CALLS.add(id);
+                    SNAP_NOTIFICATION_URLS.put(id, exchange.getRequestHeaders().getFirst("X-Override-Notification"));
+                    SNAP_FINISH_URLS.put(id, requestBody.path("callbacks").path("finish").asString());
                     if (FAIL_SNAP.getAndSet(false)) {
                         exchange.close();
                         return;

@@ -13,6 +13,8 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import com.pasti_bisa.backend.modules.content.adapter.out.demo.DemoDataSeeder;
+import com.pasti_bisa.backend.modules.exam.application.LeaderboardEventService;
+import com.pasti_bisa.backend.modules.exam.application.dto.LeaderboardEventDtos.CreateEventRequest;
 import static org.assertj.core.api.Assertions.*;
 
 @ActiveProfiles("demo")
@@ -21,6 +23,7 @@ class StudentExperienceIntegrationTests {
     @LocalServerPort int port;
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
+    @Autowired LeaderboardEventService leaderboardEvents;
     private class Browser {
         final HttpClient client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
         String token,email; UUID id;
@@ -28,7 +31,7 @@ class StudentExperienceIntegrationTests {
             var request=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1"+path));
             if(token!=null)request.header("X-CSRF-TOKEN",token);
             if(body!=null)request.header("Content-Type","application/json");
-            if(path.equals("/attempts"))request.header("Idempotency-Key",UUID.randomUUID().toString());
+            if(path.equals("/attempts")||path.matches("/leaderboards/cohorts/[^/]+/attempts"))request.header("Idempotency-Key",UUID.randomUUID().toString());
             var response=client.send(request.method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
             assertThat(response.statusCode()).as(method+" "+path+" "+response.body()).isEqualTo(expected);
             return response.body().isBlank()?null:json.readTree(response.body());
@@ -172,5 +175,47 @@ class StudentExperienceIntegrationTests {
         viewer.send("GET",route,null,404);
         jdbc.update("UPDATE leaderboard_cohort SET status='ARCHIVED' WHERE id=?",cohort);
         jdbc.update("UPDATE plan SET active=false WHERE id=?",plan);
+    }
+    @Test void competitiveEventRequiresRegistrationUsesOneFixedAttemptAndPublishesRanking()throws Exception{
+        var participant=new Browser().register();
+        var source=participant.send("POST","/attempts","{\"tryoutId\":\""+DemoDataSeeder.id("UTBK:blueprint")+"\"}",200);
+        UUID sourceAttempt=UUID.fromString(source.get("attemptId").asString()),form=UUID.randomUUID();
+        jdbc.update("UPDATE attempt SET status='COMPLETED',terminal_reason='SUBMITTED',finalized_at=now() WHERE id=?",sourceAttempt);
+        jdbc.update("INSERT INTO exam_form(id,blueprint_version_id,label,status) VALUES (?,?,?,'DRAFT')",form,DemoDataSeeder.id("UTBK:blueprint-version"),"Competition "+form);
+        jdbc.update("""
+                INSERT INTO exam_form_item(form_id,question_version_id,section_id,position)
+                SELECT ?,question_version_id,section_id,position FROM attempt_item WHERE attempt_id=? ORDER BY position
+                """,form,sourceAttempt);
+        jdbc.update("UPDATE exam_form SET status='ACTIVE' WHERE id=?",form);
+        Instant now=Instant.now();
+        var created=leaderboardEvents.create(new CreateEventRequest("EVENT-"+UUID.randomUUID(),"Tryout Bersama",form,DemoDataSeeder.id("policy"),
+                now.minusSeconds(3600),now.plusSeconds(3600),now.minusSeconds(60),now.plusSeconds(7200),now.plusSeconds(10800)));
+        UUID cohort=created.cohortId();leaderboardEvents.open(cohort);
+        assertThat(participant.send("POST","/leaderboards/cohorts/"+cohort+"/registrations",null,200).get("status").asString()).isEqualTo("REGISTERED");
+        var eventAttempt=participant.send("POST","/leaderboards/cohorts/"+cohort+"/attempts",null,200);
+        UUID attempt=UUID.fromString(eventAttempt.get("attemptId").asString());
+        assertThat(participant.send("POST","/leaderboards/cohorts/"+cohort+"/attempts",null,200).get("attemptId").asString()).isEqualTo(attempt.toString());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM attempt WHERE leaderboard_cohort_id=?",Integer.class,cohort)).isEqualTo(1);
+        UUID score=UUID.randomUUID();
+        jdbc.update("UPDATE attempt SET status='COMPLETED',terminal_reason='SUBMITTED',finalized_at=started_at+interval '20 minutes' WHERE id=?",attempt);
+        jdbc.update("INSERT INTO score_run(id,attempt_id,policy_version,input_hash,total_score,details,scoring_policy_id) VALUES (?,?,'DEMO_BINARY:1',?,88,'{\"correct\":8}'::jsonb,?)",
+                score,attempt,"2".repeat(64),DemoDataSeeder.id("policy"));
+        participant.send("GET","/users/current/attempts/"+attempt+"/result",null,409);
+        jdbc.update("UPDATE leaderboard_cohort SET registration_end=now()-interval '2 seconds',attempt_end=now()-interval '1 second',period_end=now()-interval '1 second',publication_at=now() WHERE id=?",cohort);
+        leaderboardEvents.close(cohort);var ranking=leaderboardEvents.recalculate(cohort);
+        assertThat(ranking.rankedCount()).isEqualTo(1);leaderboardEvents.recalculate(cohort);leaderboardEvents.publish(cohort);
+        assertThat(participant.send("GET","/users/current/attempts/"+attempt+"/result",null,200).get("totalScore").asInt()).isEqualTo(88);
+        var entries=participant.send("GET","/leaderboards/cohorts/"+cohort+"/entries",null,200);
+        assertThat(entries.get("items").get(0).get("rank").asInt()).isEqualTo(1);
+        assertThat(entries.get("items").get(0).get("totalScore").asInt()).isEqualTo(88);
+        assertThat(entries.get("items").get(0).get("rankMovement").asString()).isEqualTo("SAME");
+        assertThat(entries.get("items").get(0).get("comparisonAt").isNull()).isFalse();
+        assertThat(entries.get("items").get(0).get("completedAttempts").asInt()).isEqualTo(1);
+        assertThat(entries.get("scope").get("type").asString()).isEqualTo("GLOBAL");
+        assertThat(entries.get("statistics").get("rankedParticipants").asInt()).isEqualTo(1);
+        assertThat(entries.get("statistics").get("averageScore").asInt()).isEqualTo(88);
+        assertThat(entries.get("rankingPolicy").get("tieBreakers").size()).isEqualTo(4);
+        assertThat(entries.get("calculatedAt").isNull()).isFalse();
+        assertThat(entries.get("publishedAt").isNull()).isFalse();
     }
 }

@@ -16,7 +16,7 @@ public class EngagementService {
     public PointsAccount points(String email){return repository.points(email);}
     public List<QuotaProduct> products(){return repository.products();}
     @Transactional public RedemptionResponse redeem(String email,String productCode,String key){requireKey(key);return repository.redeem(email,productCode,key,clock.instant());}
-    @Transactional public void awardAttempt(UUID attemptId){repository.awardAttempt(attemptId,clock.instant());}
+    @Transactional public void awardAttempt(UUID attemptId){var now=clock.instant();repository.awardAttempt(attemptId,now);repository.awardGoals(attemptId,now);}
     public List<GoalConfiguration> goals(){return repository.goals();}
     @Transactional public GoalConfiguration configureGoal(GoalConfigurationRequest request){return repository.configureGoal(request);}
     @Transactional public SnapshotResponse snapshot(UUID cohortId){var now=clock.instant();return repository.snapshot(cohortId,now.atZone(WIB).toLocalDate(),now);}

@@ -19,6 +19,7 @@ public interface CatalogManagementRepository {
     PlanResponse planActive(UUID id,boolean active);
     PageResponse<PolicyResponse> policies(ListQuery query);
     PolicyResponse createPolicy(PolicyRequest body);
+    PolicyResponse deletePolicy(UUID id);
     PageResponse<BlueprintResponse> blueprints(ListQuery query);
     BlueprintDetail blueprint(UUID id);
     BlueprintResponse createBlueprint(BlueprintRequest body);

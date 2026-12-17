@@ -1,6 +1,8 @@
 package com.pasti_bisa.backend.shared.web;
 
 import java.util.Map;
+import com.fasterxml.jackson.annotation.JsonAnyGetter;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.http.ResponseEntity;
@@ -29,7 +31,7 @@ public class ApiExceptionHandler {
 
 	@ExceptionHandler(BusinessException.class)
 	ResponseEntity<ApiError> handleBusiness(BusinessException exception, HttpServletRequest request) {
-		return error(request, exception, exception.status(), exception.code(), exception.getMessage(), exception.fieldErrors());
+		return error(request, exception, exception.status(), exception.code(), exception.getMessage(), exception.fieldErrors(), exception.details());
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
@@ -74,13 +76,21 @@ public class ApiExceptionHandler {
 
 	private ResponseEntity<ApiError> error(HttpServletRequest request, Exception exception, int status,
 			String code, String message, Map<String, String> fields) {
+		return error(request,exception,status,code,message,fields,Map.of());
+	}
+
+	private ResponseEntity<ApiError> error(HttpServletRequest request, Exception exception, int status,
+			String code, String message, Map<String, String> fields,Map<String,Object> details) {
 		request.setAttribute(ApiRequestLoggingFilter.ERROR, exception);
 		request.setAttribute(ApiRequestLoggingFilter.ERROR_CODE, code);
 		String requestId = ApiRequestLoggingFilter.requestId(request);
 		return ResponseEntity.status(status).header("X-Request-ID", requestId)
-				.body(new ApiError(code, message, fields, requestId));
+				.body(new ApiError(code, message, fields, requestId,details));
 	}
 
-	public record ApiError(String code, String message, Map<String, String> fieldErrors, String requestId) {
+	public record ApiError(String code, String message, Map<String, String> fieldErrors, String requestId,
+			@JsonIgnore Map<String,Object> details) {
+		public ApiError(String code,String message,Map<String,String> fieldErrors,String requestId){this(code,message,fieldErrors,requestId,Map.of());}
+		@JsonAnyGetter public Map<String,Object> additionalFields(){return details;}
 	}
 }

@@ -15,9 +15,14 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import java.util.Arrays;
+import java.util.List;
 import com.pasti_bisa.backend.modules.identity.adapter.in.web.PastiSiapOidcUserService;
 import com.pasti_bisa.backend.modules.identity.application.UserRepository;
 
@@ -55,8 +60,33 @@ public class SecurityConfiguration {
 	}
 
 	@Bean
+	CorsConfigurationSource corsConfigurationSource(
+			@Value("${pastisiap.cors.allowed-origins:http://localhost:3000,http://localhost:5173}") String allowedOrigins) {
+		var origins = Arrays.stream(allowedOrigins.split(","))
+				.map(String::trim)
+				.filter(origin -> !origin.isBlank())
+				.toList();
+		if (origins.isEmpty() || origins.contains("*")) {
+			throw new IllegalArgumentException("CORS allowed origins must contain explicit frontend origins");
+		}
+
+		var configuration = new CorsConfiguration();
+		configuration.setAllowedOrigins(origins);
+		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+		configuration.setAllowedHeaders(List.of("Accept", "Content-Type", "X-CSRF-TOKEN", "X-XSRF-TOKEN", "Idempotency-Key"));
+		configuration.setExposedHeaders(List.of("X-Request-ID"));
+		configuration.setAllowCredentials(true);
+		configuration.setMaxAge(3600L);
+
+		var source = new UrlBasedCorsConfigurationSource();
+		source.registerCorsConfiguration("/**", configuration);
+		return source;
+	}
+
+	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http,
 			SecurityContextRepository securityContextRepository,
+			CorsConfigurationSource corsConfigurationSource,
 			PastiSiapOidcUserService oidcUserService,
 			DaoAuthenticationProvider daoProvider,
 			ObjectProvider<ClientRegistrationRepository> oauthClients,
@@ -67,6 +97,7 @@ public class SecurityConfiguration {
 				.addFilterBefore(new AccountSessionGuard(accountStates,apiErrors),org.springframework.security.web.access.intercept.AuthorizationFilter.class)
 				.authenticationProvider(daoProvider)
 				.securityContext(context -> context.securityContextRepository(securityContextRepository))
+				.cors(cors -> cors.configurationSource(corsConfigurationSource))
 				.authorizeHttpRequests(authorize -> authorize
 						.requestMatchers("/actuator/health", "/actuator/health/**", "/api/v1/health", "/api/v1/csrf", "/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/oauth2/**", "/login/oauth2/**").permitAll()
 						.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()

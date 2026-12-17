@@ -50,6 +50,7 @@ public class JdbcEngagementRepository implements EngagementRepository {
         var row=jdbc.query("""
             SELECT a.user_id,a.mode,a.status,a.started_at FROM attempt a
             WHERE a.id=:id AND a.status='COMPLETED' AND a.terminal_reason IN ('SUBMITTED','TIMED_OUT')
+              AND a.leaderboard_cohort_id IS NULL
               AND NOT EXISTS(SELECT 1 FROM entitlement_grant g WHERE g.user_id=a.user_id AND g.revoked_at IS NULL AND g.starts_at<=a.started_at AND g.ends_at>a.started_at)
             """,p("id",attemptId),(r,n)->new Object[]{r.getObject("user_id",UUID.class),r.getString("mode")});
         if(row.isEmpty())return;UUID user=(UUID)row.getFirst()[0];String mode=(String)row.getFirst()[1];String event=mode+"_COMPLETED";
@@ -59,14 +60,58 @@ public class JdbcEngagementRepository implements EngagementRepository {
             p("ledger",ledger).addValue("user",user).addValue("event",event).addValue("attempt",attemptId).addValue("delta",delta).addValue("key",key));
         if(inserted>0)jdbc.update("INSERT INTO points_balance(user_id,balance,updated_at) VALUES(:user,:delta,now()) ON CONFLICT(user_id) DO UPDATE SET balance=points_balance.balance+:delta,updated_at=now()",p("user",user).addValue("delta",delta));
     }
+    @Override public void awardGoals(UUID attemptId,Instant now){
+        var attempt=jdbc.query("""
+            SELECT a.user_id,a.finalized_at FROM attempt a
+            WHERE a.id=:id AND a.status='COMPLETED' AND a.terminal_reason IN ('SUBMITTED','TIMED_OUT')
+              AND a.leaderboard_cohort_id IS NULL
+              AND NOT EXISTS(SELECT 1 FROM entitlement_grant g WHERE g.user_id=a.user_id AND g.revoked_at IS NULL
+                AND g.starts_at<=a.finalized_at AND g.ends_at>a.finalized_at)
+            """,p("id",attemptId),(r,n)->new Object[]{r.getObject(1,UUID.class),time(r,"finalized_at")});
+        if(attempt.isEmpty())return;
+        UUID user=(UUID)attempt.getFirst()[0];Instant completedAt=(Instant)attempt.getFirst()[1];
+        LocalDate day=completedAt.atZone(ZoneId.of("Asia/Jakarta")).toLocalDate();
+        LocalDate weekStart=day.with(java.time.DayOfWeek.MONDAY);
+        var params=p("user",user)
+            .addValue("dayStart",day.atStartOfDay(ZoneId.of("Asia/Jakarta")).toOffsetDateTime())
+            .addValue("dayEnd",day.plusDays(1).atStartOfDay(ZoneId.of("Asia/Jakarta")).toOffsetDateTime())
+            .addValue("weekStart",weekStart.atStartOfDay(ZoneId.of("Asia/Jakarta")).toOffsetDateTime())
+            .addValue("weekEnd",weekStart.plusDays(7).atStartOfDay(ZoneId.of("Asia/Jakarta")).toOffsetDateTime());
+        int[] target=jdbc.queryForObject("SELECT daily_target_minutes,weekly_target_sessions FROM goal_configuration WHERE membership_tier='FREE' AND active",params,
+            (r,n)->new int[]{r.getInt(1),r.getInt(2)});
+        long seconds=jdbc.queryForObject("""
+            SELECT coalesce(sum(greatest(0,extract(epoch from
+              least(coalesce(a.last_activity_at,a.finalized_at,a.started_at),a.deadline_at,:dayEnd)-greatest(a.started_at,:dayStart)))),0)::bigint
+            FROM attempt a WHERE a.user_id=:user AND a.started_at<:dayEnd
+              AND coalesce(a.last_activity_at,a.finalized_at,a.started_at)>=:dayStart
+            """,params,Long.class);
+        int sessions=jdbc.queryForObject("""
+            SELECT count(*) FROM attempt a WHERE a.user_id=:user AND a.status='COMPLETED'
+              AND a.terminal_reason IN ('SUBMITTED','TIMED_OUT') AND a.leaderboard_cohort_id IS NULL
+              AND a.finalized_at>=:weekStart AND a.finalized_at<:weekEnd
+            """,params,Integer.class);
+        if(seconds>=target[0]*60L)awardGoal(user,"DAILY_GOAL_COMPLETED","daily-goal:"+user+":"+day,
+            java.util.Map.of("date",day.toString(),"studySeconds",seconds),params);
+        if(sessions>=target[1])awardGoal(user,"WEEKLY_GOAL_COMPLETED","weekly-goal:"+user+":"+weekStart,
+            java.util.Map.of("periodStart",weekStart.toString(),"completedSessions",sessions),params);
+    }
+    private void awardGoal(UUID user,String event,String key,Map<String,Object> metadata,MapSqlParameterSource base){
+        Integer delta=jdbc.query("SELECT points_delta FROM points_rule WHERE event_type=:event AND active",p("event",event),(r,n)->r.getInt(1)).stream().findFirst().orElse(null);
+        if(delta==null)return;
+        UUID ledger=UUID.randomUUID();var params=new MapSqlParameterSource(base.getValues()).addValue("ledger",ledger).addValue("event",event)
+            .addValue("key",key).addValue("delta",delta).addValue("metadata",tools.jackson.databind.json.JsonMapper.builder().build().valueToTree(metadata).toString());
+        int inserted=jdbc.update("INSERT INTO points_ledger(id,user_id,event_type,delta,idempotency_key,metadata) VALUES(:ledger,:user,:event,:delta,:key,:metadata::jsonb) ON CONFLICT(user_id,idempotency_key) DO NOTHING",params);
+        if(inserted>0)jdbc.update("INSERT INTO points_balance(user_id,balance,updated_at) VALUES(:user,:delta,now()) ON CONFLICT(user_id) DO UPDATE SET balance=points_balance.balance+:delta,updated_at=now()",params);
+    }
     @Override public List<GoalConfiguration> goals(){return jdbc.query("SELECT * FROM goal_configuration ORDER BY membership_tier,version DESC",new MapSqlParameterSource(),
-        (r,n)->new GoalConfiguration(r.getString("membership_tier"),r.getInt("daily_target_questions"),r.getInt("weekly_target_sessions"),r.getInt("version"),r.getBoolean("active")));}
+        (r,n)->new GoalConfiguration(r.getString("membership_tier"),r.getInt("daily_target_questions"),r.getInt("daily_target_minutes"),r.getInt("weekly_target_sessions"),r.getInt("version"),r.getBoolean("active")));}
     @Override public GoalConfiguration configureGoal(GoalConfigurationRequest request){
         jdbc.update("UPDATE goal_configuration SET active=false WHERE membership_tier=:tier AND active",p("tier",request.membershipTier()));
         int version=jdbc.queryForObject("SELECT coalesce(max(version),0)+1 FROM goal_configuration WHERE membership_tier=:tier",p("tier",request.membershipTier()),Integer.class);
-        jdbc.update("INSERT INTO goal_configuration(id,membership_tier,daily_target_questions,weekly_target_sessions,version) VALUES(:id,:tier,:daily,:weekly,:version)",
-            p("id",UUID.randomUUID()).addValue("tier",request.membershipTier()).addValue("daily",request.dailyTargetQuestions()).addValue("weekly",request.weeklyTargetSessions()).addValue("version",version));
-        return new GoalConfiguration(request.membershipTier(),request.dailyTargetQuestions(),request.weeklyTargetSessions(),version,true);
+        jdbc.update("INSERT INTO goal_configuration(id,membership_tier,daily_target_questions,daily_target_minutes,weekly_target_sessions,version) VALUES(:id,:tier,:daily,:minutes,:weekly,:version)",
+            p("id",UUID.randomUUID()).addValue("tier",request.membershipTier()).addValue("daily",request.dailyTargetQuestions())
+                .addValue("minutes",request.resolvedDailyTargetMinutes()).addValue("weekly",request.weeklyTargetSessions()).addValue("version",version));
+        return new GoalConfiguration(request.membershipTier(),request.dailyTargetQuestions(),request.resolvedDailyTargetMinutes(),request.weeklyTargetSessions(),version,true);
     }
     @Override public SnapshotResponse snapshot(UUID cohortId,LocalDate period,Instant now){
         var found=jdbc.query("SELECT id,comparison_at FROM leaderboard_snapshot_run WHERE cohort_id=:id AND comparison_period=:period",p("id",cohortId).addValue("period",period),(r,n)->new Object[]{r.getObject(1,UUID.class),time(r,"comparison_at")});

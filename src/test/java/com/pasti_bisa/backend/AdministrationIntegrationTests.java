@@ -54,6 +54,7 @@ class AdministrationIntegrationTests {
     private UUID demo(String key) { return DemoDataSeeder.id(key); }
     private String body(Object value) { return json.writeValueAsString(value); }
     private String reason() { return "{\"reason\":\"Integration verification\"}"; }
+    private JsonNode policy(String code) throws Exception { return admin.send("POST","/api/v1/admin/scoring-policies",body(Map.of("code",code,"method","BINARY","scale",100,"rules",Map.of("correctPoints",1,"wrongPoints",0,"emptyPoints",0),"reason","Scoring policy deletion fixture")),201); }
     private Map<String,Object> content(String stem) {
         return Map.of("stemText",stem,"options",List.of(Map.of("code","A","text","2","correct",true,"weight",1),Map.of("code","B","text","3","correct",false,"weight",0)),"explanation","One plus one equals two.","shuffleAllowed",false);
     }
@@ -292,5 +293,48 @@ class AdministrationIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM job WHERE dedup_key=?",Long.class,"import:"+batch)).isEqualTo(1);
         // Prevent another test's job drainer from trying a deliberately absent test PDF.
         jdbc.update("UPDATE job SET status='SUCCEEDED' WHERE id=?",job);
+    }
+    @Test void scoringPolicyDeletionReportsUsageGuardsReferencesAndAuditsSuccess() throws Exception {
+        String suffix=UUID.randomUUID().toString().replace("-","").substring(0,10).toUpperCase(Locale.ROOT);
+        var unused=policy("DELETE_UNUSED_"+suffix);UUID unusedId=UUID.fromString(unused.get("id").asString());
+        var listed=admin.send("GET","/api/v1/admin/scoring-policies?search="+unused.get("code").asString(),null,200).get("items").get(0);
+        assertThat(listed.get("deletable").asBoolean()).isTrue();assertThat(listed.get("usage").get("total").asLong()).isZero();
+        admin.send("DELETE","/api/v1/admin/scoring-policies/"+unusedId,body(Map.of("reason","  Remove unused integration policy  ")),204);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM scoring_policy WHERE id=?",Long.class,unusedId)).isZero();
+        var audit=json.readTree(jdbc.queryForObject("SELECT before_redacted::text FROM audit_event WHERE entity_id=? AND action='SCORING_POLICY_DELETED'",String.class,unusedId));
+        assertThat(audit.get("code").asString()).isEqualTo(unused.get("code").asString());assertThat(audit.get("version").asInt()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT reason FROM audit_event WHERE entity_id=? AND action='SCORING_POLICY_DELETED'",String.class,unusedId)).isEqualTo("Remove unused integration policy");
+        assertThat(admin.send("DELETE","/api/v1/admin/scoring-policies/"+unusedId,reason(),404).get("code").asString()).isEqualTo("SCORING_POLICY_NOT_FOUND");
+        var invalid=policy("DELETE_INVALID_"+suffix);assertThat(admin.send("DELETE","/api/v1/admin/scoring-policies/"+invalid.get("id").asString(),"{\"reason\":\"   \"}",400).get("code").asString()).isEqualTo("VALIDATION_ERROR");
+
+        var blueprintPolicy=policy("DELETE_BLUEPRINT_"+suffix);UUID blueprintPolicyId=UUID.fromString(blueprintPolicy.get("id").asString());
+        UUID blueprint=UUID.randomUUID(),blueprintVersion=UUID.randomUUID();
+        jdbc.update("INSERT INTO blueprint(id,exam_type_id,code,title,mode,status) VALUES(?,?,?,'Delete guard','TRYOUT','DRAFT')",blueprint,demo("UTBK:type"),"DELETE_GUARD_"+suffix);
+        jdbc.update("INSERT INTO blueprint_version(id,blueprint_id,version,duration_seconds,scoring_policy,scoring_policy_id) VALUES(?,?,1,600,'{}',?)",blueprintVersion,blueprint,blueprintPolicyId);
+        assertUsageConflict(blueprintPolicyId,1,0,0,0);
+
+        var assessmentPolicy=policy("DELETE_ASSESSMENT_"+suffix);UUID assessmentPolicyId=UUID.fromString(assessmentPolicy.get("id").asString());
+        UUID assessmentBlueprint=UUID.randomUUID(),assessmentBlueprintVersion=UUID.randomUUID(),assessment=UUID.randomUUID();
+        jdbc.update("INSERT INTO blueprint(id,exam_type_id,code,title,mode,status) VALUES(?,?,?,'Assessment guard','ASSESSMENT','DRAFT')",assessmentBlueprint,demo("UTBK:type"),"DELETE_ASSESSMENT_"+suffix);
+        jdbc.update("INSERT INTO blueprint_version(id,blueprint_id,version,duration_seconds,scoring_policy,scoring_policy_id) VALUES(?,?,1,600,'{}',?)",assessmentBlueprintVersion,assessmentBlueprint,demo("policy"));
+        int assessmentVersion=jdbc.queryForObject("SELECT coalesce(max(version),0)+1 FROM initial_assessment_version",Integer.class);
+        jdbc.update("INSERT INTO initial_assessment_version(id,version,title,duration_seconds,scoring_policy_id,blueprint_id,blueprint_version_id,status,created_by) VALUES(?,?, 'Delete guard',600,?,?,?,'DRAFT',?)",assessment,assessmentVersion,assessmentPolicyId,assessmentBlueprint,assessmentBlueprintVersion,admin.id);
+        assertUsageConflict(assessmentPolicyId,0,1,0,0);
+
+        var scorePolicy=policy("DELETE_SCORE_"+suffix);UUID scorePolicyId=UUID.fromString(scorePolicy.get("id").asString()),attempt=UUID.randomUUID();
+        jdbc.update("INSERT INTO attempt(id,user_id,blueprint_version_id,mode,status,idempotency_key,started_at,deadline_at,finalized_at) VALUES(?,?,?,'TRYOUT','COMPLETED',?,now()-interval '2 minutes',now()-interval '1 minute',now())",attempt,admin.id,demo("UTBK:blueprint-version"),"delete-score-"+suffix);
+        jdbc.update("INSERT INTO score_run(id,attempt_id,policy_version,input_hash,total_score,details,scoring_policy_id) VALUES(?,?,?,'delete-guard',0,'{}',?)",UUID.randomUUID(),attempt,"DELETE_SCORE_"+suffix+":1",scorePolicyId);
+        assertUsageConflict(scorePolicyId,0,0,1,0);
+
+        var leaderboardPolicy=policy("DELETE_LEADERBOARD_"+suffix);UUID leaderboardPolicyId=UUID.fromString(leaderboardPolicy.get("id").asString()),form=UUID.randomUUID();
+        jdbc.update("INSERT INTO exam_form(id,blueprint_version_id,label,status) VALUES(?,?,?,'DRAFT')",form,demo("UTBK:blueprint-version"),"Delete guard "+suffix);
+        jdbc.update("INSERT INTO leaderboard_cohort(id,form_id,scoring_policy_id,period_start,period_end,attempt_policy,status) VALUES(?,?,?,now(),now()+interval '1 day','BEST','DRAFT')",UUID.randomUUID(),form,leaderboardPolicyId);
+        assertUsageConflict(leaderboardPolicyId,0,0,0,1);
+    }
+    private void assertUsageConflict(UUID id,long blueprints,long assessments,long scores,long cohorts)throws Exception{
+        var error=admin.send("DELETE","/api/v1/admin/scoring-policies/"+id,reason(),409);assertThat(error.get("code").asString()).isEqualTo("SCORING_POLICY_IN_USE");
+        var usage=error.get("usage");assertThat(usage.get("blueprintVersions").asLong()).isEqualTo(blueprints);assertThat(usage.get("assessmentVersions").asLong()).isEqualTo(assessments);
+        assertThat(usage.get("scoreRuns").asLong()).isEqualTo(scores);assertThat(usage.get("leaderboardCohorts").asLong()).isEqualTo(cohorts);assertThat(usage.get("total").asLong()).isEqualTo(blueprints+assessments+scores+cohorts);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM scoring_policy WHERE id=?",Long.class,id)).isOne();
     }
 }

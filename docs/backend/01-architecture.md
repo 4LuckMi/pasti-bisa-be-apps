@@ -129,18 +129,23 @@ Restart/recreate API menghapus session. Logout menghapusnya segera.
 sequenceDiagram
     actor siswa as Siswa
     participant browser as Browser
+    participant frontend as Next.js
     participant api as API
     participant google as Google
     participant db as PostgreSQL
     siswa->>browser: Klik login Google
-    browser->>api: GET /oauth2/authorization/google
-    api-->>browser: Redirect authorization
+    browser->>frontend: GET /api/google/start
+    frontend->>api: GET /oauth2/authorization/google
+    api-->>frontend: Redirect authorization + state cookie
+    frontend-->>browser: Redirect Google + state cookie
     browser->>google: Login dan consent
     google-->>browser: Redirect callback dengan code dan state
-    browser->>api: GET /login/oauth2/code/google
+    browser->>frontend: GET /api/google/callback dengan code dan state
+    frontend->>api: GET /login/oauth2/code/google dengan cookie state
     api->>google: Tukar code dan validasi OIDC
     api->>db: Cari provider-subject, link email verified atau buat CUSTOMER
-    api-->>browser: Cookie session dan redirect sukses
+    api-->>frontend: Cookie session dan redirect sukses
+    frontend-->>browser: Cookie session dan redirect /dashboard
 ```
 
 Profil `oauth` menambahkan provider Google dengan scope `openid,profile,email`. Service menolak email tidak

@@ -29,11 +29,16 @@ public interface ExamRepository {
     List<Navigation> navigation(UUID attemptId);
     CourseContext context(UUID blueprintVersionId,boolean practice);
     AnswerResponse saveAnswer(UUID attemptId, int position, AnswerRequest answer, Instant now);
+    Optional<IntegrityEvent> integrityEvent(UUID attemptId, UUID eventId, String idempotencyKey);
+    IntegrityEvent insertIntegrityEvent(UUID attemptId, UUID userId, String idempotencyKey, IntegrityEventRequest request, Instant now);
+    void markIntegrityAutoFinalized(UUID eventId);
+    int integrityViolationCount(UUID attemptId);
     void finalizeAttempt(UUID id, String reason, Instant now);
     List<UUID> expired(Instant now);
     ScorePolicy policy(UUID attemptId);
     List<ScoringItem> scoringItems(UUID attemptId);
     void saveScore(Attempt attempt, ScorePolicy policy, Calculation calculation);
+    Optional<Instant> eventPublication(UUID attemptId);
     ResultResponse result(UUID attemptId);
     TryoutDetail detail(UUID tryoutId);
 }
