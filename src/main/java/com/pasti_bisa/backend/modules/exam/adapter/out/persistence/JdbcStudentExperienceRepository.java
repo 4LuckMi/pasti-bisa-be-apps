@@ -7,6 +7,7 @@ import java.util.*;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.stereotype.Repository;
+import com.pasti_bisa.backend.modules.exam.application.MembershipTimelineProjector;
 import com.pasti_bisa.backend.modules.exam.application.StudentExperienceRepository;
 import com.pasti_bisa.backend.modules.exam.application.ScoringProgress;
 import com.pasti_bisa.backend.modules.exam.application.dto.StudentExperienceDtos.*;
@@ -167,20 +168,21 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
     @Override public Membership membership(String email,Instant now){
         var p=new MapSqlParameterSource("email",email).addValue("now",offset(now));
         var grants=jdbc.query("""
-                SELECT g.starts_at,g.ends_at,o.plan_id,o.plan_code_snapshot,p.name AS plan_name,o.months_snapshot,
+                SELECT g.id,g.starts_at,g.ends_at,o.plan_id,o.plan_code_snapshot,p.name AS plan_name,o.months_snapshot,
                 o.amount_minor,o.currency,coalesce((o.benefits_snapshot->>'fullLeaderboard')::boolean,false) AS full_leaderboard,
                 (SELECT daily_tryout_limit FROM quota_configuration WHERE membership_tier='PREMIUM') AS daily_limit
                 FROM entitlement_grant g JOIN purchase_order o ON o.id=g.order_id
                 JOIN plan p ON p.id=o.plan_id JOIN app_user u ON u.id=g.user_id LEFT JOIN subscription s ON s.id=g.subscription_id
                 WHERE u.email_canonical=:email AND o.user_id=g.user_id AND o.status='PAID' AND g.revoked_at IS NULL
-                AND g.starts_at<=:now AND g.ends_at>:now AND (g.subscription_id IS NULL OR s.status='ACTIVE')
+                AND g.ends_at>:now AND (g.subscription_id IS NULL OR (s.status='ACTIVE' AND s.user_id=g.user_id
+                  AND s.starts_at<=g.starts_at AND s.ends_at>=g.ends_at))
                 ORDER BY full_leaderboard DESC,g.ends_at DESC,g.id
-                """,p,(r,n)->new Membership("PREMIUM",time(r,"starts_at"),time(r,"ends_at"),
+                """,p,(r,n)->new MembershipTimelineProjector.Grant(r.getObject("id",UUID.class),time(r,"starts_at"),time(r,"ends_at"),
                     new MembershipPlan(r.getObject("plan_id",UUID.class),r.getString("plan_code_snapshot"),r.getString("plan_name"),
                         r.getInt("months_snapshot"),r.getLong("amount_minor"),r.getString("currency")),
-                    new Benefits(r.getBoolean("full_leaderboard")),3,r.getInt("daily_limit")));
+                    new Benefits(r.getBoolean("full_leaderboard")),r.getInt("daily_limit")));
         int freeLimit=jdbc.queryForObject("SELECT daily_tryout_limit FROM quota_configuration WHERE membership_tier='FREE'",new MapSqlParameterSource(),Integer.class);
-        return grants.stream().findFirst().orElseGet(()->new Membership("FREE",null,null,null,new Benefits(false),3,freeLimit));
+        return MembershipTimelineProjector.project(now,grants,freeLimit);
     }
     private static final RowMapper<Plan> PLAN=(r,n)->new Plan(r.getObject("id",UUID.class),r.getString("code"),r.getString("family_code"),
             r.getInt("revision"),r.getString("name"),r.getInt("months"),r.getLong("amount_minor"),r.getString("currency"),new Benefits(r.getBoolean("full_leaderboard")));
@@ -322,7 +324,7 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
     private static final String TOPIC_CTE="""
             WITH cards AS (SELECT t.id,t.name AS topic,s.id AS subtest_id,s.code AS subtest_code,s.name AS subtest,
             e.id AS exam_type_id,e.name AS exam_type,c.code AS category,
-            (SELECT count(*) FROM published_question_pool p WHERE p.topic_id=t.id AND question_usage_allowed(p.question_id,'PRACTICE')) AS question_count
+            (SELECT count(*) FROM approved_question_pool p WHERE p.topic_id=t.id AND question_usage_allowed(p.question_id,'PRACTICE')) AS question_count
             FROM topic t JOIN subtest s ON s.id=t.subtest_id AND s.active JOIN exam_type e ON e.id=s.exam_type_id AND e.active
             JOIN exam_category c ON c.id=e.category_id AND c.active WHERE t.active
             AND (:category::varchar IS NULL OR c.code=:category) AND (:examType::uuid IS NULL OR e.id=:examType)

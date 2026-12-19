@@ -58,21 +58,26 @@ public class ExamService {
     }
     @Transactional
     public SessionResponse startAssessment(String email,String key) {
+        return startAssessment(email,key,null);
+    }
+    @Transactional
+    public SessionResponse startAssessment(String email,String key,UUID examTypeId) {
         if(key==null || !key.matches("[A-Za-z0-9._:-]{8,128}"))
             throw new BusinessException(400,"IDEMPOTENCY_KEY_REQUIRED","Send an Idempotency-Key with 8 to 128 safe characters");
-        UUID userId=repository.lockUser(email);String hash=hash("ASSESSMENT:INITIAL");
+        UUID userId=repository.lockUser(email);var assessment=assessments.active(examTypeId);String hash=hash("ASSESSMENT:"+assessment.trackId());
         var replay=repository.findByKey(userId,key);
         if(replay.isPresent()){
             if(!hash.equals(replay.get().requestHash()))throw new BusinessException(409,"IDEMPOTENCY_CONFLICT","Key was used for another request");
             requireAssessment(replay.get());return session(expireIfNeeded(repository.lock(replay.get().id())));
         }
-        if(assessments.completed(userId))throw new BusinessException(409,"ASSESSMENT_ALREADY_COMPLETED","Initial assessment can only be completed once");
+        if(assessments.completed(userId,assessment.trackId()))throw new BusinessException(409,"ASSESSMENT_ALREADY_COMPLETED","Initial assessment can only be completed once per exam type");
         var activeAttempt=repository.findActive(userId);
         if(activeAttempt.isPresent()){
             if(!"ASSESSMENT".equals(activeAttempt.get().mode()))throw new BusinessException(409,"ACTIVE_ATTEMPT_EXISTS","Finish the active learning session before starting the assessment");
+            if(!assessments.attemptUsesTrack(activeAttempt.get().id(),assessment.trackId()))throw new BusinessException(409,"ACTIVE_ASSESSMENT_EXISTS","Finish the active assessment for the other exam type first");
             return session(expireIfNeeded(repository.lock(activeAttempt.get().id())));
         }
-        var assessment=assessments.active();var blueprint=assessment.blueprint();
+        var blueprint=assessment.blueprint();
         validatePolicy(blueprint);
         var fixed=assessments.items(assessment.id());
         if(fixed.size()!=12)throw new BusinessException(409,"ASSESSMENT_NOT_READY","Published assessment must contain exactly 12 questions");
@@ -145,9 +150,14 @@ public class ExamService {
     }
     private List<Option> validatedOptions(Blueprint blueprint,PoolItem item){
         List<Option> options=new ArrayList<>(repository.options(item.versionId()));
-        if(options.size()<2||options.size()>5||options.stream().filter(Option::correct).count()<(item.answerType().equals("MULTIPLE_CHOICE")?2:1)||(item.answerType().equals("SINGLE_CHOICE")&&options.stream().filter(Option::correct).count()!=1)
+        if(item.answerType().equals("NUMERIC_SHORT_ANSWER")){
+            if(!options.isEmpty()||blueprint.method().equals("OPTION_WEIGHT"))throw new BusinessException(409,"POOL_NOT_READY","Numeric questions require binary scoring and no options");
+            return options;
+        }
+        int minimumKeys=List.of("MULTIPLE_CHOICE","MULTIPLE_CHOICE_EXACT").contains(item.answerType())?2:1;
+        if(options.size()<2||options.size()>5||options.stream().filter(Option::correct).count()<minimumKeys||(item.answerType().equals("SINGLE_CHOICE")&&options.stream().filter(Option::correct).count()!=1)
                 || options.stream().anyMatch(o->o.weight()==null||o.weight().signum()<0)
-                || (blueprint.method().equals("OPTION_WEIGHT")&&options.stream().noneMatch(o->o.weight().signum()>0)))
+                || (blueprint.method().equals("OPTION_WEIGHT")&&(!item.answerType().equals("SINGLE_CHOICE")||options.stream().noneMatch(o->o.weight().signum()>0))))
             throw new BusinessException(409,"POOL_NOT_READY","A question has incomplete options or scoring weights");
         return options;
     }

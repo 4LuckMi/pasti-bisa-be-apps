@@ -5,14 +5,15 @@ import java.util.*;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
+import com.pasti_bisa.backend.modules.content.application.QuestionPublishingMetrics;
 import com.pasti_bisa.backend.modules.exam.application.QuestionPoolRepository;
 import com.pasti_bisa.backend.modules.exam.application.dto.ExamDtos.*;
 import com.pasti_bisa.backend.shared.web.BusinessException;
 
 @Repository
 public class JdbcQuestionPoolRepository implements QuestionPoolRepository {
-    private final NamedParameterJdbcTemplate jdbc;private final JsonMapper json;
-    public JdbcQuestionPoolRepository(NamedParameterJdbcTemplate jdbc,JsonMapper json){this.jdbc=jdbc;this.json=json;}
+    private final NamedParameterJdbcTemplate jdbc;private final JsonMapper json;private final QuestionPublishingMetrics metrics;
+    public JdbcQuestionPoolRepository(NamedParameterJdbcTemplate jdbc,JsonMapper json,QuestionPublishingMetrics metrics){this.jdbc=jdbc;this.json=json;this.metrics=metrics;}
     @Override public List<Section> sections(UUID version){return jdbc.query("SELECT * FROM blueprint_section WHERE blueprint_version_id=:id ORDER BY position",new MapSqlParameterSource("id",version),(r,n)->{
         var filters=json.readTree(r.getString("filters"));var quotas=new ArrayList<DifficultyQuota>();
         for(String key:filters.propertyNames())if(!List.of("topicId","sourceYear","difficultyQuotas","repeatPolicy").contains(key))
@@ -27,12 +28,13 @@ public class JdbcQuestionPoolRepository implements QuestionPoolRepository {
             filters.hasNonNull("topicId")?UUID.fromString(filters.get("topicId").asString()):null,filters.hasNonNull("sourceYear")?filters.get("sourceYear").asInt():null,quotas,policy);
     });}
     private static final String SCOPE="""
-        FROM published_question_pool p WHERE question_usage_allowed(p.question_id,(SELECT b.mode FROM blueprint_section s JOIN blueprint_version v ON v.id=s.blueprint_version_id JOIN blueprint b ON b.id=v.blueprint_id WHERE s.id=:section)) AND p.subtest_id=:subtest AND (:topic::uuid IS NULL OR p.topic_id=:topic)
+        FROM (SELECT DISTINCT ON (d.question_id) d.* FROM distributable_question_pool d
+              WHERE NOT EXISTS(SELECT 1 FROM blueprint_section_source ss WHERE ss.section_id=:section)
+                 OR d.question_set_id IN (SELECT ss.question_set_id FROM blueprint_section_source ss WHERE ss.section_id=:section)
+              ORDER BY d.question_id,d.question_version DESC,d.release_id) p
+        WHERE question_usage_allowed(p.question_id,(SELECT b.mode FROM blueprint_section s JOIN blueprint_version v ON v.id=s.blueprint_version_id JOIN blueprint b ON b.id=v.blueprint_id WHERE s.id=:section)) AND p.subtest_id=:subtest AND (:topic::uuid IS NULL OR p.topic_id=:topic)
         AND (:year::int IS NULL OR p.source_year=:year) AND (:difficulty::varchar IS NULL OR p.difficulty=:difficulty)
         AND (:method<>'OPTION_WEIGHT' OR p.weighted_ready)
-        AND (NOT EXISTS(SELECT 1 FROM blueprint_section_source ss WHERE ss.section_id=:section)
-          OR EXISTS(SELECT 1 FROM blueprint_section_source ss JOIN question_set qs ON qs.id=ss.question_set_id AND qs.status='ACTIVE'
-            JOIN question_set_item i ON i.question_set_id=qs.id WHERE ss.section_id=:section AND i.question_id=p.question_id))
         """;
     private MapSqlParameterSource params(Section s,String difficulty){
         String method=jdbc.queryForObject("SELECT p.method FROM blueprint_section s JOIN blueprint_version v ON v.id=s.blueprint_version_id JOIN scoring_policy p ON p.id=v.scoring_policy_id WHERE s.id=:id",new MapSqlParameterSource("id",s.id()),String.class);
@@ -58,10 +60,17 @@ public class JdbcQuestionPoolRepository implements QuestionPoolRepository {
     }
     @Override public List<PoolItem> select(UUID user,Section s,boolean excludeToday,LocalDate day){
         jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(149243)",new MapSqlParameterSource(),Object.class);
-        if(s.difficultyQuotas().isEmpty())return draw(user,s,null,s.count(),excludeToday,day);
+        if(s.difficultyQuotas().isEmpty()){
+            var rows=draw(user,s,null,s.count(),excludeToday,day);
+            if(rows.size()!=s.count())metrics.record("question_pool_miss",Map.of("sectionId",s.id().toString(),"difficulty","ANY","required",String.valueOf(s.count()),"available",String.valueOf(rows.size())));
+            return rows;
+        }
         var result=new ArrayList<PoolItem>();for(var quota:s.difficultyQuotas()){
             var rows=draw(user,s,quota.difficulty(),quota.count(),excludeToday,day);
-            if(rows.size()!=quota.count())throw new BusinessException(409,"POOL_NOT_READY","Insufficient eligible questions for a difficulty allocation");result.addAll(rows);
+            if(rows.size()!=quota.count()){
+                metrics.record("question_pool_miss",Map.of("sectionId",s.id().toString(),"difficulty",quota.difficulty(),"required",String.valueOf(quota.count()),"available",String.valueOf(rows.size())));
+                throw new BusinessException(409,"POOL_NOT_READY","Insufficient eligible questions for a difficulty allocation");
+            }result.addAll(rows);
         }return result;
     }
 }
