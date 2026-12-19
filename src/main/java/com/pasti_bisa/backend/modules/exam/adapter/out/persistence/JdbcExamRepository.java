@@ -179,7 +179,7 @@ public class JdbcExamRepository implements ExamRepository {
     }
     @Override public List<Navigation> navigation(UUID id) {
         return jdbc.query("""
-                SELECT item.position, EXISTS(SELECT 1 FROM answer_selection sel WHERE sel.attempt_item_id=item.id) AS answered, COALESCE(answer.flagged,false) AS flagged,
+                SELECT item.position, answer_has_response(item.id) AS answered, COALESCE(answer.flagged,false) AS flagged,
                        COALESCE(answer.revision,0) AS revision FROM attempt_item item LEFT JOIN answer ON answer.attempt_item_id=item.id
                 WHERE item.attempt_id=:id ORDER BY item.position
                 """,p("id",id),(rs,row)->new Navigation(rs.getInt("position"),rs.getBoolean("answered"),rs.getBoolean("flagged"),rs.getInt("revision")));
@@ -202,7 +202,7 @@ public class JdbcExamRepository implements ExamRepository {
         return new CourseContext(context.title(),context.category(),context.examType(),context.topicId(),context.topicName(),sections);
     }
     @Override public AnswerResponse saveAnswer(UUID attemptId,int position,AnswerRequest answer,Instant now) {
-        if(answer.selectedOptionId()!=null&&answer.selectedOptionIds()!=null)throw new BusinessException(400,"AMBIGUOUS_SELECTION","Send selectedOptionId or selectedOptionIds, not both");
+        if((answer.selectedOptionId()!=null&&answer.selectedOptionIds()!=null)||answer.response()!=null&&(answer.selectedOptionId()!=null||answer.selectedOptionIds()!=null))throw new BusinessException(400,"AMBIGUOUS_SELECTION","Send option selections or response, not both");
         var choices=answer.selectedOptionIds()!=null?answer.selectedOptionIds():answer.selectedOptionId()==null?List.<UUID>of():List.of(answer.selectedOptionId());
         if(choices.size()>5||choices.stream().anyMatch(Objects::isNull)||new HashSet<>(choices).size()!=choices.size())throw new BusinessException(400,"INVALID_SELECTION","Use up to five unique option IDs");
         choices=choices.stream().sorted().toList();
@@ -210,24 +210,44 @@ public class JdbcExamRepository implements ExamRepository {
         UUID itemId=jdbc.queryForObject("SELECT id FROM attempt_item WHERE attempt_id=:id AND position=:position",params,UUID.class);params.addValue("itemId",itemId);
         String kind=jdbc.queryForObject("SELECT v.answer_type FROM attempt_item i JOIN question_version v ON v.id=i.question_version_id WHERE i.id=:itemId",params,String.class);
         if(kind.equals("SINGLE_CHOICE")&&choices.size()>1)throw new BusinessException(400,"INVALID_SELECTION","Single-choice questions accept at most one option");
+        if(List.of("TRUE_FALSE_MATRIX","NUMERIC_SHORT_ANSWER").contains(kind)&&!choices.isEmpty())throw new BusinessException(400,"INVALID_SELECTION","This question type requires a response payload");
+        tools.jackson.databind.JsonNode response=validatedResponse(kind,answer.response(),itemId);
         for(UUID choice:choices)if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM question_option o JOIN attempt_item i ON i.question_version_id=o.question_version_id WHERE i.id=:itemId AND o.id=:optionId)",params.addValue("optionId",choice),Boolean.class)))throw new BusinessException(400,"INVALID_OPTION","Option does not belong to this snapshot question");
         UUID legacy=kind.equals("SINGLE_CHOICE")&&!choices.isEmpty()?choices.getFirst():null;params.addValue("optionId",legacy);
         int changed=jdbc.update("""
-                INSERT INTO answer(attempt_item_id,selected_option_id,flagged,revision)
-                SELECT :itemId,:optionId,:flagged,1 WHERE :revision=0
-                ON CONFLICT (attempt_item_id) DO UPDATE SET selected_option_id=:optionId,flagged=:flagged,
+                INSERT INTO answer(attempt_item_id,selected_option_id,response_payload,flagged,revision)
+                SELECT :itemId,:optionId,:response::jsonb,:flagged,1 WHERE :revision=0
+                ON CONFLICT (attempt_item_id) DO UPDATE SET selected_option_id=:optionId,response_payload=:response::jsonb,flagged=:flagged,
                     revision=answer.revision+1,received_at=now() WHERE answer.revision=:revision
-                """,params);
+                """,params.addValue("response",response==null?null:json.writeValueAsString(response)));
         // For revisions > 0 the INSERT SELECT has no row, so use an explicit conditional update.
         if(answer.expectedRevision()>0) changed=jdbc.update("""
-                UPDATE answer SET selected_option_id=:optionId,flagged=:flagged,revision=revision+1,received_at=now()
+                UPDATE answer SET selected_option_id=:optionId,response_payload=:response::jsonb,flagged=:flagged,revision=revision+1,received_at=now()
                 WHERE attempt_item_id=:itemId AND revision=:revision
                 """,params);
         if(changed!=1) throw new BusinessException(409,"REVISION_CONFLICT","Fetch the latest question before saving again");
         jdbc.update("DELETE FROM answer_selection WHERE attempt_item_id=:itemId",params);
         for(UUID choice:choices)jdbc.update("INSERT INTO answer_selection(attempt_item_id,option_id) VALUES(:itemId,:choice)",params.addValue("choice",choice));
         jdbc.update("UPDATE attempt SET last_activity_at=:now WHERE id=:id",params.addValue("now",java.sql.Timestamp.from(now)));
-        return new AnswerResponse(position,legacy,answer.flagged(),answer.expectedRevision()+1,now,choices);
+        return new AnswerResponse(position,legacy,answer.flagged(),answer.expectedRevision()+1,now,choices,response);
+    }
+    private tools.jackson.databind.JsonNode validatedResponse(String kind,tools.jackson.databind.JsonNode response,UUID itemId){
+        if(List.of("SINGLE_CHOICE","MULTIPLE_CHOICE","MULTIPLE_CHOICE_EXACT").contains(kind)){
+            if(response!=null)throw new BusinessException(400,"INVALID_RESPONSE","Choice questions do not accept a response payload");return null;
+        }
+        if(response==null||!response.isObject())throw new BusinessException(400,"INVALID_RESPONSE","This question requires an object response payload");
+        if(kind.equals("TRUE_FALSE_MATRIX")){
+            var codes=jdbc.query("SELECT option_code FROM question_option o JOIN attempt_item i ON i.question_version_id=o.question_version_id WHERE i.id=:id ORDER BY o.original_position",p("id",itemId),(r,n)->r.getString(1));
+            if(response.size()!=codes.size()||codes.stream().anyMatch(code->!response.has(code)||!response.get(code).isBoolean())||response.propertyNames().stream().anyMatch(key->!codes.contains(key)))
+                throw new BusinessException(400,"INVALID_RESPONSE","Matrix response must contain one boolean for every statement code");
+            return response.deepCopy();
+        }
+        if(kind.equals("NUMERIC_SHORT_ANSWER")){
+            if(response.size()!=1||!response.has("value")||!response.get("value").isNumber())throw new BusinessException(400,"INVALID_RESPONSE","Numeric response must contain one numeric value");
+            try{new java.math.BigDecimal(response.get("value").toString());}catch(NumberFormatException invalid){throw new BusinessException(400,"INVALID_RESPONSE","Numeric response value is invalid");}
+            return response.deepCopy();
+        }
+        throw new BusinessException(400,"INVALID_RESPONSE","Unsupported question response type");
     }
     @Override public Optional<IntegrityEvent> integrityEvent(UUID attemptId,UUID eventId,String idempotencyKey) {
         return jdbc.query("""
@@ -283,12 +303,13 @@ public class JdbcExamRepository implements ExamRepository {
                 SELECT q.subtest_id, (SELECT option_id FROM answer_selection WHERE attempt_item_id=i.id ORDER BY option_id LIMIT 1) AS selected_option_id, answer_matches_key(i.id) AS correct,
                        COALESCE(o.score_weight,0) AS selected_weight,
                        (SELECT max(score_weight) FROM question_option WHERE question_version_id=i.question_version_id) AS max_weight,
-                       ARRAY(SELECT option_id FROM answer_selection WHERE attempt_item_id=i.id ORDER BY option_id) AS selected_ids
+                       ARRAY(SELECT option_id FROM answer_selection WHERE attempt_item_id=i.id ORDER BY option_id) AS selected_ids,
+                       answer_has_response(i.id) AS answered
                 FROM attempt_item i JOIN question q ON q.id=i.question_id
                 LEFT JOIN answer a ON a.attempt_item_id=i.id LEFT JOIN question_option o ON o.id=a.selected_option_id
                 WHERE i.attempt_id=:id ORDER BY i.position
                 """,p("id",id),(rs,row)->new ScoringItem(rs.getObject("subtest_id",UUID.class),rs.getObject("selected_option_id",UUID.class),
-                    rs.getBoolean("correct"),rs.getBigDecimal("selected_weight"),rs.getBigDecimal("max_weight"),java.util.Arrays.stream((Object[])rs.getArray("selected_ids").getArray()).map(UUID.class::cast).toList()));
+                    rs.getBoolean("correct"),rs.getBigDecimal("selected_weight"),rs.getBigDecimal("max_weight"),java.util.Arrays.stream((Object[])rs.getArray("selected_ids").getArray()).map(UUID.class::cast).toList(),rs.getBoolean("answered")));
     }
     @Override public void saveScore(Attempt attempt,ScorePolicy policy,Calculation score) {
         var details=json.createObjectNode().put("label","Indeks latihan PastiSiap; bukan skor resmi")

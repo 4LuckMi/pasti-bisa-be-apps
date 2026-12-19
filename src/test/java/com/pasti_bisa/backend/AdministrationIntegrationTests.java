@@ -170,7 +170,8 @@ class AdministrationIntegrationTests {
         String topicId=demo("UTBK:topic").toString();
         // Hierarchy cannot be moved after creation, even when it has no FK consumers yet.
         UUID otherSubtest=jdbc.queryForObject("SELECT subtest_id FROM topic WHERE id=?",UUID.class,demo("CPNS:topic"));
-        admin.send("PATCH","/api/v1/admin/topics/"+topicId,body(Map.of("subtestId",otherSubtest,"name","Wrong scope","active",true,"reason","Cross-scope test")),409);
+        String topicCode=jdbc.queryForObject("SELECT code FROM topic WHERE id=?",String.class,demo("UTBK:topic"));
+        admin.send("PATCH","/api/v1/admin/topics/"+topicId,body(Map.of("subtestId",otherSubtest,"code",topicCode,"name","Wrong scope","active",true,"reason","Cross-scope test")),409);
         long revision=admin.send("GET","/api/v1/admin/blueprints/"+id,null,200).get("blueprint").get("revision").asLong();
         admin.send("PATCH","/api/v1/admin/blueprints/"+id+"/status",body(Map.of("status","ARCHIVED","reason","Hide test catalog from independent demo fixtures","expectedRevision",revision)),200);
     }
@@ -246,26 +247,40 @@ class AdministrationIntegrationTests {
         Browser staff=new Browser().register();jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'QUESTION_STAFF')",staff.id);staff.login();
         var scope=staff.send("GET","/api/v1/staff/taxonomy",null,200).get(0);
         String subtest=scope.get("subtestId").asString(),topic=scope.get("topicId").asString();
-        String marker="Assessment "+UUID.randomUUID();var versionIds=new ArrayList<String>();
+        String marker="Assessment "+UUID.randomUUID();var versionIds=new ArrayList<String>();var questionIds=new ArrayList<String>();
+        String sourceId=staff.send("POST","/api/v1/staff/question-sets",body(Map.of(
+            "examTypeId",scope.get("examTypeId").asString(),"code","ASSESSMENT_"+UUID.randomUUID().toString().replace("-","").toUpperCase(Locale.ROOT),
+            "usageScope","BOTH","sourceYear",2026,"title",marker,"reason","Assessment approval fixture")),201).get("id").asString();
         for(int index=1;index<=12;index++){
             var created=staff.send("POST","/api/v1/staff/questions",body(Map.of(
                 "subtestId",subtest,"topicId",topic,"sourceTitle",marker,"sourceYear",2026,
                 "content",content(marker+" question "+index))),201);
+            questionIds.add(created.get("id").asString());
+            staff.send("POST","/api/v1/staff/question-sets/"+sourceId+"/items",body(Map.of(
+                "questionId",created.get("id").asString(),"sourceItemCode","ASSESSMENT-Q"+index,"reason","Assessment approval fixture")),200);
             staff.send("POST","/api/v1/staff/questions/"+created.get("id").asString()+"/publish",null,200);
             versionIds.add(created.get("versionId").asString());
         }
-        var options=admin.send("GET","/api/v1/admin/initial-assessments/question-options?search="+URLEncoder.encode(marker,java.nio.charset.StandardCharsets.UTF_8)+"&limit=20",null,200);
+        var release=staff.send("POST","/api/v1/staff/question-sets/"+sourceId+"/releases",body(Map.of(
+            "questionIds",questionIds,"reason","Submit assessment questions for distribution")),201);
+        staff.send("POST","/api/v1/staff/question-sets/"+sourceId+"/releases/"+release.get("id").asString()+"/submit",body(Map.of(
+            "expectedRevision",release.get("revision").asLong(),"reason","Submit assessment questions for distribution")),200);
+        admin.send("POST","/api/v1/admin/question-set-releases/"+release.get("id").asString()+"/approve",body(Map.of(
+            "expectedRevision",1,"reason","Approve assessment question collection")),200);
+        admin.send("GET","/api/v1/staff/initial-assessments/question-options?limit=20",null,403);
+        var options=staff.send("GET","/api/v1/staff/initial-assessments/question-options?search="+URLEncoder.encode(marker,java.nio.charset.StandardCharsets.UTF_8)+"&limit=20",null,200);
         assertThat(options.get("total").asInt()).isEqualTo(12);assertThat(options.get("items")).hasSize(12);
-        var invalid=admin.send("POST","/api/v1/admin/initial-assessments",body(Map.of(
+        var invalid=staff.send("POST","/api/v1/staff/initial-assessments",body(Map.of(
             "title","Invalid assessment","durationSeconds",900,"scoringPolicyId",demo("policy"),
             "questionVersionIds",versionIds.subList(0,11),"reason","Validate exact question count")),400);
         assertThat(invalid.get("code").asString()).isEqualTo("VALIDATION_FAILED");
-        var created=admin.send("POST","/api/v1/admin/initial-assessments",body(Map.of(
+        var created=staff.send("POST","/api/v1/staff/initial-assessments",body(Map.of(
             "title","Initial assessment","durationSeconds",900,"scoringPolicyId",demo("policy"),
             "questionVersionIds",versionIds,"reason","Publish assessment fixture")),201);
         String assessmentId=created.get("id").asString();assertThat(created.get("questions")).hasSize(12);
-        admin.send("POST","/api/v1/admin/initial-assessments/"+assessmentId+"/publish",body(Map.of(
+        staff.send("POST","/api/v1/staff/initial-assessments/"+assessmentId+"/publish",body(Map.of(
             "expectedRevision",created.get("revision").asLong(),"reason","Activate assessment fixture")),200);
+        admin.send("GET","/api/v1/admin/initial-assessments/"+assessmentId,null,200);
         Browser student=new Browser().register();
         assertThat(student.send("GET","/api/v1/users/current/initial-assessment",null,200).get("status").asString()).isEqualTo("NOT_STARTED");
         String key=UUID.randomUUID().toString();var attempt=student.send("POST","/api/v1/initial-assessments/attempts",null,200,key);
@@ -317,8 +332,10 @@ class AdministrationIntegrationTests {
         UUID assessmentBlueprint=UUID.randomUUID(),assessmentBlueprintVersion=UUID.randomUUID(),assessment=UUID.randomUUID();
         jdbc.update("INSERT INTO blueprint(id,exam_type_id,code,title,mode,status) VALUES(?,?,?,'Assessment guard','ASSESSMENT','DRAFT')",assessmentBlueprint,demo("UTBK:type"),"DELETE_ASSESSMENT_"+suffix);
         jdbc.update("INSERT INTO blueprint_version(id,blueprint_id,version,duration_seconds,scoring_policy,scoring_policy_id) VALUES(?,?,1,600,'{}',?)",assessmentBlueprintVersion,assessmentBlueprint,demo("policy"));
-        int assessmentVersion=jdbc.queryForObject("SELECT coalesce(max(version),0)+1 FROM initial_assessment_version",Integer.class);
-        jdbc.update("INSERT INTO initial_assessment_version(id,version,title,duration_seconds,scoring_policy_id,blueprint_id,blueprint_version_id,status,created_by) VALUES(?,?, 'Delete guard',600,?,?,?,'DRAFT',?)",assessment,assessmentVersion,assessmentPolicyId,assessmentBlueprint,assessmentBlueprintVersion,admin.id);
+        jdbc.update("INSERT INTO initial_assessment_track(id,exam_type_id,code,title) SELECT gen_random_uuid(),e.id,c.code||'_'||e.code,e.name||' Initial Assessment' FROM exam_type e JOIN exam_category c ON c.id=e.category_id WHERE e.id=? ON CONFLICT(exam_type_id) DO NOTHING",demo("UTBK:type"));
+        UUID assessmentTrack=jdbc.queryForObject("SELECT id FROM initial_assessment_track WHERE exam_type_id=?",UUID.class,demo("UTBK:type"));
+        int assessmentVersion=jdbc.queryForObject("SELECT coalesce(max(version),0)+1 FROM initial_assessment_version WHERE track_id=?",Integer.class,assessmentTrack);
+        jdbc.update("INSERT INTO initial_assessment_version(id,track_id,version,title,duration_seconds,scoring_policy_id,blueprint_id,blueprint_version_id,status,created_by) VALUES(?,?,?, 'Delete guard',600,?,?,?,'DRAFT',?)",assessment,assessmentTrack,assessmentVersion,assessmentPolicyId,assessmentBlueprint,assessmentBlueprintVersion,admin.id);
         assertUsageConflict(assessmentPolicyId,0,1,0,0);
 
         var scorePolicy=policy("DELETE_SCORE_"+suffix);UUID scorePolicyId=UUID.fromString(scorePolicy.get("id").asString()),attempt=UUID.randomUUID();

@@ -11,7 +11,10 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import com.pasti_bisa.backend.modules.commerce.application.PaymentProvider.QrCodeAsset;
 import com.pasti_bisa.backend.modules.commerce.application.dto.CommerceDtos.*;
+import com.pasti_bisa.backend.modules.commerce.domain.PaymentFlow;
+import com.pasti_bisa.backend.modules.commerce.domain.PaymentMethod;
 import com.pasti_bisa.backend.shared.web.BusinessException;
 
 @Service
@@ -19,11 +22,13 @@ public class CommerceService {
     private static final Logger log = LoggerFactory.getLogger(CommerceService.class);
     private final CommerceRepository repository;
     private final PaymentProvider provider;
+    private final PaymentMethodCatalog paymentMethods;
     private final Clock clock;
 
-    public CommerceService(CommerceRepository repository, PaymentProvider provider, Clock clock) {
+    public CommerceService(CommerceRepository repository, PaymentProvider provider, PaymentMethodCatalog paymentMethods, Clock clock) {
         this.repository = repository;
         this.provider = provider;
+        this.paymentMethods = paymentMethods;
         this.clock = clock;
     }
 
@@ -35,8 +40,11 @@ public class CommerceService {
             throw new BusinessException(503, "PAYMENT_PROVIDER_NOT_CONFIGURED", "Midtrans is not configured");
         }
 
+        PaymentMethod paymentMethod = paymentMethods.select(request.paymentMethod());
+        PaymentFlow paymentFlow = paymentMethods.flow(paymentMethod);
         var now = clock.instant();
-        var draft = repository.prepare(email, request.planId(), key, hash(request.planId()), now.plus(Duration.ofHours(24)));
+        var draft = repository.prepare(email, request.planId(), paymentMethod, paymentFlow, key,
+            hash(request.planId(), paymentMethod), now.plus(Duration.ofHours(24)));
         var session = draft.session();
         if (!requiresCheckout(session, now)) {
             return session;
@@ -51,13 +59,26 @@ public class CommerceService {
             throw new BusinessException(409, "CHECKOUT_IN_PROGRESS", "Retry checkout with the same Idempotency-Key");
         }
 
-        var result = provider.create(session.id(), session.amountMinor(), draft.customerEmail(), draft.planName(), session.expiresAt());
-        return repository.attachProvider(session.id(), claim.get(), result);
+        try {
+            var result = provider.create(session.id(), session.amountMinor(), draft.customerEmail(), draft.planName(),
+                session.paymentMethod(), session.paymentFlow(), session.expiresAt());
+            return repository.attachProvider(session.id(), claim.get(), result);
+        } catch (RuntimeException e) {
+            repository.releaseCheckoutClaim(session.id(), claim.get());
+            throw e;
+        }
+    }
+
+    public PaymentMethodsResponse paymentMethods() {
+        return paymentMethods.response();
     }
 
     private static boolean requiresCheckout(CheckoutSession session, Instant now) {
-        return "PENDING".equals(session.status()) && session.redirectUrl() == null && session.expiresAt() != null
-            && session.expiresAt().isAfter(now);
+        if (!"PENDING".equals(session.status()) || session.expiresAt() == null || !session.expiresAt().isAfter(now)) {
+            return false;
+        }
+        return session.paymentFlow() == PaymentFlow.CORE_API
+            ? session.presentation() == null : session.redirectUrl() == null;
     }
 
     public CheckoutSession checkout(String email, UUID id) {
@@ -65,7 +86,36 @@ public class CommerceService {
     }
 
     public PaymentStatus payment(String email, UUID id) {
-        return repository.payment(email, id);
+        return observePayment(repository.payment(email, id));
+    }
+
+    public PaymentStatus refreshPayment(String email, UUID id) {
+        var current = repository.payment(email, id);
+        if (!"PENDING".equals(current.status())) {
+            return observePayment(current);
+        }
+        var now = clock.instant();
+        var claim = repository.claimPaymentRefresh(email, id, now);
+        if (claim.isEmpty()) {
+            return observePayment(repository.payment(email, id));
+        }
+        try {
+            provider.status(id).ifPresent(status -> repository.process(id, status, clock.instant()));
+            return observePayment(repository.payment(email, id));
+        } finally {
+            repository.completePaymentRefresh(id, claim.get(), clock.instant().plusSeconds(5));
+        }
+    }
+
+    private PaymentStatus observePayment(PaymentStatus payment) {
+        if ("PAID".equals(payment.status()) && payment.accessGrant() == null) {
+            log.error("Paid order {} has no entitlement grant", payment.id());
+        }
+        return payment;
+    }
+
+    public QrCodeAsset qrCode(String email, UUID id) {
+        return provider.qrCode(repository.qrActionUrl(email, id));
     }
 
     public WebhookResponse webhook(MidtransNotification notification) {
@@ -107,10 +157,11 @@ public class CommerceService {
         }
     }
 
-    private static String hash(UUID planId) {
+    private static String hash(UUID planId, PaymentMethod paymentMethod) {
         try {
+            String input = paymentMethod == null ? planId.toString() : planId + "\n" + paymentMethod.name();
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                .digest(planId.toString().getBytes(StandardCharsets.UTF_8)));
+                .digest(input.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

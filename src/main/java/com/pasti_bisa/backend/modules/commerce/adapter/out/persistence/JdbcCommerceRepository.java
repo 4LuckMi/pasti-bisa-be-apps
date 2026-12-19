@@ -16,13 +16,29 @@ import org.springframework.transaction.annotation.Transactional;
 import com.pasti_bisa.backend.modules.commerce.application.CommerceRepository;
 import com.pasti_bisa.backend.modules.commerce.application.PaymentProvider.*;
 import com.pasti_bisa.backend.modules.commerce.application.dto.CommerceDtos.*;
+import com.pasti_bisa.backend.modules.commerce.domain.PaymentFlow;
+import com.pasti_bisa.backend.modules.commerce.domain.PaymentMethod;
+import com.pasti_bisa.backend.modules.commerce.domain.PaymentPresentationType;
 import com.pasti_bisa.backend.shared.web.BusinessException;
 
 @Repository
 public class JdbcCommerceRepository implements CommerceRepository {
     private static final String ORDER_SELECT = """
-        SELECT o.*, p.name AS plan_name, u.email_canonical FROM purchase_order o
+        SELECT o.*, p.name AS plan_name, u.email_canonical,
+            pp.bank AS presentation_bank,pp.account_number AS presentation_account_number,
+            pp.biller_code AS presentation_biller_code,pp.bill_key AS presentation_bill_key,
+            pp.qr_action_url AS presentation_qr_action_url,pp.deeplink_url AS presentation_deeplink_url,
+            pp.fallback_url AS presentation_fallback_url,pp.expires_at AS presentation_expires_at
+        FROM purchase_order o
         JOIN plan p ON p.id=o.plan_id JOIN app_user u ON u.id=o.user_id
+        LEFT JOIN payment_presentation pp ON pp.order_id=o.id
+        """;
+    private static final String PAYMENT_STATUS_SELECT = """
+        SELECT o.id,o.status,o.provider,o.provider_order_id,o.amount_minor,o.currency,o.updated_at,
+            eg.starts_at AS grant_starts_at,eg.ends_at AS grant_ends_at
+        FROM purchase_order o
+        JOIN app_user u ON u.id=o.user_id
+        LEFT JOIN entitlement_grant eg ON eg.order_id=o.id
         """;
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -32,7 +48,8 @@ public class JdbcCommerceRepository implements CommerceRepository {
 
     @Override
     @Transactional
-    public CheckoutDraft prepare(String email, UUID planId, String key, String hash, Instant expiresAt) {
+    public CheckoutDraft prepare(String email, UUID planId, PaymentMethod paymentMethod, PaymentFlow paymentFlow,
+            String key, String hash, Instant expiresAt) {
         var lookup = params("email", email).addValue("key", key);
         var prior = findCheckout(lookup);
         if (prior.isPresent()) {
@@ -52,12 +69,15 @@ public class JdbcCommerceRepository implements CommerceRepository {
         var values = params("id", id).addValue("email", email).addValue("plan", planId).addValue("code", plan.code())
             .addValue("months", plan.months()).addValue("amount", plan.amount()).addValue("currency", plan.currency())
             .addValue("benefits", plan.benefits()).addValue("key", key).addValue("hash", hash)
+            .addValue("paymentMethod", paymentMethod == null ? null : paymentMethod.name())
+            .addValue("paymentFlow", paymentFlow.name())
             .addValue("providerOrder", id.toString()).addValue("expires", utc(expiresAt));
         jdbc.update("""
             INSERT INTO purchase_order(id,user_id,plan_id,amount_minor,currency,status,idempotency_key,plan_code_snapshot,
-                months_snapshot,benefits_snapshot,provider,provider_order_id,expires_at,request_hash)
+                months_snapshot,benefits_snapshot,provider,provider_order_id,expires_at,request_hash,
+                selected_payment_method,payment_flow)
             VALUES(:id,(SELECT id FROM app_user WHERE email_canonical=:email),:plan,:amount,:currency,'PENDING',:key,
-                :code,:months,:benefits::jsonb,'MIDTRANS',:providerOrder,:expires,:hash)
+                :code,:months,:benefits::jsonb,'MIDTRANS',:providerOrder,:expires,:hash,:paymentMethod,:paymentFlow)
             ON CONFLICT (user_id,idempotency_key) DO NOTHING
             """, values);
         return replay(findCheckout(lookup).orElseThrow(), planId, hash);
@@ -81,22 +101,62 @@ public class JdbcCommerceRepository implements CommerceRepository {
     public Optional<Instant> claimCheckout(UUID id, Instant now) {
         return jdbc.query("""
             UPDATE purchase_order SET checkout_claim_until=:now + interval '30 seconds'
-            WHERE id=:id AND status='PENDING' AND checkout_redirect_url IS NULL AND expires_at > :now
+            WHERE id=:id AND status='PENDING' AND expires_at > :now
+                AND ((payment_flow='SNAP_REDIRECT' AND checkout_redirect_url IS NULL)
+                    OR (payment_flow='CORE_API' AND presentation_type IS NULL))
                 AND (checkout_claim_until IS NULL OR checkout_claim_until <= :now)
             RETURNING checkout_claim_until
             """, params("id", id).addValue("now", utc(now)), (r, n) -> time(r, "checkout_claim_until")).stream().findFirst();
     }
 
     @Override
+    public void releaseCheckoutClaim(UUID id, Instant claimUntil) {
+        jdbc.update("""
+            UPDATE purchase_order SET checkout_claim_until=NULL
+            WHERE id=:id AND checkout_claim_until=:claim
+                AND ((payment_flow='SNAP_REDIRECT' AND checkout_redirect_url IS NULL)
+                    OR (payment_flow='CORE_API' AND presentation_type IS NULL))
+            """, params("id", id).addValue("claim", utc(claimUntil)));
+    }
+
+    @Override
+    @Transactional
     public CheckoutSession attachProvider(UUID id, Instant claimUntil, CheckoutResult result) {
         var lookup = params("id", id).addValue("claim", utc(claimUntil)).addValue("reference", result.reference())
-            .addValue("token", result.token()).addValue("url", result.redirectUrl());
-        jdbc.update("""
+            .addValue("transaction", result.transactionId()).addValue("token", result.token())
+            .addValue("url", result.redirectUrl()).addValue("flow", result.paymentFlow().name())
+            .addValue("presentationType", result.presentation() == null ? null : result.presentation().type().name())
+            .addValue("expires", utc(result.expiresAt()));
+        int updated = jdbc.update("""
             UPDATE purchase_order SET provider_order_id=:reference,checkout_token=:token,checkout_redirect_url=:url,
+                provider_transaction_id=:transaction,presentation_type=:presentationType,expires_at=:expires,
                 checkout_claim_until=NULL,updated_at=now(),revision=revision+1
-            WHERE id=:id AND status='PENDING' AND checkout_claim_until=:claim
+            WHERE id=:id AND status='PENDING' AND checkout_claim_until=:claim AND payment_flow=:flow
             """, lookup);
+        if (updated != 1) {
+            throw new BusinessException(409, "CHECKOUT_IN_PROGRESS", "Retry checkout with the same Idempotency-Key");
+        }
+        if (result.presentation() != null) {
+            savePresentation(id, result.presentation(), result.expiresAt());
+        }
         return jdbc.queryForObject(ORDER_SELECT + " WHERE o.id=:id", lookup, this::session);
+    }
+
+    private void savePresentation(UUID id, ProviderPresentation presentation, Instant expiresAt) {
+        var values = params("id", id).addValue("type", presentation.type().name()).addValue("bank", presentation.bank())
+            .addValue("account", presentation.accountNumber()).addValue("biller", presentation.billerCode())
+            .addValue("billKey", presentation.billKey()).addValue("qr", presentation.qrActionUrl())
+            .addValue("deeplink", presentation.deeplinkUrl()).addValue("fallback", presentation.fallbackUrl())
+            .addValue("expires", utc(expiresAt));
+        jdbc.update("""
+            INSERT INTO payment_presentation(order_id,presentation_type,bank,account_number,biller_code,bill_key,
+                qr_action_url,deeplink_url,fallback_url,expires_at)
+            VALUES(:id,:type,:bank,:account,:biller,:billKey,:qr,:deeplink,:fallback,:expires)
+            ON CONFLICT(order_id) DO UPDATE SET presentation_type=excluded.presentation_type,bank=excluded.bank,
+                account_number=excluded.account_number,biller_code=excluded.biller_code,bill_key=excluded.bill_key,
+                qr_action_url=excluded.qr_action_url,deeplink_url=excluded.deeplink_url,
+                fallback_url=excluded.fallback_url,expires_at=excluded.expires_at,updated_at=now()
+            """, values);
     }
 
     @Override
@@ -108,10 +168,50 @@ public class JdbcCommerceRepository implements CommerceRepository {
 
     @Override
     public PaymentStatus payment(String email, UUID id) {
-        return jdbc.query(ORDER_SELECT + " WHERE o.id=:id AND u.email_canonical=:email",
+        return jdbc.query(PAYMENT_STATUS_SELECT + " WHERE o.id=:id AND u.email_canonical=:email",
             params("id", id).addValue("email", email), (r, n) -> new PaymentStatus(r.getObject("id", UUID.class),
                 r.getString("status"), r.getString("provider"), r.getString("provider_order_id"), r.getLong("amount_minor"),
-                r.getString("currency"), time(r, "updated_at"))).stream().findFirst()
+                r.getString("currency"), time(r, "updated_at"), accessGrant(r))).stream().findFirst()
+            .orElseThrow(JdbcCommerceRepository::orderNotFound);
+    }
+
+    private AccessGrant accessGrant(ResultSet r) throws SQLException {
+        Instant startsAt = time(r, "grant_starts_at");
+        Instant endsAt = time(r, "grant_ends_at");
+        return startsAt == null || endsAt == null ? null : new AccessGrant(startsAt, endsAt);
+    }
+
+    @Override
+    public Optional<Instant> claimPaymentRefresh(String email, UUID id, Instant now) {
+        return jdbc.query("""
+            UPDATE purchase_order o SET checkout_claim_until=:now + interval '10 seconds'
+            FROM app_user u
+            WHERE o.id=:id AND o.user_id=u.id AND u.email_canonical=:email
+                AND o.provider='MIDTRANS' AND o.provider_order_id=o.id::text AND o.status='PENDING'
+                AND ((o.payment_flow='SNAP_REDIRECT' AND o.checkout_redirect_url IS NOT NULL)
+                    OR (o.payment_flow='CORE_API' AND o.presentation_type IS NOT NULL))
+                AND (o.checkout_claim_until IS NULL OR o.checkout_claim_until <= :now)
+            RETURNING o.checkout_claim_until
+            """, params("id", id).addValue("email", email).addValue("now", utc(now)),
+            (r, n) -> time(r, "checkout_claim_until")).stream().findFirst();
+    }
+
+    @Override
+    public void completePaymentRefresh(UUID id, Instant claimUntil, Instant nextAllowedAt) {
+        jdbc.update("""
+            UPDATE purchase_order SET checkout_claim_until=:next
+            WHERE id=:id AND checkout_claim_until=:claim
+            """, params("id", id).addValue("claim", utc(claimUntil)).addValue("next", utc(nextAllowedAt)));
+    }
+
+    @Override
+    public String qrActionUrl(String email, UUID id) {
+        return jdbc.query("""
+            SELECT pp.qr_action_url FROM payment_presentation pp
+            JOIN purchase_order o ON o.id=pp.order_id JOIN app_user u ON u.id=o.user_id
+            WHERE o.id=:id AND u.email_canonical=:email AND o.payment_flow='CORE_API'
+                AND pp.presentation_type='QR_CODE' AND o.status='PENDING' AND o.expires_at > now()
+            """, params("id", id).addValue("email", email), (r, n) -> r.getString("qr_action_url")).stream().findFirst()
             .orElseThrow(JdbcCommerceRepository::orderNotFound);
     }
 
@@ -126,10 +226,12 @@ public class JdbcCommerceRepository implements CommerceRepository {
     @Transactional
     public WebhookResponse process(UUID id, TransactionStatus status, Instant now) {
         var order = jdbc.query("""
-            SELECT user_id,amount_minor,currency,status,months_snapshot,provider_status FROM purchase_order
+            SELECT user_id,amount_minor,currency,status,months_snapshot,provider_status,provider_transaction_id
+            FROM purchase_order
             WHERE id=:id AND provider='MIDTRANS' AND provider_order_id=:reference FOR UPDATE
             """, orderKey(id), (r, n) -> new Order(r.getObject("user_id", UUID.class), r.getLong("amount_minor"),
-                r.getString("currency"), r.getString("status"), r.getInt("months_snapshot"), r.getString("provider_status")))
+                r.getString("currency"), r.getString("status"), r.getInt("months_snapshot"), r.getString("provider_status"),
+                r.getString("provider_transaction_id")))
             .stream().findFirst();
         if (order.isEmpty()) {
             return new WebhookResponse(false, false, "UNKNOWN");
@@ -137,7 +239,9 @@ public class JdbcCommerceRepository implements CommerceRepository {
 
         var current = order.get();
         if (!id.toString().equals(status.orderId()) || status.amount().compareTo(BigDecimal.valueOf(current.amount())) != 0
-                || (status.currency() != null && !status.currency().equals(current.currency()))) {
+                || (status.currency() != null && !status.currency().equals(current.currency()))
+                || (current.providerTransactionId() != null
+                    && !current.providerTransactionId().equals(status.transactionId()))) {
             return new WebhookResponse(false, false, current.status());
         }
 
@@ -146,8 +250,9 @@ public class JdbcCommerceRepository implements CommerceRepository {
         if (!next.equals(current.status()) || ("PENDING".equals(next) && !status.status().equals(current.providerStatus()))) {
             jdbc.update("""
                 UPDATE purchase_order SET status=:status,provider_status=:providerStatus,last_status_at=:at,
-                    updated_at=now(),revision=revision+1 WHERE id=:id
-                """, params("id", id).addValue("status", next).addValue("providerStatus", status.status()).addValue("at", utc(now)));
+                    provider_transaction_id=:transaction,updated_at=now(),revision=revision+1 WHERE id=:id
+                """, params("id", id).addValue("status", next).addValue("providerStatus", status.status())
+                    .addValue("transaction", status.transactionId()).addValue("at", utc(now)));
             if ("PAID".equals(next)) {
                 activate(id, current.userId(), current.months(), now);
             }
@@ -223,10 +328,36 @@ public class JdbcCommerceRepository implements CommerceRepository {
     }
 
     private CheckoutSession session(ResultSet r, int row) throws SQLException {
+        UUID id = r.getObject("id", UUID.class);
+        PaymentMethod method = paymentMethod(r.getString("selected_payment_method"));
+        PaymentFlow flow = PaymentFlow.valueOf(r.getString("payment_flow"));
         return new CheckoutSession(r.getObject("id", UUID.class), r.getString("status"), r.getObject("plan_id", UUID.class),
-            r.getString("plan_code_snapshot"), r.getLong("amount_minor"), r.getString("currency"), r.getString("provider"),
+            r.getString("plan_code_snapshot"), method, flow, r.getLong("amount_minor"), r.getString("currency"), r.getString("provider"),
             r.getString("provider_order_id"), r.getString("checkout_token"), r.getString("checkout_redirect_url"),
-            time(r, "expires_at"), time(r, "created_at"));
+            time(r, "expires_at"), presentation(r, id, method), time(r, "created_at"));
+    }
+
+    private PaymentPresentation presentation(ResultSet r, UUID id, PaymentMethod method) throws SQLException {
+        String value = r.getString("presentation_type");
+        if (value == null) {
+            return null;
+        }
+        PaymentPresentationType type = PaymentPresentationType.valueOf(value);
+        List<PaymentInstruction> instructions = List.of();
+        return switch (type) {
+            case QR_CODE -> new QrCodePresentation(type, "/api/v1/checkout-sessions/" + id + "/qr",
+                "/api/v1/checkout-sessions/" + id + "/qr?download=true", instructions);
+            case VIRTUAL_ACCOUNT -> new VirtualAccountPresentation(type, r.getString("presentation_bank"),
+                r.getString("presentation_account_number"), instructions);
+            case BILL_PAYMENT -> new BillPaymentPresentation(type, r.getString("presentation_biller_code"),
+                r.getString("presentation_bill_key"), instructions);
+            case E_WALLET -> new EWalletPresentation(type, method == null ? null : method.name(),
+                r.getString("presentation_deeplink_url"), r.getString("presentation_fallback_url"), instructions);
+        };
+    }
+
+    private static PaymentMethod paymentMethod(String value) {
+        return value == null ? null : PaymentMethod.valueOf(value);
     }
 
     private static MapSqlParameterSource orderKey(UUID id) {
@@ -252,5 +383,6 @@ public class JdbcCommerceRepository implements CommerceRepository {
 
     private record Plan(String code, int months, long amount, String currency, String benefits) {}
     private record StoredCheckout(CheckoutSession session, String email, String planName, String hash) {}
-    private record Order(UUID userId, long amount, String currency, String status, int months, String providerStatus) {}
+    private record Order(UUID userId,long amount,String currency,String status,int months,String providerStatus,
+            String providerTransactionId) {}
 }

@@ -14,7 +14,15 @@ public final class CatalogManagementDtos {
             @NotBlank @Size(max=120) String name,@NotNull Boolean active,@NotBlank @Size(max=500) String reason) {}
     public record SubtestRequest(@NotNull UUID examTypeId,@NotBlank @Pattern(regexp="[A-Z][A-Z0-9_]{1,39}") String code,
             @NotBlank @Size(max=120) String name,@NotNull Boolean active,@NotBlank @Size(max=500) String reason) {}
-    public record TopicRequest(@NotNull UUID subtestId,@NotBlank @Size(max=160) String name,@NotNull Boolean active,@NotBlank @Size(max=500) String reason) {}
+    public record TopicRequest(@NotNull UUID subtestId,@NotBlank @Pattern(regexp="[A-Z][A-Z0-9_]{1,79}") String code,
+            @NotBlank @Size(max=160) String name,@NotNull Boolean active,@NotBlank @Size(max=500) String reason) {
+        public TopicRequest(UUID subtestId,String name,Boolean active,String reason){this(subtestId,legacyCode(name),name,active,reason);}
+        private static String legacyCode(String name){
+            String value=name==null?"TOPIC":name.toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9]+","_").replaceAll("^_+|_+$","");
+            if(value.length()<2)value="TOPIC_"+value;if(!Character.isLetter(value.charAt(0)))value="T_"+value;
+            return value.substring(0,Math.min(80,value.length()));
+        }
+    }
     public record TaxonomyItem(UUID id,UUID parentId,String code,String name,boolean active) {}
     public record TaxonomyTree(List<TaxonomyItem> categories,List<TaxonomyItem> examTypes,List<TaxonomyItem> subtests,List<TaxonomyItem> topics) {}
     public record PlanBenefits(boolean fullLeaderboard) {}

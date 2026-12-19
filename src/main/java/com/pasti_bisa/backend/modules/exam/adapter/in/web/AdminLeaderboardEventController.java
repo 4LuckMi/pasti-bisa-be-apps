@@ -15,6 +15,7 @@ public class AdminLeaderboardEventController {
     private final LeaderboardEventService service;
     public AdminLeaderboardEventController(LeaderboardEventService service){this.service=service;}
     @PostMapping public RankingBuild create(@Valid @RequestBody CreateEventRequest body){return service.create(body);}
+    @PostMapping("/weekly-challenges") public RankingBuild createWeekly(@Valid @RequestBody CreateWeeklyChallengeRequest body){return service.createWeekly(body);}
     @PostMapping("/{cohortId}/open") public RankingBuild open(@PathVariable UUID cohortId){return service.open(cohortId);}
     @PostMapping("/{cohortId}/close") public RankingBuild close(@PathVariable UUID cohortId){return service.close(cohortId);}
     @PostMapping("/{cohortId}/recalculate") public RankingBuild recalculate(@PathVariable UUID cohortId){return service.recalculate(cohortId);}

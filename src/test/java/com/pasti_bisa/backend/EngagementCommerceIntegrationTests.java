@@ -19,8 +19,12 @@ import static org.assertj.core.api.Assertions.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EngagementCommerceIntegrationTests {
     @LocalServerPort int port;@Autowired JsonMapper json;@Autowired JdbcTemplate jdbc;@Autowired EngagementService engagement;
+    UUID snapshotFixtureCohort;
     @BeforeEach void resetGoalFixture(){jdbc.update("UPDATE goal_configuration SET daily_target_questions=20,daily_target_minutes=20,weekly_target_sessions=5 WHERE membership_tier='FREE'");}
-    @AfterEach void restoreGoalFixture(){resetGoalFixture();}
+    @AfterEach void restoreFixtures(){
+        if(snapshotFixtureCohort!=null)jdbc.update("UPDATE leaderboard_cohort SET status='ARCHIVED' WHERE id=?",snapshotFixtureCohort);
+        resetGoalFixture();
+    }
     class Browser {
         final HttpClient client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();String csrf,email;UUID id;
         JsonNode send(String method,String path,Object body,int expected,String key)throws Exception{
@@ -55,7 +59,12 @@ class EngagementCommerceIntegrationTests {
             ) VALUES(?,?,'Commerce fixture',1,50000,'IDR','{}',true,?,1)
             """,plan,planCode,planCode);
         assertThat(student.send("POST","/api/v1/checkout-sessions",Map.of("planId",plan),503,UUID.randomUUID().toString()).get("code").asString()).isEqualTo("PAYMENT_PROVIDER_NOT_CONFIGURED");
-        UUID cohort=jdbc.queryForObject("SELECT id FROM leaderboard_cohort ORDER BY id LIMIT 1",UUID.class);
+        UUID form=UUID.randomUUID();
+        jdbc.update("INSERT INTO exam_form(id,blueprint_version_id,label,status) VALUES(?,?,?,'PUBLISHED')",
+                form,DemoDataSeeder.id("UTBK:blueprint-version"),"Engagement snapshot "+form);
+        UUID cohort=UUID.randomUUID();snapshotFixtureCohort=cohort;
+        jdbc.update("INSERT INTO leaderboard_cohort(id,form_id,scoring_policy_id,period_start,period_end,attempt_policy,status) VALUES(?,?,?,now(),now()+interval '1 day','BEST','ACTIVE')",
+                cohort,form,DemoDataSeeder.id("policy"));
         var snapshot=admin.send("POST","/api/v1/admin/engagement/leaderboards/"+cohort+"/snapshots",null,200,null);
         assertThat(admin.send("POST","/api/v1/admin/engagement/leaderboards/"+cohort+"/snapshots",null,200,null).get("id")).isEqualTo(snapshot.get("id"));
         admin.send("POST","/api/v1/admin/engagement/goals",Map.of("membershipTier","FREE","dailyTargetQuestions",25,"weeklyTargetSessions",6,"reason","Integration config"),200,null);

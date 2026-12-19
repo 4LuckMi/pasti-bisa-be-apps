@@ -10,6 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -22,6 +23,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import com.pasti_bisa.backend.modules.commerce.application.CommerceService;
+import com.pasti_bisa.backend.modules.commerce.application.PaymentProvider;
+import com.pasti_bisa.backend.modules.commerce.domain.PaymentFlow;
+import com.pasti_bisa.backend.modules.commerce.domain.PaymentMethod;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
@@ -45,6 +49,7 @@ class MidtransCheckoutIntegrationTests {
     private static final List<String> SNAP_CALLS = new CopyOnWriteArrayList<>();
     private static final Map<String, String> SNAP_NOTIFICATION_URLS = new ConcurrentHashMap<>();
     private static final Map<String, String> SNAP_FINISH_URLS = new ConcurrentHashMap<>();
+    private static final Map<String, String> SNAP_PAYMENT_METHODS = new ConcurrentHashMap<>();
     private static final AtomicBoolean FAIL_SNAP = new AtomicBoolean();
     private static volatile CountDownLatch snapEntered;
     private static volatile CountDownLatch releaseSnap;
@@ -53,6 +58,7 @@ class MidtransCheckoutIntegrationTests {
     @LocalServerPort int port;
     @Autowired JdbcTemplate jdbc;
     @Autowired CommerceService commerce;
+    @Autowired PaymentProvider paymentProvider;
 
     @DynamicPropertySource
     static void configureMidtrans(DynamicPropertyRegistry registry) {
@@ -64,6 +70,8 @@ class MidtransCheckoutIntegrationTests {
         registry.add("pastisiap.payment.midtrans.api-url", () -> base + "/v2");
         registry.add("pastisiap.payment.midtrans.notification-url", () -> "https://api-staging.example.test/api/v1/payments/webhooks/midtrans");
         registry.add("pastisiap.payment.midtrans.finish-redirect-url", () -> "https://staging.example.test/payment/status");
+        registry.add("pastisiap.payment.method-selection.enabled", () -> true);
+        registry.add("pastisiap.payment.midtrans.allowed-methods", () -> "QRIS,BCA_VA");
     }
 
     @AfterAll
@@ -81,9 +89,9 @@ class MidtransCheckoutIntegrationTests {
         UUID id = jdbc.queryForObject("SELECT id FROM purchase_order WHERE idempotency_key=?", UUID.class, key);
         assertThat(jdbc.queryForObject("SELECT provider_order_id FROM purchase_order WHERE id=?", String.class, id))
             .isEqualTo(id.toString());
-        assertThat(assertStatus(student.checkout(plan, key), 409).path("code").asString()).isEqualTo("CHECKOUT_IN_PROGRESS");
+        assertThat(jdbc.queryForObject("SELECT checkout_claim_until FROM purchase_order WHERE id=?",
+            OffsetDateTime.class, id)).isNull();
 
-        jdbc.update("UPDATE purchase_order SET checkout_claim_until=now()-interval '1 second' WHERE id=?", id);
         snapEntered = new CountDownLatch(1);
         releaseSnap = new CountDownLatch(1);
         try {
@@ -93,19 +101,64 @@ class MidtransCheckoutIntegrationTests {
             releaseSnap.countDown();
             var checkout = assertStatus(retry.get(10, TimeUnit.SECONDS), 201);
             assertThat(checkout.path("id").asString()).isEqualTo(id.toString());
+            assertThat(checkout.path("paymentMethod").asString()).isEqualTo("QRIS");
             assertThat(checkout.path("redirectUrl").asString()).endsWith(id.toString());
+            assertThat(jdbc.queryForObject("SELECT selected_payment_method FROM purchase_order WHERE id=?", String.class, id))
+                .isEqualTo("QRIS");
+            assertThat(SNAP_PAYMENT_METHODS.get(id.toString())).isEqualTo("qris");
             assertThat(SNAP_NOTIFICATION_URLS.get(id.toString()))
                 .isEqualTo("https://api-staging.example.test/api/v1/payments/webhooks/midtrans");
             assertThat(SNAP_FINISH_URLS.get(id.toString()))
                 .isEqualTo("https://staging.example.test/payment/status");
             assertThat(assertStatus(student.checkout(plan, key), 201)).isEqualTo(checkout);
             assertThat(SNAP_CALLS.stream().filter(id.toString()::equals)).hasSize(2);
+            assertThat(assertStatus(student.checkout(plan, key, PaymentMethod.BCA_VA), 409).path("code").asString())
+                .isEqualTo("IDEMPOTENCY_CONFLICT");
             assertThat(assertStatus(student.checkout(plan(), key), 409).path("code").asString()).isEqualTo("IDEMPOTENCY_CONFLICT");
         } finally {
             releaseSnap.countDown();
             snapEntered = null;
             releaseSnap = null;
         }
+    }
+
+    @Test
+    void paymentMethodAvailabilityAndValidationMatchSnapPayload() throws Exception {
+        var student = new Student();
+        var methods = student.get("/payment-methods");
+        assertThat(methods.path("selectionEnabled").asBoolean()).isTrue();
+        assertThat(method(methods, "QRIS").path("enabled").asBoolean()).isTrue();
+        assertThat(method(methods, "BCA_VA").path("enabled").asBoolean()).isTrue();
+        assertThat(method(methods, "SHOPEEPAY").path("enabled").asBoolean()).isFalse();
+
+        UUID legacyOrder = UUID.randomUUID();
+        paymentProvider.create(legacyOrder, 50000, "legacy@example.com", "Legacy", null,
+            PaymentFlow.SNAP_REDIRECT, Instant.now().plusSeconds(86400));
+        assertThat(SNAP_PAYMENT_METHODS.get(legacyOrder.toString())).isEmpty();
+
+        UUID plan = plan();
+        assertThat(assertStatus(student.checkoutWithoutMethod(plan, UUID.randomUUID().toString()), 400)
+            .path("code").asString()).isEqualTo("PAYMENT_METHOD_REQUIRED");
+        assertThat(assertStatus(student.checkout(plan, UUID.randomUUID().toString(), PaymentMethod.SHOPEEPAY), 422)
+            .path("code").asString()).isEqualTo("PAYMENT_METHOD_NOT_AVAILABLE");
+
+        var checkout = assertStatus(student.checkout(plan, UUID.randomUUID().toString(), PaymentMethod.BCA_VA), 201);
+        String id = checkout.path("id").asString();
+        assertThat(checkout.path("paymentMethod").asString()).isEqualTo("BCA_VA");
+        assertThat(SNAP_PAYMENT_METHODS.get(id)).isEqualTo("bca_va");
+    }
+
+    @Test
+    void paymentStatusIsReadableBeforeActivationAndEnforcesOwnership() throws Exception {
+        var owner = new Student();
+        var otherStudent = new Student();
+        UUID id = owner.newOrder(plan());
+
+        var pending = owner.paymentDetails(id);
+        assertThat(pending.path("status").asString()).isEqualTo("PENDING");
+        assertThat(pending.path("accessGrant").isNull()).isTrue();
+        assertThat(assertStatus(otherStudent.send(request("/payments/" + id).GET().build()), 404)
+            .path("code").asString()).isEqualTo("ORDER_NOT_FOUND");
     }
 
     @Test
@@ -132,7 +185,10 @@ class MidtransCheckoutIntegrationTests {
 
         status(id, transaction, "pending", "201", "50000.00", "accept", "qris");
         assertThat(assertStatus(webhook(id, transaction, "pending", true), 200).path("orderStatus").asString()).isEqualTo("PAID");
-        assertThat(student.payment(id)).isEqualTo("PAID");
+        var paid = student.paymentDetails(id);
+        assertThat(paid.path("status").asString()).isEqualTo("PAID");
+        assertThat(Instant.parse(paid.path("accessGrant").path("startsAt").asString())).isBefore(
+            Instant.parse(paid.path("accessGrant").path("endsAt").asString()));
         assertThat(student.membership().path("tier").asString()).isEqualTo("PREMIUM");
         assertThat(grants(id)).isOne();
 
@@ -153,6 +209,16 @@ class MidtransCheckoutIntegrationTests {
         assertThat(periods).hasSize(3);
         assertThat(periods.get(1).getFirst()).isEqualTo(periods.get(0).getLast());
         assertThat(periods.get(2).getFirst()).isEqualTo(periods.get(1).getLast());
+        var firstRenewalStatus = student.paymentDetails(renewal);
+        var secondRenewalStatus = student.paymentDetails(secondRenewal);
+        assertThat(Instant.parse(firstRenewalStatus.path("accessGrant").path("startsAt").asString()))
+            .isEqualTo(periods.get(1).getFirst().toInstant());
+        assertThat(Instant.parse(secondRenewalStatus.path("accessGrant").path("startsAt").asString()))
+            .isEqualTo(periods.get(2).getFirst().toInstant());
+        var membership = student.membership();
+        assertThat(Instant.parse(membership.path("endsAt").asString())).isEqualTo(periods.get(0).getLast().toInstant());
+        assertThat(Instant.parse(membership.path("accessEndsAt").asString())).isEqualTo(periods.get(2).getLast().toInstant());
+        assertThat(membership.path("scheduledRenewals")).hasSize(2);
     }
 
     @Test
@@ -223,6 +289,15 @@ class MidtransCheckoutIntegrationTests {
         return JSON.readTree(response.body());
     }
 
+    private static JsonNode method(JsonNode response, String code) {
+        for (JsonNode item : response.path("items")) {
+            if (code.equals(item.path("code").asString())) {
+                return item;
+            }
+        }
+        throw new AssertionError("Payment method not found: " + code);
+    }
+
     private class Student {
         final HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
         final String csrf;
@@ -237,13 +312,28 @@ class MidtransCheckoutIntegrationTests {
         }
 
         HttpRequest checkoutRequest(UUID plan, String key) {
+            return checkoutRequest(plan, key, PaymentMethod.QRIS);
+        }
+
+        HttpRequest checkoutRequest(UUID plan, String key, PaymentMethod paymentMethod) {
             return request("/checkout-sessions").header("X-CSRF-TOKEN", csrf).header("Idempotency-Key", key)
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(Map.of("planId", plan)))).build();
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(Map.of(
+                    "planId", plan, "paymentMethod", paymentMethod)))).build();
         }
 
         HttpResponse<String> checkout(UUID plan, String key) throws Exception {
             return send(checkoutRequest(plan, key));
+        }
+
+        HttpResponse<String> checkout(UUID plan, String key, PaymentMethod paymentMethod) throws Exception {
+            return send(checkoutRequest(plan, key, paymentMethod));
+        }
+
+        HttpResponse<String> checkoutWithoutMethod(UUID plan, String key) throws Exception {
+            return send(request("/checkout-sessions").header("X-CSRF-TOKEN", csrf).header("Idempotency-Key", key)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(Map.of("planId", plan)))).build());
         }
 
         UUID newOrder(UUID plan) throws Exception {
@@ -251,7 +341,11 @@ class MidtransCheckoutIntegrationTests {
         }
 
         String payment(UUID id) throws Exception {
-            return get("/payments/" + id).path("status").asString();
+            return paymentDetails(id).path("status").asString();
+        }
+
+        JsonNode paymentDetails(UUID id) throws Exception {
+            return get("/payments/" + id);
         }
 
         JsonNode membership() throws Exception {
@@ -281,6 +375,7 @@ class MidtransCheckoutIntegrationTests {
                     SNAP_CALLS.add(id);
                     SNAP_NOTIFICATION_URLS.put(id, exchange.getRequestHeaders().getFirst("X-Override-Notification"));
                     SNAP_FINISH_URLS.put(id, requestBody.path("callbacks").path("finish").asString());
+                    SNAP_PAYMENT_METHODS.put(id, requestBody.path("enabled_payments").path(0).asString());
                     if (FAIL_SNAP.getAndSet(false)) {
                         exchange.close();
                         return;

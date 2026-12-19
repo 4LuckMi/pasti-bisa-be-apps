@@ -30,6 +30,11 @@ yang sedang dilakukan; jangan menggunakan file JSON generated sebagai pengganti 
 - [User redesign backend plan](frontend/user-redesign-backend-plan.md)
 - [Frontend blueprint composition fix](frontend/frontend-blueprint-composition-fix-plan.md)
 - [API pembayaran Midtrans untuk frontend](frontend/midtrans-payment-api.md)
+- [Rencana pemilihan metode pembayaran Midtrans](frontend/midtrans-payment-method-selection-plan.md)
+- [Checklist backend pemilihan metode pembayaran Midtrans](backend/midtrans-payment-method-backend-checklist.md)
+- [Checklist backend Midtrans Core API Phase 2](backend/midtrans-core-api-phase-2-checklist.md)
+- [Plan Midtrans Core API recovery dan Premium completion](backend/plans/midtrans-core-api-recovery-hardening-plan.html)
+- [Checkpoint Midtrans Core API recovery dan Premium completion](backend/checkpoints/midtrans-core-api-recovery-hardening-checkpoint.html)
 
 ## File JSON
 
