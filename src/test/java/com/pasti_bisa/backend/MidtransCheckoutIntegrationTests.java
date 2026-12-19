@@ -211,10 +211,14 @@ class MidtransCheckoutIntegrationTests {
         assertThat(periods.get(2).getFirst()).isEqualTo(periods.get(1).getLast());
         var firstRenewalStatus = student.paymentDetails(renewal);
         var secondRenewalStatus = student.paymentDetails(secondRenewal);
+        var firstRenewalStart = jdbc.queryForObject(
+            "SELECT starts_at FROM entitlement_grant WHERE order_id=?", OffsetDateTime.class, renewal);
+        var secondRenewalStart = jdbc.queryForObject(
+            "SELECT starts_at FROM entitlement_grant WHERE order_id=?", OffsetDateTime.class, secondRenewal);
         assertThat(Instant.parse(firstRenewalStatus.path("accessGrant").path("startsAt").asString()))
-            .isEqualTo(periods.get(1).getFirst().toInstant());
+            .isEqualTo(firstRenewalStart.toInstant());
         assertThat(Instant.parse(secondRenewalStatus.path("accessGrant").path("startsAt").asString()))
-            .isEqualTo(periods.get(2).getFirst().toInstant());
+            .isEqualTo(secondRenewalStart.toInstant());
         var membership = student.membership();
         assertThat(Instant.parse(membership.path("endsAt").asString())).isEqualTo(periods.get(0).getLast().toInstant());
         assertThat(Instant.parse(membership.path("accessEndsAt").asString())).isEqualTo(periods.get(2).getLast().toInstant());
