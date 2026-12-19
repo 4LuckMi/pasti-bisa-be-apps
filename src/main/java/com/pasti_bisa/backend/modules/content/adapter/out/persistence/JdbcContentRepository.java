@@ -164,9 +164,9 @@ public class JdbcContentRepository implements ContentRepository {
                 .addValue("stem",json.writeValueAsString(stem)).addValue("explanation",content.explanation()).addValue("shuffle",content.shuffleAllowed())
                 .addValue("year",year,java.sql.Types.INTEGER).addValue("title",title).addValue("page",page,java.sql.Types.INTEGER);
         jdbc.update("""
-                INSERT INTO question_version(id,question_id,version,stem,explanation,source_year,status,shuffle_allowed,created_by,source_title,source_page,answer_type)
-                VALUES (:id,:questionId,:number,:stem::jsonb,:explanation,:year,'DRAFT',:shuffle,:actor,:title,:page,:answerType)
-                """,params.addValue("answerType",content.answerType()));
+                INSERT INTO question_version(id,question_id,version,stem,explanation,source_year,status,shuffle_allowed,created_by,source_title,source_page,answer_type,answer_key)
+                VALUES (:id,:questionId,:number,:stem::jsonb,:explanation,:year,'DRAFT',:shuffle,:actor,:title,:page,:answerType,:answerKey::jsonb)
+                """,params.addValue("answerType",content.answerType()).addValue("answerKey",json.writeValueAsString(answerKey(content))));
         int position=1;
         if(content.options()!=null) for(var option:content.options()) jdbc.update("""
                 INSERT INTO question_option(id,question_version_id,option_code,content,original_position,correct_key,score_weight)
@@ -182,15 +182,15 @@ public class JdbcContentRepository implements ContentRepository {
     private QuestionResponse readQuestion(UUID id,UUID versionId) {
         var question=jdbc.queryForObject("""
                 SELECT q.id,q.code,q.subtest_id,q.topic_id,v.id AS version_id,v.version,v.status,v.source_year,v.source_title,v.source_page,
-                       v.stem->>'text' AS stem,v.explanation,v.shuffle_allowed,v.answer_type FROM question q
+                       v.stem->>'text' AS stem,v.explanation,v.shuffle_allowed,v.answer_type,v.answer_key FROM question q
                 JOIN LATERAL (SELECT * FROM question_version WHERE question_id=q.id AND (:versionId::uuid IS NULL OR id=:versionId::uuid) ORDER BY version DESC LIMIT 1) v ON TRUE WHERE q.id=:id
                 """,p("id",id).addValue("versionId",versionId),(rs,row)->new QuestionResponse(id,rs.getObject("version_id",UUID.class),rs.getString("code"),rs.getInt("version"),rs.getString("status"),
                     rs.getObject("subtest_id",UUID.class),rs.getObject("topic_id",UUID.class),rs.getObject("source_year",Integer.class),rs.getString("source_title"),
-                    rs.getObject("source_page",Integer.class),new QuestionContent(rs.getString("stem"),List.of(),rs.getString("explanation"),rs.getBoolean("shuffle_allowed"),List.of(),rs.getString("answer_type"))));
+                    rs.getObject("source_page",Integer.class),new QuestionContent(rs.getString("stem"),List.of(),rs.getString("explanation"),rs.getBoolean("shuffle_allowed"),List.of(),rs.getString("answer_type"),json.readTree(rs.getString("answer_key")))));
         var options=jdbc.query("SELECT * FROM question_option WHERE question_version_id=:id ORDER BY original_position",p("id",question.versionId()),
                 (rs,row)->new OptionDraft(rs.getString("option_code"),json.readTree(rs.getString("content")).get("text").asString(),rs.getBoolean("correct_key"),rs.getBigDecimal("score_weight")));
         return new QuestionResponse(id,question.versionId(),question.code(),question.version(),question.status(),question.subtestId(),question.topicId(),question.sourceYear(),
-                question.sourceTitle(),question.sourcePage(),new QuestionContent(question.content().stemText(),options,question.content().explanation(),question.content().shuffleAllowed(),imageFiles.images(question.versionId()),question.content().answerType()));
+                question.sourceTitle(),question.sourcePage(),new QuestionContent(question.content().stemText(),options,question.content().explanation(),question.content().shuffleAllowed(),imageFiles.images(question.versionId()),question.content().answerType(),question.content().answerPayload()));
     }
     @Override public List<QuestionResponse> questions(UUID subtest,String search,int offset,int limit) {
         return jdbc.query("""
@@ -244,4 +244,9 @@ public class JdbcContentRepository implements ContentRepository {
                 p("actor",actor).addValue("action",action).addValue("id",id).addValue("requestId",org.slf4j.MDC.get("requestId")));
     }
     @Override public void auditContent(UUID actor,String action,UUID id) { audit(actor,action,id); }
+    private tools.jackson.databind.JsonNode answerKey(QuestionContent content){
+        if(content.answerPayload()!=null&&!content.answerPayload().isNull())return content.answerPayload();
+        var key=json.createObjectNode();var codes=key.putArray("optionCodes");
+        content.options().stream().filter(OptionDraft::correct).forEach(option->codes.add(option.code()));return key;
+    }
 }

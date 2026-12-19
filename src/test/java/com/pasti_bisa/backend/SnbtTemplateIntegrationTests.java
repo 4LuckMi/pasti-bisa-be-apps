@@ -12,7 +12,7 @@ class SnbtTemplateIntegrationTests {
  @Test void officialOrderIsFrozenAndMatchesAllSevenSubtests(){
   UUID type=jdbc.queryForObject("SELECT t.id FROM exam_type t JOIN exam_category c ON c.id=t.category_id WHERE c.code='UTBK' AND t.code='SNBT'",UUID.class);
   var template=templates.available(type).getFirst();
-  assertThat(template.headers()).isEqualTo(WorkbookColumns.HEADERS);
+  assertThat(template.headers()).isEqualTo(WorkbookColumns.V2_HEADERS);
   assertThat(template.sheets().stream().map(s->s.sheetName()).toList()).containsExactly("PU","PPU","PBM","PK","LBI","LBE","PM");
   assertThat(template.sheets().stream().map(s->s.position()).toList()).containsExactly(0,1,2,3,4,5,6);
   assertThatThrownBy(()->jdbc.update("UPDATE workbook_template_sheet SET position=position+10 WHERE version_id=?",template.id())).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);

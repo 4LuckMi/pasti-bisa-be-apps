@@ -25,7 +25,7 @@ public class JdbcAttemptQuestionRepository implements AttemptQuestionRepository 
     public QuestionRow findQuestion(QuestionQuery query) {
         return jdbc.queryForObject("""
                 SELECT item.question_version_id, item.position, item.option_order, version.stem, version.explanation,
-                       answer.selected_option_id, answer.flagged, answer.revision,version.answer_type,
+                       answer.selected_option_id, answer.flagged, answer.revision,answer.response_payload,version.answer_type,
                        ARRAY(SELECT option_id FROM answer_selection WHERE attempt_item_id=item.id ORDER BY option_id) AS selected_ids,
                        q.subtest_id,s.name AS subtest_name,q.topic_id,t.name AS topic_name,
                        EXISTS (SELECT 1 FROM score_run WHERE attempt_id = attempt.id) AS finalized
@@ -41,7 +41,7 @@ public class JdbcAttemptQuestionRepository implements AttemptQuestionRepository 
                     rs.getObject("question_version_id", UUID.class), rs.getInt("position"), parseJson(rs.getString("stem")),
                     parseJson(rs.getString("option_order")), rs.getObject("selected_option_id", UUID.class),
                     rs.getBoolean("flagged"), rs.getInt("revision"), rs.getBoolean("finalized"), rs.getString("explanation"),
-                    new QuestionScope(rs.getObject("subtest_id",UUID.class),rs.getString("subtest_name"),rs.getObject("topic_id",UUID.class),rs.getString("topic_name")),rs.getString("answer_type"),java.util.Arrays.stream((Object[])rs.getArray("selected_ids").getArray()).map(UUID.class::cast).toList()));
+                    new QuestionScope(rs.getObject("subtest_id",UUID.class),rs.getString("subtest_name"),rs.getObject("topic_id",UUID.class),rs.getString("topic_name")),rs.getString("answer_type"),java.util.Arrays.stream((Object[])rs.getArray("selected_ids").getArray()).map(UUID.class::cast).toList(),rs.getString("response_payload")==null?null:parseJson(rs.getString("response_payload"))));
     }
 
     @Override

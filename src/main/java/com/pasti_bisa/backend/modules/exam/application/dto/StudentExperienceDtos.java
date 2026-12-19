@@ -72,7 +72,12 @@ public final class StudentExperienceDtos {
     public record Plan(UUID id,String code,String familyCode,int revision,String name,int months,
             long amountMinor,String currency,Benefits benefits) {}
     public record MembershipPlan(UUID id,String code,String name,int months,long amountMinor,String currency) {}
-    public record Membership(String tier,Instant startsAt,Instant endsAt,MembershipPlan plan,
+    public record ScheduledRenewal(Instant startsAt,Instant endsAt,MembershipPlan plan) {}
+    public record Membership(String tier,Instant startsAt,
+            @io.swagger.v3.oas.annotations.media.Schema(description="End of the membership grant active at request time") Instant endsAt,
+            @io.swagger.v3.oas.annotations.media.Schema(description="End of the continuous paid access chain, including scheduled renewals") Instant accessEndsAt,
+            MembershipPlan plan,
+            @io.swagger.v3.oas.annotations.media.Schema(description="Paid future grants in the continuous access chain, ordered by start time") List<ScheduledRenewal> scheduledRenewals,
             Benefits benefits,int leaderboardPreviewLimit,int dailyTryoutLimit) {}
     public record TryoutCard(UUID id,String code,String title,String category,UUID examTypeId,String examType,
             UUID blueprintVersionId,int durationSeconds,int questionCount,boolean ready,long attemptCount,

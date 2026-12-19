@@ -57,7 +57,7 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
     @Override public TaxonomyItem category(UUID id,CategoryRequest b) { return saveTaxonomy("exam_category",null,null,id,b.code(),b.name(),b.active()); }
     @Override public TaxonomyItem examType(UUID id,ExamTypeRequest b) { return saveTaxonomy("exam_type","category_id",b.categoryId(),id,b.code(),b.name(),b.active()); }
     @Override public TaxonomyItem subtest(UUID id,SubtestRequest b) { return saveTaxonomy("subtest","exam_type_id",b.examTypeId(),id,b.code(),b.name(),b.active()); }
-    @Override public TaxonomyItem topic(UUID id,TopicRequest b) { return saveTaxonomy("topic","subtest_id",b.subtestId(),id,null,b.name(),b.active()); }
+    @Override public TaxonomyItem topic(UUID id,TopicRequest b) { return saveTaxonomy("topic","subtest_id",b.subtestId(),id,b.code(),b.name(),b.active()); }
     private final RowMapper<PlanResponse> planMapper=(rs,row)-> {
         var benefits=decode(rs.getString("benefits"));
         return new PlanResponse(rs.getObject("id",UUID.class),rs.getString("code"),rs.getString("family_code"),rs.getInt("revision"),rs.getString("name"),rs.getInt("months"),rs.getLong("amount_minor"),rs.getString("currency"),new PlanBenefits(benefits.has("fullLeaderboard")&&benefits.get("fullLeaderboard").asBoolean()),rs.getBoolean("active"));
@@ -259,14 +259,16 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
         var p=p("subtest",section.subtestId()).addValue("topic",section.topicId()).addValue("year",section.sourceYear())
             .addValue("sources",json.writeValueAsString(section.questionSetIds())).addValue("method",method);
         var available=jdbc.query("""
-            SELECT difficulty,count(*) AS available FROM published_question_pool pool
+            SELECT difficulty,count(*) AS available FROM (
+              SELECT DISTINCT ON (d.question_id) d.* FROM distributable_question_pool d
+              WHERE jsonb_array_length(:sources::jsonb)=0 OR d.question_set_id IN
+                (SELECT value::uuid FROM jsonb_array_elements_text(:sources::jsonb))
+              ORDER BY d.question_id,d.question_version DESC,d.release_id
+            ) pool
             WHERE pool.subtest_id=:subtest AND question_usage_allowed(pool.question_id,'TRYOUT')
               AND pool.difficulty IN ('EASY','MEDIUM','HARD')
               AND (:topic::uuid IS NULL OR pool.topic_id=:topic) AND (:year::int IS NULL OR pool.source_year=:year)
               AND (:method<>'OPTION_WEIGHT' OR pool.weighted_ready)
-              AND (jsonb_array_length(:sources::jsonb)=0 OR EXISTS(SELECT 1 FROM question_set_item item
-                WHERE item.question_id=pool.question_id AND item.question_set_id IN
-                  (SELECT value::uuid FROM jsonb_array_elements_text(:sources::jsonb))))
             GROUP BY difficulty
             """,p,(r,n)->Map.entry(r.getString("difficulty"),r.getLong("available"))).stream()
             .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey,Map.Entry::getValue));

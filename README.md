@@ -16,7 +16,7 @@ tersedia di [rencana arsitektur](docs/learning/learning-architecture-plan.md). E
 | Area | Status di repo saat ini |
 |---|---|
 | Runtime Java 25, Spring MVC, validasi, PostgreSQL | Setup tersedia |
-| Migrasi Flyway dan schema PRD | V1–V25, termasuk pemulihan checkout dan rekonsiliasi pembayaran Midtrans |
+| Migrasi Flyway dan schema PRD | V1–V32, termasuk pemulihan checkout, rekonsiliasi, pemilihan metode, dan presentation Core API Midtrans |
 | Clean architecture | `modules/<domain>/{domain,application,adapter}` dan `shared` |
 | Health | `GET /api/v1/health` dan Actuator health |
 | CSRF | `GET /api/v1/csrf` mengeluarkan token session untuk mutasi |

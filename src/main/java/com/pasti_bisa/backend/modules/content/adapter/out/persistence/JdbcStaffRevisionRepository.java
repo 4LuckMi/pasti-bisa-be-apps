@@ -57,8 +57,8 @@ public class JdbcStaffRevisionRepository implements StaffRevisionRepository {
            AND b.status IN ('ACTIVE','PUBLISHED') AND question_usage_allowed(q.id,b.mode)
            AND (s.filters->>'topicId' IS NULL OR q.topic_id=(s.filters->>'topicId')::uuid)
            AND (s.filters->>'sourceYear' IS NULL OR (SELECT source_year FROM question_version WHERE question_id=q.id AND status='PUBLISHED' ORDER BY version DESC LIMIT 1)=(s.filters->>'sourceYear')::int)
-           AND (NOT EXISTS(SELECT 1 FROM blueprint_section_source ss WHERE ss.section_id=s.id)
-             OR EXISTS(SELECT 1 FROM blueprint_section_source ss JOIN question_set qs ON qs.id=ss.question_set_id AND qs.status='ACTIVE' JOIN question_set_item i ON i.question_set_id=ss.question_set_id WHERE ss.section_id=s.id AND i.question_id=q.id))) AS affected
+            AND (NOT EXISTS(SELECT 1 FROM blueprint_section_source ss WHERE ss.section_id=s.id)
+              OR EXISTS(SELECT 1 FROM blueprint_section_source ss JOIN distributable_question_pool d ON d.question_set_id=ss.question_set_id WHERE ss.section_id=s.id AND d.question_id=q.id))) AS affected
         FROM question q WHERE q.id=:id
         """,p(id),(r,n)->new PublicationState(id,r.getObject("published_id",UUID.class),r.getObject("archived_at")!=null?"ARCHIVED":r.getObject("withdrawn_at")!=null?"UNPUBLISHED":r.getObject("published_id")!=null?"PUBLISHED":"DRAFT",r.getLong("publication_revision"),r.getString("usage_scope"),r.getLong("affected")));}
     private PublicationState lock(UUID id,PublicationRequest body){

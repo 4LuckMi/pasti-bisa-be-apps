@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plan - Midtrans Core API Payment Completion and Recovery</title>
+  <style>
+    :root {
+      --canvas: #ece7da;
+      --paper: #fffdf7;
+      --ink: #172f2a;
+      --muted: #65736d;
+      --line: #d7d0c0;
+      --green: #22684b;
+      --green-soft: #dcecdf;
+      --orange: #bd5d25;
+      --orange-soft: #f6e1d0;
+      --blue: #245f83;
+      --blue-soft: #deebf2;
+      --red: #a44338;
+      --red-soft: #f5ddda;
+      --shadow: 0 20px 55px rgba(23, 47, 42, .12);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 90% 0, rgba(189, 93, 37, .16), transparent 28rem),
+        linear-gradient(rgba(23,47,42,.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(23,47,42,.035) 1px, transparent 1px),
+        var(--canvas);
+      background-size: auto, 30px 30px, 30px 30px, auto;
+      font-family: ui-sans-serif, "Segoe UI", sans-serif;
+      line-height: 1.55;
+    }
+    a { color: inherit; }
+    h1, h2, h3 { margin: 0; font-family: ui-serif, Georgia, serif; line-height: 1.12; }
+    p { margin: 0; }
+    code { color: #08665d; font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+    .shell { max-width: 1440px; margin: 0 auto; padding: 24px; }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(280px, .55fr);
+      gap: 28px;
+      padding: 38px;
+      border-radius: 28px;
+      color: #f9f5eb;
+      background: linear-gradient(135deg, #173c34, #172f2a 62%, #213931);
+      box-shadow: var(--shadow);
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -130px;
+      bottom: -250px;
+      width: 410px;
+      height: 410px;
+      border: 62px solid rgba(255,255,255,.065);
+      border-radius: 50%;
+    }
+    .eyebrow { color: #9bd4bb; font: 800 12px/1 ui-monospace, monospace; letter-spacing: .15em; text-transform: uppercase; }
+    h1 { max-width: 930px; margin-top: 13px; font-size: clamp(36px, 5vw, 68px); }
+    .lead { max-width: 850px; margin-top: 18px; color: #d8e5df; font-size: 17px; }
+    .meta { position: relative; z-index: 1; display: grid; align-self: end; gap: 11px; }
+    .meta-row { display: flex; justify-content: space-between; gap: 18px; padding-bottom: 9px; border-bottom: 1px solid rgba(255,255,255,.15); }
+    .meta-row span { color: #adbbb6; }
+    .status { color: #ffd2ae; }
+    .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; margin-top: 18px; align-items: start; }
+    nav { position: sticky; top: 16px; display: grid; gap: 5px; padding: 14px; border: 1px solid var(--line); border-radius: 17px; background: rgba(255,253,247,.94); }
+    nav a { padding: 8px 10px; border-radius: 9px; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 750; }
+    nav a:hover { color: var(--ink); background: var(--green-soft); }
+    main { display: grid; gap: 18px; min-width: 0; }
+    section { min-width: 0; padding: 27px; border: 1px solid var(--line); border-radius: 19px; background: rgba(255,253,247,.96); box-shadow: 0 8px 28px rgba(30,48,42,.055); }
+    .section-head { margin-bottom: 18px; }
+    .section-head p { max-width: 900px; margin-top: 7px; color: var(--muted); }
+    .badge { display: inline-flex; margin-bottom: 8px; padding: 5px 9px; border-radius: 999px; font: 800 10px/1 ui-monospace, monospace; letter-spacing: .04em; text-transform: uppercase; }
+    .badge.ok { color: var(--green); background: var(--green-soft); }
+    .badge.warn { color: var(--orange); background: var(--orange-soft); }
+    .badge.info { color: var(--blue); background: var(--blue-soft); }
+    .badge.risk { color: var(--red); background: var(--red-soft); }
+    .stats, .cards, .options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
+    .cards, .options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat, .card, .option { min-width: 0; padding: 16px; border-radius: 14px; background: #f0ece2; }
+    .stat strong { display: block; margin-top: 4px; color: var(--green); font: 750 clamp(24px, 4vw, 38px)/1 ui-serif, Georgia, serif; }
+    .card h3, .option h3 { font-size: 20px; }
+    .card p, .option p { margin-top: 8px; }
+    .option.recommended { border: 2px solid #8db99b; background: #eff7ef; }
+    .small { color: var(--muted); font-size: 13px; }
+    .flow { display: grid; grid-template-columns: repeat(6, minmax(105px, 1fr)); gap: 8px; }
+    .step { min-height: 137px; padding: 14px; border-radius: 13px; background: var(--blue-soft); }
+    .step:nth-child(3), .step:nth-child(4) { background: var(--orange-soft); }
+    .step:nth-child(5), .step:nth-child(6) { background: var(--green-soft); }
+    .step-no { display: block; margin-bottom: 9px; color: var(--muted); font: 800 11px/1 ui-monospace, monospace; }
+    .step p { margin-top: 7px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; }
+    table { width: 100%; min-width: 780px; border-collapse: collapse; }
+    th, td { padding: 12px 13px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--muted); background: #eee9de; font: 800 11px/1.2 ui-monospace, monospace; text-transform: uppercase; }
+    tr:last-child td { border-bottom: 0; }
+    .callout { margin-top: 14px; padding: 15px 16px; border-left: 4px solid var(--green); border-radius: 0 12px 12px 0; background: var(--green-soft); }
+    .callout.warn { border-color: var(--orange); background: var(--orange-soft); }
+    .callout.risk { border-color: var(--red); background: var(--red-soft); }
+    .phase-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    button { cursor: pointer; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink); background: #f5f1e7; font-weight: 750; }
+    button.active { color: white; border-color: var(--green); background: var(--green); }
+    .phases { display: grid; gap: 11px; }
+    .phase { padding: 18px; border: 1px solid #cfc8b8; border-radius: 15px; background: #f8f4eb; }
+    .phase[data-priority="P0"] { border-left: 6px solid var(--red); }
+    .phase[data-priority="P1"] { border-left: 6px solid var(--orange); }
+    .phase[data-priority="P2"] { border-left: 6px solid var(--blue); }
+    .phase-top { display: flex; justify-content: space-between; gap: 18px; align-items: flex-start; }
+    .phase h3 { margin-top: 7px; font-size: 22px; }
+    .phase p { margin-top: 8px; }
+    .phase-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
+    .phase-cell { padding: 12px; border-radius: 11px; background: white; }
+    .phase-cell strong { display: block; margin-bottom: 5px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    details { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; background: #f7f3ea; }
+    summary { cursor: pointer; padding: 12px 14px; font-weight: 800; }
+    details > div { padding: 0 14px 14px; }
+    ul, ol { margin: 9px 0 0; padding-left: 21px; }
+    li + li { margin-top: 5px; }
+    .checklist { display: grid; gap: 9px; }
+    .check { display: flex; gap: 11px; align-items: flex-start; padding: 12px 13px; border-radius: 11px; background: #f0ece2; }
+    .check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--green); }
+    .check.done span { color: var(--muted); text-decoration: line-through; }
+    .progress { height: 10px; margin: 13px 0 15px; overflow: hidden; border-radius: 999px; background: #ddd6c8; }
+    .progress > div { width: 0; height: 100%; background: linear-gradient(90deg, var(--green), #55a374); transition: width .2s ease; }
+    .footer { padding: 24px 4px 8px; color: var(--muted); font-size: 12px; }
+    @media (max-width: 1040px) {
+      .hero { grid-template-columns: 1fr; }
+      .layout { grid-template-columns: 1fr; }
+      nav { position: static; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .phase-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 700px) {
+      .shell { padding: 13px; }
+      .hero, section { padding: 21px; border-radius: 18px; }
+      nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stats, .cards, .options, .flow { grid-template-columns: 1fr; }
+      .meta-row, .phase-top { align-items: flex-start; flex-direction: column; gap: 3px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="hero">
+      <div>
+        <div class="eyebrow">Backend implementation plan - PB-PAY-04</div>
+        <h1>Core API Payment Completion & Recovery</h1>
+        <p class="lead">Rencana adjustment untuk payment method milik aplikasi, recovery respons Midtrans, webhook staging, refresh status, aktivasi entitlement, dan perpindahan user ke halaman Premium setelah pembayaran terverifikasi.</p>
+      </div>
+      <div class="meta">
+        <div class="meta-row"><span>Status</span><strong class="status">Implemented - staging rollout gated</strong></div>
+        <div class="meta-row"><span>Tanggal</span><strong>19 Desember 2026</strong></div>
+        <div class="meta-row"><span>Scope</span><strong>Backend + frontend contract handoff</strong></div>
+        <div class="meta-row"><span>Owner</span><strong>Commerce / Payment / Membership</strong></div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav aria-label="Daftar isi">
+        <a href="#decision">Keputusan</a>
+        <a href="#execution">Hasil eksekusi</a>
+        <a href="#model">Core vs Snap</a>
+        <a href="#evidence">Evidence</a>
+        <a href="#current">Flow sekarang</a>
+        <a href="#target">Flow target</a>
+        <a href="#completion">Premium completion</a>
+        <a href="#scope">Scope</a>
+        <a href="#phases">Fase</a>
+        <a href="#contracts">Kontrak</a>
+        <a href="#tests">Validasi</a>
+        <a href="#rollout">Rollout</a>
+        <a href="#acceptance">Acceptance</a>
+        <a href="#checklist">Checklist</a>
+      </nav>
+
+      <main>
+        <section id="decision">
+          <div class="section-head"><span class="badge warn">Recommended direction</span><h2>Gunakan Core API sebagai payment engine, bukan payment UI</h2><p>Daftar metode, pemilihan kanal, instruksi pembayaran, status, dan halaman selesai dimiliki aplikasi. Midtrans tetap menjadi sumber transaksi, sedangkan backend menjadi sumber kebenaran status dan entitlement.</p></div>
+          <div class="stats">
+            <div class="stat"><span class="small">Severity</span><strong>P0</strong></div>
+            <div class="stat"><span class="small">Public API break</span><strong>0</strong></div>
+            <div class="stat"><span class="small">DB migration</span><strong>0</strong></div>
+            <div class="stat"><span class="small">Delivery phases</span><strong>9</strong></div>
+          </div>
+          <div class="callout"><strong>Rekomendasi:</strong> pertahankan stable order ID dan idempotency key, tambahkan refresh status terautentikasi, aktifkan Premium hanya dari status provider yang terverifikasi, lalu arahkan frontend ke <code>/premium</code> setelah order benar-benar <code>PAID</code>.</div>
+        </section>
+
+        <section id="execution">
+          <div class="section-head"><span class="badge ok">Execution update</span><h2>Backend core selesai, rollout staging masih memiliki gate eksternal</h2><p>Implementation source, kontrak frontend, test provider fake, containment config, dan Premium completion sudah diterapkan. Infrastruktur callback publik dan E2E per kanal tetap menjadi release gate karena berada di luar repository.</p></div>
+          <div class="stats">
+            <div class="stat"><span class="small">Core phases</span><strong>7/7</strong></div>
+            <div class="stat"><span class="small">Schema change</span><strong>0</strong></div>
+            <div class="stat"><span class="small">Focused tests</span><strong>11</strong></div>
+            <div class="stat"><span class="small">External gates</span><strong>2</strong></div>
+          </div>
+          <div class="table-wrap" style="margin-top:14px"><table>
+            <thead><tr><th>Status</th><th>Area</th><th>Evidence</th></tr></thead>
+            <tbody>
+              <tr><td><span class="badge ok">Done</span></td><td>Semantic response, recovery, dan claim lifecycle</td><td>HTTP 200/provider 404 ditolak; recovery hanya transport/duplicate; claim failure dilepas secara ownership-safe.</td></tr>
+              <tr><td><span class="badge ok">Done</span></td><td>Foreground refresh dan Premium activation</td><td><code>POST /api/v1/payments/{id}/refresh</code>, ownership, cooldown, terminal short-circuit, dan entitlement idempoten.</td></tr>
+              <tr><td><span class="badge ok">Done</span></td><td>Containment dan finish redirect</td><td>Core API lokal dibatasi ke QRIS; finish redirect diarahkan ke <code>/premium?payment=return</code>.</td></tr>
+              <tr><td><span class="badge ok">Done</span></td><td>Automated verification</td><td>11 focused payment tests dan full Compose suite 82 test lulus tanpa failure/error pada database bersih.</td></tr>
+              <tr><td><span class="badge warn">Blocked external</span></td><td>Webhook staging</td><td><code>staging.pastisiap.my.id/api/...</code> masih 404; kandidat <code>api-staging</code> belum memiliki DNS. Override lokal dikosongkan sampai host valid tersedia.</td></tr>
+              <tr><td><span class="badge warn">Pending rollout</span></td><td>BCA dan kanal Core API lain</td><td>Tetap lewat Snap sampai callback publik dan Sandbox E2E per kanal lulus.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout warn"><strong>Recorded deviation:</strong> diagnostic log menyimpan order ID, failure category, HTTP status, provider code, dan request ID. Payment method/flow tidak diduplikasi ke log adapter karena sudah dapat ditelusuri dari order dan sengaja tidak membaca payload untuk logging.</div>
+        </section>
+
+        <section id="model">
+          <div class="section-head"><span class="badge info">Product model</span><h2>Apakah Core API membuat desain payment method menjadi milik kita?</h2><p><strong>Ya.</strong> Pada Core API, frontend menampilkan daftar dan instruksi berdasarkan kontrak backend. Midtrans tidak lagi menyediakan halaman pemilihan metode seperti Snap.</p></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Area</th><th>Snap Redirect</th><th>Core API</th></tr></thead>
+            <tbody>
+              <tr><td>Daftar metode</td><td>Ditampilkan dalam UI Midtrans Snap.</td><td>Ditampilkan oleh desain aplikasi dari <code>GET /api/v1/payment-methods</code>.</td></tr>
+              <tr><td>Pemilihan metode</td><td>User memilih di halaman Midtrans, atau backend membatasi <code>enabled_payments</code>.</td><td>User memilih pada UI aplikasi; backend memvalidasi allowlist dan flow.</td></tr>
+              <tr><td>Instruksi pembayaran</td><td>Dirender Midtrans.</td><td>Backend mengembalikan presentation VA, QR, bill key, atau e-wallet action; frontend merender.</td></tr>
+              <tr><td>Halaman berhasil</td><td>User melihat halaman Midtrans lalu menekan return/redirect.</td><td>Aplikasi memantau status sendiri dan menampilkan success state milik produk.</td></tr>
+              <tr><td>Kartu kredit</td><td>Direkomendasikan tetap Snap.</td><td>Tidak masuk scope Core API saat ini.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout warn"><strong>Boundary:</strong> desain visual payment method tetap pekerjaan frontend. Backend menentukan metode yang tersedia, flow aktual, presentation yang aman, dan status pembayaran yang authoritative.</div>
+        </section>
+
+        <section id="evidence">
+          <div class="section-head"><span class="badge risk">Verified incident</span><h2>Bukti runtime</h2><p>Data berikut diverifikasi dari log API, database lokal, konfigurasi container, dan status API Midtrans Sandbox.</p></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Evidence</th><th>Observed</th><th>Impact</th></tr></thead>
+            <tbody>
+              <tr><td>Checkout API</td><td><code>POST /api/v1/checkout-sessions</code> menghasilkan HTTP 502 <code>PAYMENT_PROVIDER_ERROR</code>.</td><td>User tidak menerima nomor Virtual Account.</td></tr>
+              <tr><td>Local order</td><td>Order <code>b230d7c9-097a-4336-8da3-419eaa7492db</code> tetap <code>PENDING</code>, flow <code>CORE_API</code>, presentation kosong.</td><td>Retry terus mencoba order yang sama tanpa instruksi pembayaran.</td></tr>
+              <tr><td>Midtrans status</td><td>HTTP 200 dengan body <code>{status_code: "404", status_message: "Transaction doesn't exist."}</code>.</td><td>HTTP success palsu masuk ke validator charge.</td></tr>
+              <tr><td>Current recovery</td><td><code>createCharge</code> menerima seluruh HTTP 200 dari status lookup sebagai recovered charge.</td><td>Body error menjadi <code>Midtrans returned an incomplete charge</code>.</td></tr>
+              <tr><td>Configuration</td><td>Enam metode langsung diarahkan ke Core API, sementara Sandbox E2E per kanal belum ditutup.</td><td>Blast radius mencakup VA dan e-wallet lain.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout warn"><strong>Gap observability:</strong> alasan awal <code>/charge</code> ditolak tidak dapat dipastikan dari log sekarang karena status code dan status message provider dibuang sebelum error dipetakan.</div>
+        </section>
+
+        <section id="current">
+          <div class="section-head"><span class="badge risk">Current failure path</span><h2>Flow sekarang yang bermasalah</h2></div>
+          <div class="flow">
+            <div class="step"><span class="step-no">01</span><strong>Prepare</strong><p class="small">Order lokal dibuat <code>PENDING</code> dengan stable ID dan selected method.</p></div>
+            <div class="step"><span class="step-no">02</span><strong>Claim</strong><p class="small">Order dikunci secara logis selama 30 detik.</p></div>
+            <div class="step"><span class="step-no">03</span><strong>Charge rejected</strong><p class="small">Midtrans mengembalikan non-2xx atau transport gagal.</p></div>
+            <div class="step"><span class="step-no">04</span><strong>Status fallback</strong><p class="small">HTTP 200 dianggap ditemukan tanpa membaca <code>status_code=404</code>.</p></div>
+            <div class="step"><span class="step-no">05</span><strong>Wrong validation</strong><p class="small">Body error dipaksa menjadi charge normal dan gagal karena field kosong.</p></div>
+            <div class="step"><span class="step-no">06</span><strong>Stuck retry</strong><p class="small">Claim menunggu timeout; user hanya mendapat error generik.</p></div>
+          </div>
+        </section>
+
+        <section id="target">
+          <div class="section-head"><span class="badge ok">Target behavior</span><h2>Flow recovery yang aman</h2></div>
+          <div class="flow">
+            <div class="step"><span class="step-no">01</span><strong>Claim order</strong><p class="small">Gunakan compare-and-release token agar hanya satu checkout aktif.</p></div>
+            <div class="step"><span class="step-no">02</span><strong>Create charge</strong><p class="small">Kirim payload sekali dengan stable order ID.</p></div>
+            <div class="step"><span class="step-no">03</span><strong>Classify result</strong><p class="small">Nilai HTTP status, provider <code>status_code</code>, dan response shape.</p></div>
+            <div class="step"><span class="step-no">04</span><strong>Recover only if ambiguous</strong><p class="small">Status lookup hanya untuk timeout, disconnect, atau duplicate order.</p></div>
+            <div class="step"><span class="step-no">05</span><strong>Attach or release</strong><p class="small">Simpan presentation atomically; jika gagal lepaskan claim segera.</p></div>
+            <div class="step"><span class="step-no">06</span><strong>Actionable response</strong><p class="small">Kontrak publik stabil, log internal menyimpan kode aman untuk diagnosis.</p></div>
+          </div>
+          <div class="callout"><strong>Invariant:</strong> retry dengan idempotency key yang sama tidak boleh membuat dua transaksi, tetapi juga tidak boleh tertahan 30 detik setelah kegagalan provider yang sudah final.</div>
+        </section>
+
+        <section id="completion">
+          <div class="section-head"><span class="badge ok">Target user journey</span><h2>Dari pembayaran selesai ke halaman Premium</h2><p>Halaman Midtrans pada screenshot hanya menunjukkan hasil di sisi provider. Akses Premium baru dianggap aktif setelah backend memverifikasi provider status dan membuat entitlement.</p></div>
+          <div class="flow">
+            <div class="step"><span class="step-no">01</span><strong>User membayar</strong><p class="small">VA/QR/e-wallet diselesaikan melalui bank, simulator, atau aplikasi pembayaran.</p></div>
+            <div class="step"><span class="step-no">02</span><strong>Status diterima</strong><p class="small">Webhook menjadi jalur utama; refresh endpoint dan worker menjadi fallback.</p></div>
+            <div class="step"><span class="step-no">03</span><strong>Verify provider</strong><p class="small">Backend mengambil status resmi Midtrans dan memvalidasi order, amount, currency, serta transaction ID.</p></div>
+            <div class="step"><span class="step-no">04</span><strong>Activate access</strong><p class="small">Order menjadi <code>PAID</code>; subscription dan entitlement dibuat idempoten.</p></div>
+            <div class="step"><span class="step-no">05</span><strong>Frontend observes</strong><p class="small">Frontend menerima <code>PAID</code>, lalu membaca membership terbaru.</p></div>
+            <div class="step"><span class="step-no">06</span><strong>Route Premium</strong><p class="small">Frontend mengganti route ke <code>/premium</code> dan merender akses aktif.</p></div>
+          </div>
+          <div class="callout"><strong>Snap return:</strong> set <code>MIDTRANS_FINISH_REDIRECT_URL=https://staging.pastisiap.my.id/premium?payment=return</code>. Halaman Premium tetap harus memverifikasi order melalui backend; query parameter dari browser tidak boleh mengaktifkan Premium.</div>
+          <div class="callout warn"><strong>Core API:</strong> VA dan QRIS tidak membutuhkan halaman sukses Midtrans sebagai trigger redirect. UI aplikasi melakukan polling terukur atau memanggil refresh status, lalu berpindah ke <code>/premium</code> ketika backend mengembalikan <code>PAID</code>.</div>
+        </section>
+
+        <section id="scope">
+          <div class="section-head"><span class="badge info">Scope choices</span><h2>Pilihan delivery</h2></div>
+          <div class="options">
+            <article class="option"><span class="badge risk">Option A</span><h3>Patch semantic 404 saja</h3><p class="small">Cepat, tetapi claim tetap tertahan dan alasan penolakan charge masih hilang. Tidak cukup untuk production readiness.</p></article>
+            <article class="option recommended"><span class="badge ok">Recommended</span><h3>Recovery + claim + observability</h3><p class="small">Menutup akar masalah, mempercepat retry, mempertahankan idempotensi, dan memberi diagnosis provider yang aman.</p></article>
+            <article class="option"><span class="badge info">Option C</span><h3>Persistent provider-attempt audit</h3><p class="small">Menambah tabel dan retensi respons redacted. Nilainya belum sebanding dengan scope incident saat ini; defer sampai kebutuhan operasional terbukti.</p></article>
+            <article class="option"><span class="badge warn">Containment</span><h3>Roll back unverified Core methods</h3><p class="small">Arahkan BCA/BNI/BRI/e-wallet kembali ke Snap atau keluarkan dari allowlist sampai masing-masing lolos Sandbox E2E.</p></article>
+          </div>
+        </section>
+
+        <section id="phases">
+          <div class="section-head"><span class="badge info">Ordered implementation</span><h2>Fase perubahan</h2><p>Gunakan filter untuk meninjau prioritas. Semua fase tetap tampil pada render awal.</p></div>
+          <div class="phase-tools">
+            <button class="active" data-filter="ALL">Semua</button>
+            <button data-filter="P0">P0</button>
+            <button data-filter="P1">P1</button>
+            <button data-filter="P2">P2</button>
+          </div>
+          <div class="phases">
+            <article class="phase" data-priority="P0">
+              <div class="phase-top"><div><span class="badge risk">Phase 0 - containment</span><h3>Batasi Core API ke kanal tervalidasi</h3></div><strong>P0</strong></div>
+              <p class="small">Sebelum patch dirilis, set <code>MIDTRANS_CORE_PAYMENT_METHODS=QRIS</code>. BCA dan kanal lain tetap tersedia melalui Snap jika frontend sudah mengikuti <code>paymentFlow</code>; alternatifnya keluarkan sementara dari allowlist.</p>
+              <div class="phase-grid"><div class="phase-cell"><strong>Dependency</strong>Konfirmasi frontend mendukung <code>SNAP_REDIRECT</code> per metode.</div><div class="phase-cell"><strong>Observable result</strong>Order baru tidak melewati jalur Core API yang belum E2E.</div><div class="phase-cell"><strong>Exit criteria</strong>Capability endpoint mencerminkan flow containment.</div></div>
+            </article>
+
+            <article class="phase" data-priority="P0">
+              <div class="phase-top"><div><span class="badge risk">Phase 1 - response semantics</span><h3>Klasifikasikan respons Midtrans secara typed</h3></div><strong>P0</strong></div>
+              <p class="small">Pisahkan response menjadi success, not found, deterministic rejection, duplicate order, dan ambiguous transport failure. Jangan gunakan HTTP status sebagai satu-satunya sumber kebenaran.</p>
+              <div class="phase-grid"><div class="phase-cell"><strong>Affected</strong><code>MidtransApiClient</code>, adapter Core API, <code>MidtransPaymentProvider</code>.</div><div class="phase-cell"><strong>Rules</strong>HTTP 200 + provider 404 = not found; success charge wajib punya semantic 2xx dan required fields.</div><div class="phase-cell"><strong>Exit criteria</strong>Body error tidak pernah diteruskan ke charge presentation parser.</div></div>
+              <details><summary>Detail desain</summary><div><ul><li>Tambahkan internal result/failure type yang membawa kategori, safe provider code, dan safe message.</li><li>Recovery lookup hanya dijalankan untuk timeout/disconnect dan duplicate order response.</li><li>Provider payload mentah, server key, email, VA, QR URL, dan wallet URL tidak boleh masuk log error.</li></ul></div></details>
+            </article>
+
+            <article class="phase" data-priority="P0">
+              <div class="phase-top"><div><span class="badge risk">Phase 2 - claim lifecycle</span><h3>Lepaskan checkout claim setelah provider failure</h3></div><strong>P0</strong></div>
+              <p class="small">Tambahkan repository operation compare-and-release berdasarkan order ID dan claim timestamp. Jalankan pada failure path tanpa menghapus order atau mengganti idempotency key.</p>
+              <div class="phase-grid"><div class="phase-cell"><strong>Affected</strong><code>CommerceRepository</code>, <code>JdbcCommerceRepository</code>, <code>CommerceService</code>.</div><div class="phase-cell"><strong>Concurrency</strong>Release hanya berhasil jika claim masih milik attempt yang gagal.</div><div class="phase-cell"><strong>Exit criteria</strong>Retry same-key dapat langsung berjalan; concurrent request tetap mendapat 409.</div></div>
+            </article>
+
+            <article class="phase" data-priority="P0">
+              <div class="phase-top"><div><span class="badge risk">Phase 3 - foreground refresh</span><h3>Tambahkan refresh status pembayaran terautentikasi</h3></div><strong>P0</strong></div>
+              <p class="small">Tambahkan <code>POST /api/v1/payments/{id}/refresh</code>. Endpoint memeriksa ownership, menerapkan cooldown, mengambil status resmi Midtrans, menjalankan state transition idempoten, lalu mengembalikan status order terbaru.</p>
+              <div class="phase-grid"><div class="phase-cell"><strong>Primary path</strong>Webhook tetap jalur utama dan tercepat.</div><div class="phase-cell"><strong>Fallback</strong>Refresh foreground untuk user yang kembali dari Snap atau menunggu Core API.</div><div class="phase-cell"><strong>Exit criteria</strong>User dapat menyinkronkan status tanpa menunggu worker satu menit.</div></div>
+              <details><summary>Guardrail endpoint refresh</summary><div><ul><li>Hanya role <code>CUSTOMER</code> dan order miliknya.</li><li>Tidak menerima amount, status, atau provider transaction dari client.</li><li>Rate/cooldown per order agar polling frontend tidak membanjiri Midtrans.</li><li>Terminal order tidak memanggil provider lagi.</li></ul></div></details>
+            </article>
+
+            <article class="phase" data-priority="P0">
+              <div class="phase-top"><div><span class="badge risk">Phase 4 - premium completion</span><h3>Pastikan PAID dan entitlement selesai dalam satu backend flow</h3></div><strong>P0</strong></div>
+              <p class="small">Pertahankan aktivasi subscription dan entitlement pada transaksi state transition yang idempoten. Frontend hanya redirect setelah status backend <code>PAID</code>, kemudian membaca <code>GET /api/v1/users/current/membership</code>.</p>
+              <div class="phase-grid"><div class="phase-cell"><strong>Snap</strong>Finish callback diarahkan ke <code>/premium?payment=return</code>.</div><div class="phase-cell"><strong>Core API</strong>Frontend berpindah route setelah refresh/poll menghasilkan PAID.</div><div class="phase-cell"><strong>Exit criteria</strong>Halaman Premium langsung membaca entitlement aktif atau renewal terjadwal.</div></div>
+            </article>
+
+            <article class="phase" data-priority="P1">
+              <div class="phase-top"><div><span class="badge warn">Phase 5 - diagnostics</span><h3>Tambahkan observability yang aman</h3></div><strong>P1</strong></div>
+              <p class="small">Log terstruktur memuat order ID, payment method, flow, failure category, HTTP status, provider status code, dan request ID. Tidak menambah penyimpanan payload provider.</p>
+              <div class="phase-grid"><div class="phase-cell"><strong>API contract</strong>Tetap gunakan 502 <code>PAYMENT_PROVIDER_ERROR</code> untuk kompatibilitas frontend.</div><div class="phase-cell"><strong>Internal detail</strong>Bedakan rejected, unavailable, malformed, not-found-after-retry.</div><div class="phase-cell"><strong>Exit criteria</strong>On-call dapat menentukan sebab tanpa mengakses response sensitif.</div></div>
+            </article>
+
+            <article class="phase" data-priority="P1">
+              <div class="phase-top"><div><span class="badge warn">Phase 6 - automated verification</span><h3>Tutup failure matrix, completion, dan race condition</h3></div><strong>P1</strong></div>
+              <p class="small">Perluas fake Midtrans agar dapat mengembalikan HTTP 200 + semantic 404, deterministic rejection, duplicate order, timeout dengan recovered status, dan malformed success.</p>
+              <div class="phase-grid"><div class="phase-cell"><strong>Focused suites</strong><code>MidtransCoreApiIntegrationTests</code> dan <code>MidtransCheckoutIntegrationTests</code>.</div><div class="phase-cell"><strong>Completion proof</strong>PAID mengaktifkan membership sekali dan refresh terminal tidak memanggil provider lagi.</div><div class="phase-cell"><strong>Exit criteria</strong>Seluruh matrix lulus dan tidak ada duplicate transaction/entitlement.</div></div>
+            </article>
+
+            <article class="phase" data-priority="P2">
+              <div class="phase-top"><div><span class="badge info">Phase 7 - staging infrastructure</span><h3>Publikasikan webhook dan finish redirect</h3></div><strong>P2</strong></div>
+              <p class="small">Reverse proxy atau backend subdomain harus membuat endpoint webhook dapat diakses Midtrans melalui HTTPS. URL dashboard dan environment backend harus sama.</p>
+              <div class="phase-grid"><div class="phase-cell"><strong>Required URL</strong><code>POST /api/v1/payments/webhooks/midtrans</code> harus menghasilkan HTTP 200 untuk payload tidak terverifikasi.</div><div class="phase-cell"><strong>Environment</strong><code>MIDTRANS_NOTIFICATION_URL</code> dan <code>MIDTRANS_FINISH_REDIRECT_URL</code>.</div><div class="phase-cell"><strong>Exit criteria</strong>Midtrans Test Notification lulus dan return button membuka halaman Premium.</div></div>
+            </article>
+
+            <article class="phase" data-priority="P2">
+              <div class="phase-top"><div><span class="badge info">Phase 8 - sandbox rollout</span><h3>Aktifkan kanal satu per satu</h3></div><strong>P2</strong></div>
+              <p class="small">Mulai QRIS, lanjut BCA VA, BNI VA, BRI VA, GoPay, lalu ShopeePay. Setiap kanal harus melewati create, replay, payment, webhook/status reconciliation, expiry, dan retry.</p>
+              <div class="phase-grid"><div class="phase-cell"><strong>Dependency</strong>Merchant Sandbox channel aktif dan callback HTTPS tersedia.</div><div class="phase-cell"><strong>Rollout</strong>Tambahkan satu kode ke <code>MIDTRANS_CORE_PAYMENT_METHODS</code> per gate.</div><div class="phase-cell"><strong>Exit criteria</strong>Bukti E2E sampai halaman Premium dan rollback per kanal terdokumentasi.</div></div>
+            </article>
+          </div>
+        </section>
+
+        <section id="contracts">
+          <div class="section-head"><span class="badge ok">Compatibility</span><h2>Kontrak, data, dan boundary</h2></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Area</th><th>Decision</th><th>Compatibility</th></tr></thead>
+            <tbody>
+              <tr><td>Checkout API</td><td><code>POST /api/v1/checkout-sessions</code>, request body, dan successful response tidak berubah.</td><td>Frontend tidak perlu perubahan wajib.</td></tr>
+              <tr><td>Payment refresh</td><td>Tambahkan <code>POST /api/v1/payments/{id}/refresh</code> untuk sinkronisasi foreground yang terautentikasi.</td><td>Additive; <code>GET /payments/{id}</code> tetap read-only.</td></tr>
+              <tr><td>Error API</td><td>Pertahankan HTTP 502 <code>PAYMENT_PROVIDER_ERROR</code>; perjelas internal category melalui log, bukan raw provider message.</td><td>Error handling frontend saat ini tetap valid.</td></tr>
+              <tr><td>Idempotency</td><td>Same key + same plan/method tetap menunjuk order yang sama. New key hanya untuk pembelian baru.</td><td>Tidak ada duplicate local order.</td></tr>
+              <tr><td>Database</td><td>Tidak ada migration. Gunakan kolom claim, status, revision, dan reconcile yang sudah ada.</td><td>Zero schema rollout.</td></tr>
+              <tr><td>Premium redirect</td><td>Backend mengembalikan authoritative <code>PAID</code>; frontend melakukan route ke <code>/premium</code> dan refetch membership.</td><td>Tidak mempercayai query status dari Midtrans.</td></tr>
+              <tr><td>Snap callback</td><td><code>MIDTRANS_FINISH_REDIRECT_URL</code> diarahkan ke halaman Premium dengan marker return non-authoritative.</td><td>Snap lama tetap dapat digunakan.</td></tr>
+              <tr><td>Secrets and PII</td><td>Tidak log server key, authorization header, email, VA number, QR/action URL, atau raw response.</td><td>Trust boundary tetap ketat.</td></tr>
+              <tr><td>Current stale order</td><td>Biarkan expiry/reconciliation existing menutup order, atau lakukan remediation operasional terkontrol setelah patch.</td><td>Tidak ada penghapusan data otomatis baru.</td></tr>
+            </tbody>
+          </table></div>
+          <div class="callout warn"><strong>Frontend handoff:</strong> UI harus selalu mengikuti <code>paymentFlow</code>. Core API memakai desain daftar dan instruksi milik aplikasi; Snap membuka UI Midtrans. Keduanya berakhir di halaman <code>/premium</code> setelah status backend terverifikasi.</div>
+        </section>
+
+        <section id="tests">
+          <div class="section-head"><span class="badge info">Validation matrix</span><h2>Test yang wajib ditambahkan</h2></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Scenario</th><th>Expected backend behavior</th><th>Proof</th></tr></thead>
+            <tbody>
+              <tr><td>Status HTTP 200 + body 404</td><td>Dianggap not found, bukan recovered charge.</td><td>Integration test provider fake.</td></tr>
+              <tr><td>Charge rejected + status not found</td><td>Kembalikan sanitized provider rejection; claim dilepas.</td><td>Immediate same-key retry test.</td></tr>
+              <tr><td>Transport timeout + status found</td><td>Recover transaction yang sama tanpa POST charge kedua.</td><td>Call count assertion.</td></tr>
+              <tr><td>Duplicate order + status found</td><td>Recover presentation dari transaction status.</td><td>Stable order ID assertion.</td></tr>
+              <tr><td>Malformed successful body</td><td>502, no presentation persisted, claim released.</td><td>Repository state assertion.</td></tr>
+              <tr><td>Concurrent retry</td><td>Satu provider call; request lain 409 sampai claim selesai.</td><td>Latch/concurrency test.</td></tr>
+              <tr><td>Refresh ownership</td><td>User lain mendapat 404; owner dapat refresh; terminal status tidak memanggil provider.</td><td>Endpoint authorization test.</td></tr>
+              <tr><td>Paid completion</td><td>Refresh/webhook PAID membuat tepat satu subscription dan entitlement.</td><td>Database integration assertion.</td></tr>
+              <tr><td>Return before webhook</td><td>Halaman Premium dapat refresh status, menunggu netral, lalu membaca membership.</td><td>Backend contract + frontend handoff test.</td></tr>
+              <tr><td>Logging safety</td><td>Safe code tersedia; secret dan payment presentation tidak bocor.</td><td>Log capture assertion.</td></tr>
+              <tr><td>BCA Sandbox E2E</td><td>VA tersimpan, replay identik, settlement mengaktifkan entitlement sekali, user tiba di halaman Premium.</td><td>Manual staging evidence.</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section id="rollout">
+          <div class="section-head"><span class="badge warn">Operations</span><h2>Rollout dan rollback</h2></div>
+          <div class="cards">
+            <div class="card"><h3>Pre-deploy</h3><ul class="small"><li>Batasi Core API ke QRIS atau kanal yang sudah terbukti.</li><li>Publikasikan webhook staging melalui reverse proxy/backend subdomain.</li><li>Set finish redirect ke halaman Premium.</li></ul></div>
+            <div class="card"><h3>Deploy</h3><ul class="small"><li>Rilis API dan worker dari image yang sama.</li><li>Smoke test payment methods, refresh status, dan satu Snap fallback.</li><li>Verifikasi same-key retry, webhook, serta membership activation.</li></ul></div>
+            <div class="card"><h3>Expand</h3><ul class="small"><li>Aktifkan BCA VA setelah Sandbox E2E lulus sampai halaman Premium.</li><li>Tunggu observation window sebelum kanal berikutnya.</li><li>Monitor provider rejection, order tanpa presentation, dan activation delay.</li></ul></div>
+            <div class="card"><h3>Rollback</h3><ul class="small"><li>Hapus kanal bermasalah dari <code>MIDTRANS_CORE_PAYMENT_METHODS</code>.</li><li>Jika perlu hapus dari allowlist agar tidak dapat dipilih.</li><li>Jangan rollback migration atau menghapus order/presentation.</li></ul></div>
+          </div>
+          <div class="callout risk"><strong>Stop condition:</strong> hentikan rollout kanal jika ada duplicate charge, mismatch amount/order, secret leakage, entitlement ganda, atau order tanpa presentation meningkat setelah deploy.</div>
+        </section>
+
+        <section id="acceptance">
+          <div class="section-head"><span class="badge ok">Acceptance criteria</span><h2>Definisi selesai</h2></div>
+          <div class="checklist">
+            <div class="check"><span>Core API menampilkan daftar dan instruksi pembayaran melalui kontrak backend, tanpa bergantung pada UI Snap.</span></div>
+            <div class="check"><span>HTTP 200 dengan provider <code>status_code=404</code> tidak pernah dianggap sebagai recovered transaction.</span></div>
+            <div class="check"><span>Retry same-key setelah provider failure dapat langsung berjalan tanpa duplicate charge.</span></div>
+            <div class="check"><span>Webhook staging lulus Midtrans Test Notification dan tidak membutuhkan login/CSRF.</span></div>
+            <div class="check"><span>Refresh status hanya dapat dilakukan pemilik order dan tidak membanjiri provider.</span></div>
+            <div class="check"><span>Status PAID menghasilkan tepat satu entitlement, termasuk ketika webhook dan refresh tiba hampir bersamaan.</span></div>
+            <div class="check"><span>Snap return dan Core API completion sama-sama berakhir di halaman <code>/premium</code> setelah verifikasi backend.</span></div>
+            <div class="check"><span>Halaman Premium membaca membership aktif atau renewal terjadwal dari backend, bukan dari parameter redirect.</span></div>
+          </div>
+        </section>
+
+        <section id="risks">
+          <div class="section-head"><span class="badge risk">Risks and non-goals</span><h2>Batas perubahan</h2></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Type</th><th>Item</th><th>Handling</th></tr></thead>
+            <tbody>
+              <tr><td>Risk</td><td>Retry terlalu agresif dapat membuat provider call berulang.</td><td>Hanya release claim pada attempt selesai; idempotency dan stable provider order ID tetap wajib.</td></tr>
+              <tr><td>Risk</td><td>Provider status 404 dapat sementara setelah timeout.</td><td>Jangan membuat order ID baru; same-key retry tetap memakai order ID lama.</td></tr>
+              <tr><td>Risk</td><td>Fallback ke Snap tidak ditangani UI.</td><td>Validasi capability-driven frontend sebelum containment config.</td></tr>
+              <tr><td>Risk</td><td>User kembali dari Midtrans sebelum webhook selesai.</td><td>Halaman Premium menampilkan verifying state dan memanggil refresh endpoint dengan batas waktu.</td></tr>
+              <tr><td>Risk</td><td>Polling foreground membebani Midtrans.</td><td>Cooldown backend per order; terminal status tidak melakukan provider call.</td></tr>
+              <tr><td>Non-goal</td><td>Mengganti Midtrans, mengubah harga, entitlement, atau renewal timeline.</td><td>Di luar scope.</td></tr>
+              <tr><td>Non-goal</td><td>Menyimpan raw provider response atau payment credentials.</td><td>Dilarang oleh desain plan.</td></tr>
+              <tr><td>Deferred</td><td>Tabel persistent provider attempt/audit.</td><td>Evaluasi hanya jika structured logs tidak cukup.</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section id="checklist">
+          <div class="section-head"><span class="badge ok">Execution source of truth</span><h2>Checklist implementasi</h2><p>Status tersimpan lokal di browser dan tidak mengubah repository.</p></div>
+          <div class="progress" aria-label="Progress"><div id="progressBar"></div></div>
+          <div class="small" id="progressText">0 dari 16 selesai</div>
+          <div class="checklist" id="executionChecklist">
+            <label class="check"><input type="checkbox"><span>Containment configuration disepakati dan diverifikasi dengan frontend.</span></label>
+            <label class="check"><input type="checkbox"><span>Response classifier Midtrans membedakan semantic success, not found, rejected, duplicate, dan ambiguous failure.</span></label>
+            <label class="check"><input type="checkbox"><span>Status HTTP 200 dengan provider code 404 tidak diteruskan ke adapter charge.</span></label>
+            <label class="check"><input type="checkbox"><span>Recovery lookup hanya berjalan pada timeout/disconnect atau duplicate order.</span></label>
+            <label class="check"><input type="checkbox"><span>Compare-and-release checkout claim ditambahkan dan aman terhadap concurrency.</span></label>
+            <label class="check"><input type="checkbox"><span>Endpoint refresh status terautentikasi, ownership-safe, dan memiliki cooldown.</span></label>
+            <label class="check"><input type="checkbox"><span>PAID dari webhook/refresh membuat entitlement tepat satu kali.</span></label>
+            <label class="check"><input type="checkbox"><span>Finish redirect staging mengarah ke <code>/premium?payment=return</code>.</span></label>
+            <label class="check"><input type="checkbox"><span>Webhook staging dapat menerima POST publik dan Midtrans Test Notification lulus.</span></label>
+            <label class="check"><input type="checkbox"><span>Public checkout dan error contract tetap backward compatible.</span></label>
+            <label class="check"><input type="checkbox"><span>Structured log menyimpan safe provider diagnostic tanpa secret/PII.</span></label>
+            <label class="check"><input type="checkbox"><span>Focused Core API dan checkout integration tests lulus.</span></label>
+            <label class="check"><input type="checkbox"><span>Full verification Compose suite lulus pada database bersih.</span></label>
+            <label class="check"><input type="checkbox"><span>BCA VA Sandbox E2E lulus: create, replay, settlement, expiry, retry, dan redirect Premium.</span></label>
+            <label class="check"><input type="checkbox"><span>API dan worker memakai image serta konfigurasi merchant yang sama.</span></label>
+            <label class="check"><input type="checkbox"><span>Checkpoint final dan frontend handoff diperbarui.</span></label>
+          </div>
+        </section>
+
+        <section id="open">
+          <div class="section-head"><span class="badge warn">Material decisions</span><h2>Keputusan dan gate rollout</h2></div>
+          <div class="callout warn"><strong>Containment channel:</strong> rekomendasi default adalah <code>MIDTRANS_CORE_PAYMENT_METHODS=QRIS</code>, sementara BCA/BNI/BRI/GoPay/ShopeePay kembali ke Snap. Jika frontend belum mendukung fallback flow dinamis, kanal tersebut sementara dihapus dari allowlist.</div>
+          <div class="callout"><strong>Completion route:</strong> rekomendasi default <code>MIDTRANS_FINISH_REDIRECT_URL=https://staging.pastisiap.my.id/premium?payment=return</code>. Order ID tetap dipulihkan dari state frontend yang tersimpan, lalu status diverifikasi ke backend.</div>
+          <div class="callout warn"><strong>Webhook host:</strong> route <code>staging.pastisiap.my.id/api/*</code> terverifikasi masih 404 dan <code>api-staging.pastisiap.my.id</code> belum resolve. Buat DNS/reverse proxy terlebih dahulu, baru isi dashboard Midtrans dan <code>MIDTRANS_NOTIFICATION_URL</code> dengan URL yang sama.</div>
+          <p class="small" style="margin-top:12px">Asumsi plan: tidak ada kebutuhan mengubah schema; user memakai idempotency key yang sama untuk pembelian yang sama; visual payment method dan verifying state dikerjakan frontend berdasarkan kontrak ini.</p>
+        </section>
+      </main>
+    </div>
+    <div class="footer">PB-PAY-04 - Midtrans Core API payment completion and recovery plan - Pasti Bisa</div>
+  </div>
+
+  <script>
+    (() => {
+      const filterButtons = [...document.querySelectorAll('[data-filter]')];
+      const phases = [...document.querySelectorAll('.phase[data-priority]')];
+      filterButtons.forEach(button => button.addEventListener('click', () => {
+        filterButtons.forEach(item => item.classList.remove('active'));
+        button.classList.add('active');
+        const filter = button.dataset.filter;
+        phases.forEach(phase => phase.hidden = filter !== 'ALL' && phase.dataset.priority !== filter);
+      }));
+
+      const storageKey = 'pb-pay-04-checklist';
+      const checks = [...document.querySelectorAll('#executionChecklist input[type="checkbox"]')];
+      const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      checks.forEach((check, index) => {
+        check.checked = Boolean(saved[index]);
+        check.closest('.check').classList.toggle('done', check.checked);
+      });
+      const update = () => {
+        const state = checks.map(check => check.checked);
+        localStorage.setItem(storageKey, JSON.stringify(state));
+        const done = state.filter(Boolean).length;
+        document.getElementById('progressBar').style.width = `${Math.round(done / checks.length * 100)}%`;
+        document.getElementById('progressText').textContent = `${done} dari ${checks.length} selesai`;
+        checks.forEach(check => check.closest('.check').classList.toggle('done', check.checked));
+      };
+      checks.forEach(check => check.addEventListener('change', update));
+      update();
+    })();
+  </script>
+</body>
+</html>

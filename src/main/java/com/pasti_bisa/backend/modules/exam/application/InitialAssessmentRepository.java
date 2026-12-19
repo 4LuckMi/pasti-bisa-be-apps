@@ -11,12 +11,15 @@ public interface InitialAssessmentRepository {
     AssessmentVersion publish(UUID id,long expectedRevision);
     AssessmentVersion version(UUID id);
     List<AssessmentVersion> versions();
-    ActiveAssessment active();
-    AssessmentStatus status(String email);
-    boolean completed(UUID userId);
+    ActiveAssessment active(UUID examTypeId);
+    default ActiveAssessment active(){return active(null);}
+    AssessmentStatus status(String email,UUID examTypeId);
+    default AssessmentStatus status(String email){return status(email,null);}
+    boolean completed(UUID userId,UUID trackId);
     List<FixedItem> items(UUID assessmentVersionId);
     void attachAttempt(UUID attemptId,UUID assessmentVersionId);
+    boolean attemptUsesTrack(UUID attemptId,UUID trackId);
     PageResponse<AssessmentQuestionCandidate> candidates(AssessmentQuestionQuery query);
-    record ActiveAssessment(UUID id,Blueprint blueprint,String title) {}
+    record ActiveAssessment(UUID id,UUID trackId,Blueprint blueprint,String title) {}
     record FixedItem(UUID sectionId,PoolItem item) {}
 }
