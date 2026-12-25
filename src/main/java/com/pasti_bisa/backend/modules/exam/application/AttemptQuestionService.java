@@ -35,6 +35,6 @@ public class AttemptQuestionService {
                 selected == null ? null : selected.toString(), question.flagged(), question.revision(), correct,
                 question.finalized() ? question.explanation() : null,question.scope(),images.stream()
                 .filter(image->question.finalized()||!image.target().equals("EXPLANATION"))
-                .map(image->new QuestionImageResponse(image.id(),image.target(),image.optionCode(),image.position(),"/api/v1/users/current/attempts/"+query.attemptId()+"/questions/"+query.position()+"/assets/"+image.id())).toList(),question.answerType(),question.selectedOptionIds().stream().map(UUID::toString).toList());
+                .map(image->new QuestionImageResponse(image.id(),image.target(),image.optionCode(),image.position(),"/api/v1/users/current/attempts/"+query.attemptId()+"/questions/"+query.position()+"/assets/"+image.id())).toList(),question.answerType(),question.selectedOptionIds().stream().map(UUID::toString).toList(),question.responsePayload());
     }
 }

@@ -59,7 +59,8 @@ public class DemoDataSeeder implements ApplicationRunner {
         var p=new MapSqlParameterSource("category",id(category)).addValue("code",category).addValue("type",id(category+":type"))
                 .addValue("subtest",id(category+":subtest")).addValue("topic",id(category+":topic"))
                 .addValue("blueprint",id(category+":blueprint")).addValue("version",id(category+":blueprint-version"))
-                .addValue("section",id(category+":section")).addValue("policy",id("policy"));
+                .addValue("section",id(category+":section")).addValue("policy",id("policy"))
+                .addValue("source",id(category+":source")).addValue("release",id(category+":source-release"));
         jdbc.update("INSERT INTO exam_category(id,code,name) VALUES (:category,:code,:code) ON CONFLICT (code) DO NOTHING",p);
         p.addValue("category",jdbc.queryForObject("SELECT id FROM exam_category WHERE code=:code",p,UUID.class));
         jdbc.update("INSERT INTO exam_type(id,category_id,code,name) VALUES (:type,:category,'DEMO','Tes Numerik Contoh') ON CONFLICT (category_id,code) DO NOTHING",p);
@@ -90,6 +91,33 @@ public class DemoDataSeeder implements ApplicationRunner {
             }
             jdbc.update("UPDATE question_version SET status='PUBLISHED' WHERE id=:version",item);
         }
+        jdbc.update("""
+                INSERT INTO question_set(id,exam_type_id,code,source_year,title,usage_scope)
+                VALUES(:source,:type,'DEMO_SOURCE_'||:code,2026,'Sumber Contoh '||:code,'BOTH')
+                ON CONFLICT(id) DO NOTHING
+                """,p);
+        jdbc.update("""
+                INSERT INTO question_set_item(question_set_id,question_id,exam_type_id,subtest_id,source_item_code)
+                SELECT :source,q.id,:type,:subtest,q.code FROM question q
+                WHERE q.id IN (SELECT id FROM question WHERE code LIKE 'DEMO-'||:code||'-%')
+                ON CONFLICT(question_set_id,question_id) DO NOTHING
+                """,p);
+        jdbc.update("""
+                INSERT INTO question_set_release(id,question_set_id,release_number,status,usage_scope,selection,requested_count,excluded_count,revision,decision_reason)
+                VALUES(:release,:source,1,'DRAFT','BOTH','{"mode":"DEMO_SEED"}',12,0,0,'Demo content approval')
+                ON CONFLICT(id) DO NOTHING
+                """,p);
+        jdbc.update("""
+                INSERT INTO question_set_release_item(release_id,question_set_id,position,question_id,question_version_id,
+                    subtest_id,topic_id,source_item_code,difficulty,answer_type)
+                SELECT :release,:source,row_number() OVER (ORDER BY i.source_item_code),i.question_id,pool.version_id,
+                    pool.subtest_id,pool.topic_id,i.source_item_code,pool.difficulty,pool.answer_type
+                FROM question_set_item i JOIN published_question_pool pool ON pool.question_id=i.question_id
+                WHERE i.question_set_id=:source AND EXISTS(SELECT 1 FROM question_set_release r WHERE r.id=:release AND r.status='DRAFT')
+                ON CONFLICT(release_id,question_id) DO NOTHING
+                """,p);
+        jdbc.update("UPDATE question_set_release SET status='SUBMITTED',revision=revision+1,submitted_at=now() WHERE id=:release AND status='DRAFT'",p);
+        jdbc.update("UPDATE question_set_release SET status='APPROVED',revision=revision+1,approved_at=now() WHERE id=:release AND status='SUBMITTED'",p);
         if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM blueprint WHERE id=:blueprint)",p,Boolean.class))) {
             jdbc.update("INSERT INTO blueprint(id,exam_type_id,code,title,demo) VALUES (:blueprint,:type,'DEMO_TRYOUT','Tryout '||:code||' - Contoh',true)",p);
             jdbc.update("""

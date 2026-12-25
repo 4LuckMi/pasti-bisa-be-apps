@@ -42,8 +42,9 @@ public final class WorkbookDtos {
     public record SaveWorkbookCandidates(@NotEmpty @Size(max=100) List<@NotNull UUID> candidateIds,@NotBlank @Size(max=500) String reason){}
     public record WorkbookWork(UUID id,String path,UUID sourceId,UUID examTypeId,int year,String title,List<SheetMapping> mappings){}
     public record ParsedSheet(String name,int index,List<ParsedRow> rows){}
-    public record ParsedRow(int row,String code,UUID topicId,String difficulty,QuestionContent content,List<String> errors,List<ParsedImage> images){
-        public ParsedRow(int row,String code,UUID topicId,String difficulty,QuestionContent content,List<String> errors){this(row,code,topicId,difficulty,content,errors,List.of());}
+    public record ParsedRow(int row,String code,UUID topicId,String topicCode,String difficulty,QuestionContent content,List<String> errors,List<ParsedImage> images){
+        public ParsedRow(int row,String code,UUID topicId,String difficulty,QuestionContent content,List<String> errors,List<ParsedImage> images){this(row,code,topicId,null,difficulty,content,errors,images);}
+        public ParsedRow(int row,String code,UUID topicId,String difficulty,QuestionContent content,List<String> errors){this(row,code,topicId,null,difficulty,content,errors,List.of());}
     }
     public record ParsedImage(UUID id,byte[] bytes,String mime){@Override public String toString(){return "ParsedImage[id="+id+",mime="+mime+"]";}}
     public record KeyRefreshReport(UUID batchId,int updated,int unchanged,int skippedSaved,int skippedEdited){}

@@ -15,12 +15,16 @@ public final class ExamDtos {
     private ExamDtos() {}
     public record StartTryoutRequest(@NotNull UUID tryoutId) {}
     public record StartPracticeRequest(@NotNull UUID topicId, @Min(1) @Max(50) int questionCount) {}
-    public record AnswerRequest(UUID selectedOptionId, Boolean flagged, @NotNull @Min(0) Integer expectedRevision,@jakarta.validation.constraints.Size(max=5) List<@NotNull UUID> selectedOptionIds) {
+    public record AnswerRequest(UUID selectedOptionId, Boolean flagged, @NotNull @Min(0) Integer expectedRevision,@jakarta.validation.constraints.Size(max=5) List<@NotNull UUID> selectedOptionIds,
+            @Schema(type="object",implementation=Object.class) JsonNode response) {
         public AnswerRequest { if(flagged==null) flagged=false; }
-        public AnswerRequest(UUID selectedOptionId,Boolean flagged,Integer expectedRevision){this(selectedOptionId,flagged,expectedRevision,null);}
+        public AnswerRequest(UUID selectedOptionId,Boolean flagged,Integer expectedRevision){this(selectedOptionId,flagged,expectedRevision,null,null);}
+        public AnswerRequest(UUID selectedOptionId,Boolean flagged,Integer expectedRevision,List<UUID> selectedOptionIds){this(selectedOptionId,flagged,expectedRevision,selectedOptionIds,null);}
     }
     public record FinalizeRequest(Boolean abandon) {}
-    public record AnswerResponse(int position, UUID selectedOptionId, boolean flagged, int revision, Instant receivedAt,List<UUID> selectedOptionIds) {}
+    public record AnswerResponse(int position, UUID selectedOptionId, boolean flagged, int revision, Instant receivedAt,List<UUID> selectedOptionIds,JsonNode response) {
+        public AnswerResponse(int position,UUID selectedOptionId,boolean flagged,int revision,Instant receivedAt,List<UUID> selectedOptionIds){this(position,selectedOptionId,flagged,revision,receivedAt,selectedOptionIds,null);}
+    }
     public record Navigation(int position, boolean answered, boolean flagged, int revision) {}
     public record IntegrityPolicy(int violationCount, int maximumViolations) {}
     public record IntegrityEventRequest(@NotNull UUID eventId,

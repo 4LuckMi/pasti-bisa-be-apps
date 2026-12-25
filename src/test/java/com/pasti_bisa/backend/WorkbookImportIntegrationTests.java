@@ -60,7 +60,21 @@ class WorkbookImportIntegrationTests {
             out.write(bytes);out.write(("\r\n--"+boundary+"--\r\n").getBytes());return json.readTree(request("POST","/staff/workbook-imports",out.toByteArray(),"multipart/form-data; boundary="+boundary,expected).body());
         }
     }
-    private UUID source(Browser staff)throws Exception{return UUID.fromString(staff.send("POST","/staff/question-sets",Map.of("examTypeId",DemoDataSeeder.id("UTBK:type"),"code","WB_"+UUID.randomUUID().toString().toUpperCase(Locale.ROOT),"usageScope","BOTH","sourceYear",2025,"title","UTBK workbook 2025","reason",REASON),201).get("id").asString());}
+    private UUID source(Browser staff)throws Exception{return source(staff,DemoDataSeeder.id("UTBK:type"),"BOTH","UTBK workbook 2025");}
+    private UUID source(Browser staff,UUID examType,String usageScope)throws Exception{return source(staff,examType,usageScope,"Workbook source 2025");}
+    private UUID source(Browser staff,UUID examType,String usageScope,String title)throws Exception{return UUID.fromString(staff.send("POST","/staff/question-sets",Map.of("examTypeId",examType,"code","WB_"+UUID.randomUUID().toString().toUpperCase(Locale.ROOT),"usageScope",usageScope,"sourceYear",2025,"title",title,"reason",REASON),201).get("id").asString());}
+    private String approveSource(Browser staff,Browser admin,UUID source)throws Exception{
+        var draft=staff.send("POST","/staff/question-sets/"+source+"/releases",Map.of("questionIds",List.of(),"reason",REASON),201);
+        String release=draft.get("id").asString();
+        staff.send("POST","/staff/question-sets/"+source+"/releases/"+release+"/submit",Map.of("expectedRevision",draft.get("revision").asLong(),"reason",REASON),200);
+        admin.send("POST","/admin/question-set-releases/"+release+"/approve",Map.of("expectedRevision",1,"reason",REASON),200);return release;
+    }
+    private String approveSource(Browser staff,UUID source)throws Exception{return approveSource(staff,new Browser().register("PLATFORM_ADMIN"),source);}
+    private UUID approveQuestions(Browser staff,UUID examType,String usageScope,List<String> questions)throws Exception{
+        UUID source=source(staff,examType,usageScope);int position=1;
+        for(String question:questions)staff.send("POST","/staff/question-sets/"+source+"/items",Map.of("questionId",question,"sourceItemCode","APPROVED_Q"+position++,"reason",REASON),200);
+        approveSource(staff,source);return source;
+    }
     private List<Map<String,Object>> mapping(UUID subtest){return List.of(Map.of("sheetName","NUMERIK","subtestId",subtest));}
     private byte[] workbook(List<String> names,String firstText,boolean formula)throws Exception{
         try(var workbook=new XSSFWorkbook();var out=new ByteArrayOutputStream()){
@@ -138,7 +152,7 @@ class WorkbookImportIntegrationTests {
     }
 
     @Test void studentStartsFromReviewedUploadWithoutTopicAndKeepsSnapshot()throws Exception{
-        var staff=new Browser().register("QUESTION_STAFF");UUID source=source(staff);
+        var staff=new Browser().register("QUESTION_STAFF");var admin=new Browser().register("PLATFORM_ADMIN");UUID source=source(staff);
         String batch=staff.upload(source,mapping(DemoDataSeeder.id("UTBK:subtest")),workbook(List.of("NUMERIK"),"Real uploaded source question",false),202).get("id").asString();drain();
         var student=new Browser().register(null);String catalog="/catalog/question-sets/"+source;
         student.send("GET",catalog+"?mode=PRACTICE",null,404);
@@ -147,6 +161,7 @@ class WorkbookImportIntegrationTests {
         student.send("GET",catalog+"?mode=PRACTICE",null,404);
         var masters=new ArrayList<String>();
         for(var item:saved){String master=item.get("id").asString();masters.add(master);staff.send("POST","/staff/questions/"+master+"/publish",Map.of(),200);}
+        approveSource(staff,admin,source);
         var detail=student.send("GET",catalog+"?mode=PRACTICE",null,200);
         assertThat(detail.get("source").get("questionCount").asInt()).isEqualTo(6);
         var page=student.send("GET","/catalog/question-sets?mode=PRACTICE&search=UTBK%20workbook",null,200);
@@ -194,6 +209,7 @@ class WorkbookImportIntegrationTests {
         var candidate=staff.send("GET","/staff/workbook-imports/"+batch+"/candidates",null,200).get("items").get(0);
         var saved=staff.send("POST","/staff/workbook-imports/"+batch+"/save",Map.of("candidateIds",List.of(candidate.get("id").asString()),"reason",REASON),200).get(0);
         String master=saved.get("id").asString();staff.send("POST","/staff/questions/"+master+"/publish",Map.of(),200);
+        approveSource(staff,jdbc.queryForObject("SELECT question_set_id FROM import_batch WHERE id=?",UUID.class,UUID.fromString(batch)));
         var student=new Browser().register(null);var session=exams.startPractice(student.email,UUID.randomUUID().toString(),new com.pasti_bisa.backend.modules.exam.application.dto.ExamDtos.StartPracticeRequest(scope.topic(),1));
         String snapshot="/users/current/attempts/"+session.attemptId()+"/questions/1";
         var beforeSnapshot=student.send("GET",snapshot,null,200);
@@ -274,6 +290,7 @@ class WorkbookImportIntegrationTests {
         var content=Map.of("stemText","Choose all correct options","options",options,"explanation","B, C and D are correct","shuffleAllowed",false,"answerType","MULTIPLE_CHOICE");
         String master=staff.send("POST","/staff/questions",Map.of("subtestId",scope.subtest(),"topicId",scope.topic(),"sourceTitle","Multi source","sourceYear",2026,"usageScope","PRACTICE","content",content),201).get("id").asString();
         staff.send("POST","/staff/questions/"+master+"/publish",null,200);
+        approveQuestions(staff,scope.type(),"PRACTICE",List.of(master));
         assertThat(jdbc.queryForObject("SELECT weighted_ready FROM published_question_pool WHERE question_id=?",Boolean.class,UUID.fromString(master))).isFalse();
         for(var selectedCodes:List.of(List.of("D","B","C"),List.of("B","C"),List.of("A","B","C","D"),List.<String>of())){
             var student=new Browser().register(null);var session=exams.startPractice(student.email,UUID.randomUUID().toString(),new com.pasti_bisa.backend.modules.exam.application.dto.ExamDtos.StartPracticeRequest(scope.topic(),1));
@@ -349,6 +366,7 @@ class WorkbookImportIntegrationTests {
         staff.request("GET","/staff/assets/"+images.get(0).get("fileId").asString(),null,null,200);student.request("GET","/staff/assets/"+images.get(0).get("fileId").asString(),null,null,403);
         var saved=staff.send("POST","/staff/workbook-imports/"+batch+"/save",Map.of("candidateIds",candidateIds(staff,batch),"reason",REASON),200);String question=saved.get(0).get("id").asString();
         assertThat(saved.get(0).get("content").get("images").size()).isEqualTo(3);staff.send("POST","/staff/questions/"+question+"/publish",null,200);
+        approveSource(staff,jdbc.queryForObject("SELECT question_set_id FROM import_batch WHERE id=?",UUID.class,UUID.fromString(batch)));
         var session=exams.startPractice(student.email,UUID.randomUUID().toString(),new com.pasti_bisa.backend.modules.exam.application.dto.ExamDtos.StartPracticeRequest(scope.topic(),1));
         String path="/users/current/attempts/"+session.attemptId()+"/questions/1";var response=student.send("GET",path,null,200);assertThat(response.get("images").size()).isEqualTo(2);
         for(var image:response.get("images")){String url=image.get("url").asString().replace("/api/v1","");student.request("GET",url,null,null,200);stranger.request("GET",url,null,null,404);}
@@ -379,6 +397,7 @@ class WorkbookImportIntegrationTests {
             String id=staff.send("POST","/staff/questions",Map.of("subtestId",subtest,"topicId",topic,"sourceTitle","Revision source","sourceYear",2025,"usageScope",i==4?"TRYOUT":"PRACTICE","content",revisionContent()),201).get("id").asString();
             staff.send("POST","/staff/questions/"+id+"/publish",null,200);ids.add(id);
         }
+        approveQuestions(staff,DemoDataSeeder.id("UTBK:type"),"PRACTICE",ids.subList(0,4));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM published_question_pool p WHERE p.topic_id=? AND question_usage_allowed(p.question_id,'PRACTICE')",Integer.class,topic)).isEqualTo(4);
         var attempt=exams.startPractice(student.email,UUID.randomUUID().toString(),new com.pasti_bisa.backend.modules.exam.application.dto.ExamDtos.StartPracticeRequest(topic,1));
         var snapshot=jdbc.queryForMap("SELECT question_id,question_version_id FROM attempt_item WHERE attempt_id=?",attempt.attemptId());
@@ -464,6 +483,7 @@ class WorkbookImportIntegrationTests {
             var saved=staff.send("POST","/staff/workbook-imports/"+batch+"/save",Map.of("candidateIds",candidateIds(staff,batch),"reason",REASON),200);
             assertThat(saved.size()).isEqualTo(12);
             for(var question:saved)staff.send("POST","/staff/questions/"+question.get("id").asString()+"/publish",null,200);
+            approveSource(staff,admin,source);
             assertThat(staff.send("GET","/staff/question-sets/"+source,null,200).get("publishedCount").asInt()).isEqualTo(12);
             assertThat(staff.send("GET","/staff/question-sets/"+source+"/items?limit=5",null,200).get("total").asInt()).isEqualTo(12);
             assertThat(staff.send("GET","/staff/workbook-imports?questionSetId="+source,null,200).get("total").asInt()).isEqualTo(1);

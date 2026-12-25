@@ -7,11 +7,25 @@ import com.pasti_bisa.backend.modules.content.application.dto.WorkbookTemplateDt
 import com.pasti_bisa.backend.modules.content.application.dto.WorkbookDtos.TemplateSheet;
 @Service
 public class WorkbookTemplateService {
- private final WorkbookTemplateRepository templates;private final WorkbookParser parser;
- public WorkbookTemplateService(WorkbookTemplateRepository templates,WorkbookParser parser){this.templates=templates;this.parser=parser;}
+ private final WorkbookTemplateRepository templates;private final WorkbookParser parser;private final QuestionPublishingMetrics metrics;
+ public WorkbookTemplateService(WorkbookTemplateRepository templates,WorkbookParser parser,QuestionPublishingMetrics metrics){this.templates=templates;this.parser=parser;this.metrics=metrics;}
  @Transactional public List<TemplateVersion> available(UUID type){return templates.available(type);}
  @Transactional(readOnly=true) public TemplateVersion get(UUID version){return templates.get(version);}
- @Transactional(readOnly=true) public byte[] download(UUID version)throws IOException{
-  var v=templates.get(version);if(!v.headers().equals(WorkbookColumns.HEADERS))throw new com.pasti_bisa.backend.shared.web.BusinessException(409,"UNSUPPORTED_TEMPLATE_VERSION","This server cannot generate this template format");return parser.template(v.sheets().stream().map(s->new TemplateSheet(s.sheetName(),s.subtestId())).toList());
+ @Transactional public byte[] download(UUID version)throws IOException{return download(version,null);}
+ @Transactional public byte[] download(UUID version,TemplateScope scope)throws IOException{
+  var v=templates.get(version);metrics.record("workbook_template_download",java.util.Map.of("schemaVersion",String.valueOf(v.schemaVersion()),"examTypeId",v.examTypeId().toString()));
+  if(v.schemaVersion()==1)metrics.record("legacy_template_download",java.util.Map.of("examTypeId",v.examTypeId().toString()));
+  if(v.schemaVersion()==2&&v.headers().equals(WorkbookColumns.V2_HEADERS)){
+   var definition=templates.definitionV2(version);Integer year=null;String title=null,usage=null;
+   if(scope!=null){
+    boolean supplied=scope.sourceYear()!=null||scope.sourceTitle()!=null&&!scope.sourceTitle().isBlank()||scope.usageScope()!=null&&!scope.usageScope().isBlank();
+    if(supplied&&(scope.sourceYear()==null||scope.sourceTitle()==null||scope.sourceTitle().isBlank()||scope.usageScope()==null||scope.usageScope().isBlank()))
+     throw new com.pasti_bisa.backend.shared.web.BusinessException(400,"INCOMPLETE_TEMPLATE_SCOPE","Source year, title and usage scope must be supplied together");
+    if(supplied){year=scope.sourceYear();title=scope.sourceTitle().trim();usage=scope.usageScope();}
+   }
+   return parser.templateV2(new WorkbookParser.TemplateWorkbookV2(definition.templateVersionId(),definition.categoryCode(),definition.examTypeCode(),definition.examTypeName(),definition.sheets(),definition.topics(),year,title,usage));
+  }
+  if(v.schemaVersion()==1&&v.headers().equals(WorkbookColumns.HEADERS))return parser.template(v.sheets().stream().map(s->new TemplateSheet(s.sheetName(),s.subtestId())).toList());
+  throw new com.pasti_bisa.backend.shared.web.BusinessException(409,"UNSUPPORTED_TEMPLATE_VERSION","This server cannot generate this template format");
  }
 }

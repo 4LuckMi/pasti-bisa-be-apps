@@ -36,14 +36,36 @@ public class JdbcLeaderboardEventRepository implements LeaderboardEventRepositor
               :registrationStart,:registrationEnd,:attemptStart,:attemptEnd,:publication,'DRAFT')
             """,p);return build(id);
     }
+    @Override public RankingBuild createWeekly(CreateWeeklyChallengeRequest request,Instant now){
+        UUID id=UUID.randomUUID();var p=p("id",id).addValue("code",request.code().trim()).addValue("title",request.title().trim())
+            .addValue("set",request.formSetId())
+            .addValue("registrationStart",request.registrationStart().atOffset(ZoneOffset.UTC)).addValue("registrationEnd",request.registrationEnd().atOffset(ZoneOffset.UTC))
+            .addValue("attemptStart",request.attemptStart().atOffset(ZoneOffset.UTC)).addValue("attemptEnd",request.attemptEnd().atOffset(ZoneOffset.UTC))
+            .addValue("publication",request.publicationAt().atOffset(ZoneOffset.UTC));
+        var form=jdbc.query("""
+            SELECT f.id,v.scoring_policy_id FROM exam_form_set s
+            JOIN exam_form f ON f.form_set_id=s.id AND f.variant_number=1
+            JOIN blueprint_version v ON v.id=s.blueprint_version_id
+            WHERE s.id=:set AND s.status='PUBLISHED' AND s.delivery_mode='BALANCED_VARIANTS'
+              AND f.status IN ('ACTIVE','PUBLISHED')
+            """,p,(r,n)->new Object[]{r.getObject("id",UUID.class),r.getObject("scoring_policy_id",UUID.class)});
+        if(form.isEmpty())throw new BusinessException(409,"CHALLENGE_FORM_SET_INVALID","Weekly challenge requires published balanced variants");
+        p.addValue("form",form.getFirst()[0]).addValue("policy",form.getFirst()[1]);
+        jdbc.update("""
+            INSERT INTO leaderboard_cohort(id,form_id,form_set_id,scoring_policy_id,period_start,period_end,attempt_policy,status,
+              cohort_type,code,title,registration_start,registration_end,attempt_start,attempt_end,publication_at,event_status)
+            VALUES(:id,:form,:set,:policy,:attemptStart,:attemptEnd,'BEST','ACTIVE','WEEKLY_CHALLENGE',:code,:title,
+              :registrationStart,:registrationEnd,:attemptStart,:attemptEnd,:publication,'DRAFT')
+            """,p);return build(id);
+    }
     @Override public RankingBuild open(UUID cohortId,Instant now){
-        int changed=jdbc.update("UPDATE leaderboard_cohort SET event_status='OPEN' WHERE id=:id AND cohort_type='EVENT' AND event_status='DRAFT' AND registration_end>:now",
+        int changed=jdbc.update("UPDATE leaderboard_cohort SET event_status='OPEN' WHERE id=:id AND cohort_type IN ('EVENT','WEEKLY_CHALLENGE') AND event_status='DRAFT' AND registration_end>:now",
                 p("id",cohortId).addValue("now",now.atOffset(ZoneOffset.UTC)));
         if(changed==0)throw new BusinessException(409,"EVENT_CANNOT_OPEN","Event must be draft with a future registration deadline");return build(cohortId);
     }
     @Override public Registration register(String email,UUID cohortId,Instant now){
         UUID user=user(email);var p=p("cohort",cohortId).addValue("user",user).addValue("now",now.atOffset(ZoneOffset.UTC));
-        var event=jdbc.query("SELECT id FROM leaderboard_cohort WHERE id=:cohort AND cohort_type='EVENT' AND event_status='OPEN' AND registration_start<=:now AND registration_end>:now FOR UPDATE",p,(r,n)->r.getObject(1,UUID.class));
+        var event=jdbc.query("SELECT id FROM leaderboard_cohort WHERE id=:cohort AND cohort_type IN ('EVENT','WEEKLY_CHALLENGE') AND event_status='OPEN' AND registration_start<=:now AND registration_end>:now FOR UPDATE",p,(r,n)->r.getObject(1,UUID.class));
         if(event.isEmpty())throw new BusinessException(409,"EVENT_REGISTRATION_CLOSED","The event is not open for registration");
         jdbc.update("INSERT INTO leaderboard_participant(cohort_id,user_id) VALUES(:cohort,:user) ON CONFLICT DO NOTHING",p);
         jdbc.update("UPDATE user_profile SET leaderboard_opt_in=true,consent=consent||jsonb_build_object('leaderboardOptIn',true,'leaderboardUpdatedAt',:now::timestamptz),updated_at=:now WHERE user_id=:user",p);
@@ -56,20 +78,37 @@ public class JdbcLeaderboardEventRepository implements LeaderboardEventRepositor
     @Override public EventAttempt start(String email,UUID cohortId,String key,Instant now){
         UUID user=user(email);var p=p("cohort",cohortId).addValue("user",user).addValue("now",now.atOffset(ZoneOffset.UTC));
         var event=jdbc.query("""
-            SELECT h.form_id,h.attempt_end,f.blueprint_version_id,v.duration_seconds
+            SELECT h.form_id,h.form_set_id,h.cohort_type,h.attempt_end,f.blueprint_version_id,v.duration_seconds
             FROM leaderboard_cohort h JOIN exam_form f ON f.id=h.form_id JOIN blueprint_version v ON v.id=f.blueprint_version_id
-            WHERE h.id=:cohort AND h.cohort_type='EVENT' AND h.event_status='OPEN' AND h.attempt_start<=:now AND h.attempt_end>:now
-              AND f.status IN ('ACTIVE','PUBLISHED') FOR UPDATE OF h
-            """,p,(r,n)->new Object[]{r.getObject("form_id",UUID.class),time(r,"attempt_end"),r.getObject("blueprint_version_id",UUID.class),r.getInt("duration_seconds")});
+            WHERE h.id=:cohort AND h.cohort_type IN ('EVENT','WEEKLY_CHALLENGE') AND h.event_status='OPEN'
+              AND h.attempt_start<=:now AND h.attempt_end>:now AND f.status IN ('ACTIVE','PUBLISHED') FOR UPDATE OF h
+            """,p,(r,n)->new Object[]{r.getObject("form_id",UUID.class),r.getObject("form_set_id",UUID.class),r.getString("cohort_type"),
+                time(r,"attempt_end"),r.getObject("blueprint_version_id",UUID.class),r.getInt("duration_seconds")});
         if(event.isEmpty())throw new BusinessException(409,"EVENT_ATTEMPT_CLOSED","The event is not accepting attempts");
         var registration=registration(cohortId,user);if(registration==null)throw new BusinessException(409,"EVENT_REGISTRATION_REQUIRED","Register for the event before starting");
         if(registration.attemptId()!=null){
-            var existing=jdbc.queryForObject("SELECT status,started_at,deadline_at FROM attempt WHERE id=:id",p("id",registration.attemptId()),(r,n)->new EventAttempt(registration.attemptId(),r.getString("status"),time(r,"started_at"),time(r,"deadline_at")));
+            var existing=jdbc.queryForObject("SELECT status,started_at,deadline_at,form_id FROM attempt WHERE id=:id",p("id",registration.attemptId()),(r,n)->new EventAttempt(registration.attemptId(),r.getString("status"),time(r,"started_at"),time(r,"deadline_at"),r.getObject("form_id",UUID.class)));
             return existing;
         }
         if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM attempt WHERE user_id=:user AND status IN ('IN_PROGRESS','FINALIZING'))",p,Boolean.class)))
             throw new BusinessException(409,"ACTIVE_ATTEMPT_EXISTS","Finish the active learning session before starting this event");
-        Object[] row=event.getFirst();UUID form=(UUID)row[0],version=(UUID)row[2],attempt=UUID.randomUUID();Instant deadline=now.plusSeconds((int)row[3]);if(deadline.isAfter((Instant)row[1]))deadline=(Instant)row[1];
+        Object[] row=event.getFirst();UUID form=(UUID)row[0];
+        if("WEEKLY_CHALLENGE".equals(row[2])){
+            p.addValue("set",row[1]);
+            jdbc.update("""
+                INSERT INTO leaderboard_form_assignment(cohort_id,user_id,form_id)
+                SELECT :cohort,:user,pick.id FROM (
+                  SELECT f.id,row_number() OVER(ORDER BY f.variant_number)-1 AS slot,
+                    count(*) OVER() AS total FROM exam_form f
+                  WHERE f.form_set_id=:set AND f.status IN ('ACTIVE','PUBLISHED')
+                ) pick
+                WHERE pick.slot=mod(abs(hashtextextended(cast(:cohort AS text)||chr(58)||cast(:user AS text),149252)),pick.total)
+                ON CONFLICT(cohort_id,user_id) DO NOTHING
+                """,p);
+            form=jdbc.queryForObject("SELECT form_id FROM leaderboard_form_assignment WHERE cohort_id=:cohort AND user_id=:user",p,UUID.class);
+        }
+        UUID version=jdbc.queryForObject("SELECT blueprint_version_id FROM exam_form WHERE id=:id",p("id",form),UUID.class);
+        UUID attempt=UUID.randomUUID();Instant deadline=now.plusSeconds((int)row[5]);if(deadline.isAfter((Instant)row[3]))deadline=(Instant)row[3];
         p.addValue("attempt",attempt).addValue("form",form).addValue("version",version).addValue("key",key)
             .addValue("hash",ExamService.hash("LEADERBOARD_EVENT:"+cohortId)).addValue("deadline",deadline.atOffset(ZoneOffset.UTC));
         jdbc.update("""
@@ -79,26 +118,28 @@ public class JdbcLeaderboardEventRepository implements LeaderboardEventRepositor
         jdbc.update("""
             INSERT INTO attempt_item(id,attempt_id,question_id,question_version_id,section_id,position,option_order)
             SELECT gen_random_uuid(),:attempt,qv.question_id,item.question_version_id,item.section_id,item.position,
-              (SELECT jsonb_agg(o.option_code ORDER BY
-                CASE WHEN qv.shuffle_allowed THEN random() END,
-                CASE WHEN NOT qv.shuffle_allowed THEN o.original_position END)
-               FROM question_option o WHERE o.question_version_id=item.question_version_id)
+              CASE WHEN jsonb_array_length(item.option_order)>0 THEN item.option_order ELSE coalesce((
+                SELECT jsonb_agg(o.option_code ORDER BY
+                  CASE WHEN qv.shuffle_allowed THEN md5(:form::text||':'||o.option_code) END,
+                  CASE WHEN NOT qv.shuffle_allowed THEN o.original_position END)
+                FROM question_option o WHERE o.question_version_id=item.question_version_id
+              ),'[]'::jsonb) END
             FROM exam_form_item item JOIN question_version qv ON qv.id=item.question_version_id
             WHERE item.form_id=:form ORDER BY item.position
             """,p);
         int items=jdbc.queryForObject("SELECT count(*) FROM attempt_item WHERE attempt_id=:attempt",p,Integer.class);
         if(items==0)throw new BusinessException(409,"EVENT_FORM_EMPTY","The event form has no questions");
         jdbc.update("UPDATE leaderboard_participant SET status='STARTED',attempt_id=:attempt WHERE cohort_id=:cohort AND user_id=:user",p);
-        return new EventAttempt(attempt,"IN_PROGRESS",now,deadline);
+        return new EventAttempt(attempt,"IN_PROGRESS",now,deadline,form);
     }
     @Override public RankingBuild close(UUID cohortId,Instant now){
-        int changed=jdbc.update("UPDATE leaderboard_cohort SET event_status='CLOSED' WHERE id=:id AND cohort_type='EVENT' AND event_status IN ('OPEN','CLOSED') AND attempt_end<=:now",
+        int changed=jdbc.update("UPDATE leaderboard_cohort SET event_status='CLOSED' WHERE id=:id AND cohort_type IN ('EVENT','WEEKLY_CHALLENGE') AND event_status IN ('OPEN','CLOSED') AND attempt_end<=:now",
                 p("id",cohortId).addValue("now",now.atOffset(ZoneOffset.UTC)));
         if(changed==0)throw new BusinessException(409,"EVENT_CANNOT_CLOSE","Event is not open");return build(cohortId);
     }
     @Override public RankingBuild recalculate(UUID cohortId,Instant now){
         var p=p("id",cohortId).addValue("now",now.atOffset(ZoneOffset.UTC));
-        var status=jdbc.query("SELECT event_status FROM leaderboard_cohort WHERE id=:id AND cohort_type='EVENT' FOR UPDATE",p,(r,n)->r.getString(1));
+        var status=jdbc.query("SELECT event_status FROM leaderboard_cohort WHERE id=:id AND cohort_type IN ('EVENT','WEEKLY_CHALLENGE') FOR UPDATE",p,(r,n)->r.getString(1));
         if(status.isEmpty()||!java.util.List.of("CLOSED","REVIEWING").contains(status.getFirst()))throw new BusinessException(409,"EVENT_NOT_READY_FOR_RANKING","Close the event before calculating rankings");
         jdbc.update("UPDATE leaderboard_cohort SET event_status='REVIEWING' WHERE id=:id",p);
         if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM leaderboard_entry WHERE cohort_id=:id)",p,Boolean.class))){

@@ -2,7 +2,7 @@ BEGIN;
 DO $$
 DECLARE actor UUID=gen_random_uuid(); category UUID=gen_random_uuid(); exam UUID=gen_random_uuid();
  sub UUID=gen_random_uuid(); source UUID=gen_random_uuid(); master UUID=gen_random_uuid(); version_id UUID=gen_random_uuid();
- policy UUID=gen_random_uuid(); section UUID=gen_random_uuid(); q UUID; qv UUID; preview BIGINT; stored BIGINT; stale BIGINT;
+ policy UUID=gen_random_uuid(); section UUID=gen_random_uuid(); release UUID=gen_random_uuid(); q UUID; qv UUID; preview BIGINT; stored BIGINT; stale BIGINT;
  i INT; automatic UUID=gen_random_uuid();
 BEGIN
  INSERT INTO app_user(id,email,email_canonical,password_hash,display_name)
@@ -22,6 +22,13 @@ BEGIN
         (gen_random_uuid(),qv,'B','{"text":"B"}',2,false,0);
   UPDATE question_version SET status='PUBLISHED' WHERE id=qv;
  END LOOP;
+ INSERT INTO question_set_release(id,question_set_id,release_number,status,usage_scope,selection,requested_count,excluded_count,revision)
+ VALUES(release,source,1,'DRAFT','BOTH','{"mode":"REGRESSION"}',2,0,0);
+ INSERT INTO question_set_release_item(release_id,question_set_id,position,question_id,question_version_id,subtest_id,source_item_code,difficulty,answer_type)
+ SELECT release,source,row_number() OVER(ORDER BY i.source_item_code),i.question_id,p.version_id,p.subtest_id,i.source_item_code,p.difficulty,p.answer_type
+ FROM question_set_item i JOIN published_question_pool p ON p.question_id=i.question_id WHERE i.question_set_id=source;
+ UPDATE question_set_release SET status='SUBMITTED',revision=1,submitted_at=now() WHERE id=release;
+ UPDATE question_set_release SET status='APPROVED',revision=2,approved_at=now() WHERE id=release;
  INSERT INTO scoring_policy(id,code,version,method,rules,aggregation,scale,rounding,code_hash,status)
  VALUES(policy,policy::text,1,'BINARY','{"correctPoints":1}','SUM',100,'HALF_UP','test','ACTIVE');
  INSERT INTO blueprint(id,exam_type_id,code,title) VALUES(master,exam,master::text,'Admin regression');

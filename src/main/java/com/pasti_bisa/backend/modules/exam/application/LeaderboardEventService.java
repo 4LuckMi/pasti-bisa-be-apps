@@ -12,10 +12,18 @@ public class LeaderboardEventService {
     private final LeaderboardEventRepository repository;private final Clock clock;
     public LeaderboardEventService(LeaderboardEventRepository repository,Clock clock){this.repository=repository;this.clock=clock;}
     @Transactional public RankingBuild create(CreateEventRequest request){
-        if(!request.registrationStart().isBefore(request.registrationEnd())||!request.attemptStart().isBefore(request.attemptEnd())
-                ||request.registrationEnd().isAfter(request.attemptEnd())||request.attemptEnd().isAfter(request.publicationAt()))
-            throw new BusinessException(400,"INVALID_EVENT_WINDOWS","Registration, attempt, and publication windows are invalid");
+        validateWindows(request.registrationStart(),request.registrationEnd(),request.attemptStart(),request.attemptEnd(),request.publicationAt());
         return repository.create(request,clock.instant());
+    }
+    @Transactional public RankingBuild createWeekly(CreateWeeklyChallengeRequest request){
+        validateWindows(request.registrationStart(),request.registrationEnd(),request.attemptStart(),request.attemptEnd(),request.publicationAt());
+        return repository.createWeekly(request,clock.instant());
+    }
+    private static void validateWindows(java.time.Instant registrationStart,java.time.Instant registrationEnd,
+            java.time.Instant attemptStart,java.time.Instant attemptEnd,java.time.Instant publicationAt){
+        if(!registrationStart.isBefore(registrationEnd)||!attemptStart.isBefore(attemptEnd)
+                ||registrationEnd.isAfter(attemptEnd)||attemptEnd.isAfter(publicationAt))
+            throw new BusinessException(400,"INVALID_EVENT_WINDOWS","Registration, attempt, and publication windows are invalid");
     }
     @Transactional public RankingBuild open(UUID id){return repository.open(id,clock.instant());}
     @Transactional public Registration register(String email,UUID cohortId){return repository.register(email,cohortId,clock.instant());}

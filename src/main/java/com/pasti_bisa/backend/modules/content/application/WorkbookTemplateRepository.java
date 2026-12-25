@@ -8,4 +8,6 @@ public interface WorkbookTemplateRepository {
  WorkbookMetadata resolve(UUID actor,WorkbookMetadata metadata);
  void pin(UUID batch,UUID version);
  UUID pinnedVersion(UUID batch);
+ WorkbookParser.TemplateWorkbookV2 definitionV2(UUID version);
+ UUID resolveTopicCode(UUID templateVersion,UUID subtestId,String code);
 }

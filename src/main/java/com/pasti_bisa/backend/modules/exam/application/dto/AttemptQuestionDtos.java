@@ -24,7 +24,8 @@ public final class AttemptQuestionDtos {
             int revision,
             Boolean correct,
             String explanation,
-            QuestionScope scope,List<QuestionImageResponse> images,String answerType,List<String> selectedOptionIds) {}
+            QuestionScope scope,List<QuestionImageResponse> images,String answerType,List<String> selectedOptionIds,
+            @Schema(type="object",implementation=Object.class) JsonNode response) {}
 
     // Database projections stay internal; services control which fields reach the response.
     public record QuestionRow(
@@ -37,8 +38,9 @@ public final class AttemptQuestionDtos {
             int revision,
             boolean finalized,
             String explanation,
-            QuestionScope scope,String answerType,List<UUID> selectedOptionIds) {
+            QuestionScope scope,String answerType,List<UUID> selectedOptionIds,JsonNode responsePayload) {
         public QuestionRow(UUID versionId,int position,JsonNode stem,JsonNode optionOrder,UUID selectedOptionId,boolean flagged,int revision,boolean finalized,String explanation,QuestionScope scope){this(versionId,position,stem,optionOrder,selectedOptionId,flagged,revision,finalized,explanation,scope,"SINGLE_CHOICE",selectedOptionId==null?List.of():List.of(selectedOptionId));}
+        public QuestionRow(UUID versionId,int position,JsonNode stem,JsonNode optionOrder,UUID selectedOptionId,boolean flagged,int revision,boolean finalized,String explanation,QuestionScope scope,String answerType,List<UUID> selectedOptionIds){this(versionId,position,stem,optionOrder,selectedOptionId,flagged,revision,finalized,explanation,scope,answerType,selectedOptionIds,null);}
     }
 
     public record OptionRow(UUID id, String code, JsonNode content, boolean correct) {}

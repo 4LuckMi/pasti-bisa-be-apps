@@ -1,93 +1,157 @@
-# Alur pembayaran Midtrans Snap
+# Alur pembayaran Midtrans Snap dan Core API
 
-## Ruang lingkup MVP
+## Ruang lingkup
 
-Alur ini memakai pembelian Premium sekali bayar. Paket aktif di katalog menentukan harga dan durasi, misalnya 1 bulan. Jika siswa masih memiliki Premium aktif, periode berikutnya dimulai saat periode sebelumnya berakhir. Metode pembayaran dipilih di halaman Snap dari kanal yang diaktifkan untuk akun merchant. Perpanjangan dilakukan melalui pembelian baru. Kebijakan refund dan pembaruan otomatis perlu keputusan tersendiri.
+Pembelian Premium memakai order sekali bayar. Harga dan durasi selalu diambil dari katalog backend. Jika siswa
+masih memiliki Premium aktif, periode berikutnya dimulai setelah periode sebelumnya berakhir.
 
-## Alur dari checkout sampai Premium aktif
+Backend mendukung dua flow pembayaran:
+
+- `SNAP_REDIRECT`: backend membuat transaksi Snap dan frontend membuka `redirectUrl` Midtrans.
+- `CORE_API`: backend membuat charge langsung, menyimpan data pembayaran yang sudah dinormalisasi, lalu frontend
+  menampilkan QR, virtual account, bill payment, atau aksi e-wallet di halaman PastiSiap.
+
+Flow ditentukan saat order dibuat dan disimpan pada order. Perubahan feature flag setelah itu tidak mengubah flow
+order lama. Kartu kredit/debit selalu memakai `SNAP_REDIRECT` dan aplikasi gagal startup jika `CREDIT_CARD`
+dimasukkan ke allowlist Core API.
+
+## Alur checkout sampai Premium aktif
 
 ```mermaid
 sequenceDiagram
     actor S as Siswa
     participant F as Frontend PastiSiap
     participant B as Backend PastiSiap
-    participant M as Midtrans Snap
+    participant M as Midtrans
 
-    S->>F: Pilih paket dan klik Bayar
-    F->>B: Buat checkout dengan planId dan Idempotency-Key
-    B->>B: Validasi paket dan simpan order beserta harga
-    B->>M: Buat transaksi Snap dengan ID order yang stabil
-    M-->>B: Token dan redirectUrl
-    B-->>F: ID checkout dan redirectUrl
-    F->>M: Arahkan siswa ke halaman pembayaran
-    S->>M: Pilih metode dan bayar
-    M->>B: Kirim webhook perubahan status
+    S->>F: Pilih paket dan metode pembayaran
+    F->>B: POST checkout dengan planId, paymentMethod, dan Idempotency-Key
+    B->>B: Validasi dan simpan order, harga, metode, serta flow
+    alt SNAP_REDIRECT
+        B->>M: Buat transaksi Snap dengan enabled_payments tunggal
+        M-->>B: Token dan redirectUrl
+        B-->>F: Checkout dengan paymentFlow SNAP_REDIRECT
+        F->>M: Buka redirectUrl
+    else CORE_API
+        B->>M: Charge metode yang dipilih
+        M-->>B: Transaction ID dan data pembayaran
+        B->>B: Validasi dan simpan presentation terstruktur
+        B-->>F: Checkout dengan paymentFlow CORE_API dan presentation
+        F->>F: Tampilkan instruksi pembayaran PastiSiap
+    end
+    S->>M: Menyelesaikan pembayaran
+    M->>B: Webhook perubahan status
     B->>M: Ambil status transaksi
-    M-->>B: Status, ID order, nominal, dan informasi fraud
-    B->>B: Simpan status dan aktifkan akses jika terkonfirmasi
-    M-->>F: Arahkan siswa kembali ke PastiSiap
-    F->>B: Baca status pembayaran
-    B-->>F: Tampilkan status terbaru
+    M-->>B: Status, order ID, nominal, mata uang, dan fraud status
+    B->>B: Verifikasi, simpan status, dan aktifkan Premium
+    F->>B: POST refresh atau GET status pembayaran
+    B-->>F: Status terbaru
+    F->>B: GET membership setelah status PAID
+    B-->>F: Premium aktif atau renewal terjadwal
 ```
 
-Redirect dan webhook bisa tiba dalam urutan berbeda. Jika siswa kembali lebih dulu, tampilkan **Menunggu konfirmasi pembayaran** dan perbarui status dari API. Siswa juga bisa menutup halaman Snap dan membuka kembali checkout yang masih berlaku. [Panduan integrasi Snap](https://docs.midtrans.com/docs/snap-snap-integration-guide)
+Redirect, webhook, dan polling frontend dapat terjadi dalam urutan berbeda. Endpoint status backend tetap menjadi
+sumber kebenaran. Jika respons charge Core API terputus setelah Midtrans menerima transaksi, backend mencari
+transaksi dengan order ID yang sama dan memulihkan presentation tanpa membuat charge duplikat.
 
-## Kontrak API yang tersedia
+## Kontrak API
 
 | Endpoint | Kegunaan |
 |---|---|
-| `POST /api/v1/checkout-sessions` | Menerima `planId` dan header `Idempotency-Key`. Harga diambil dari katalog. Respons memuat ID checkout, `redirectUrl`, `snapToken`, dan `expiresAt`. |
-| `GET /api/v1/checkout-sessions/{id}` | Membaca detail checkout milik siswa yang login. |
-| `GET /api/v1/payments/{id}` | Membaca status pembayaran untuk ID order milik siswa yang login. |
-| `POST /api/v1/payments/webhooks/midtrans` | Menerima notifikasi dari Midtrans. Backend memverifikasi notifikasi dan mencocokkan transaksi dengan order lokal. |
+| `GET /api/v1/payment-methods` | Mengembalikan status selection, metode yang aktif, dan `paymentFlow` masing-masing metode. |
+| `POST /api/v1/checkout-sessions` | Membuat checkout idempoten. Respons memuat `paymentFlow`; Snap memuat redirect, Core memuat `presentation`. |
+| `GET /api/v1/checkout-sessions/{id}` | Membaca ulang checkout milik siswa, termasuk flow dan presentation yang sama. |
+| `GET /api/v1/checkout-sessions/{id}/qr` | Proxy PNG QR milik siswa untuk order Core API yang masih pending dan belum kedaluwarsa. Tambahkan `?download=true` untuk attachment. |
+| `GET /api/v1/payments/{id}` | Membaca status pembayaran order milik siswa. |
+| `POST /api/v1/payments/{id}/refresh` | Menyinkronkan order pending milik siswa dengan status resmi Midtrans. Endpoint memiliki claim/cooldown agar polling tidak membanjiri provider. |
+| `POST /api/v1/payments/webhooks/midtrans` | Menerima notifikasi Midtrans dan memverifikasi transaksi terhadap order lokal. |
 
-Frontend PastiSiap memakai sesi siswa dan menyertakan token CSRF saat membuat checkout. Untuk percobaan ulang dari pembelian yang sama, frontend menggunakan kembali `Idempotency-Key` yang sama. Jika Snap belum merespons dan percobaan sebelumnya masih memegang klaim, checkout mengembalikan HTTP 409 dengan kode `CHECKOUT_IN_PROGRESS`. Klaim tersebut habis dalam 30 detik. Jika URL sudah tersimpan, percobaan ulang memakai URL tersebut.
+Frontend memakai sesi siswa dan token CSRF saat membuat checkout. Untuk percobaan ulang paket dan metode yang
+sama, gunakan `Idempotency-Key` yang sama. Mengganti metode membutuhkan key baru. Jika percobaan sebelumnya
+masih diproses, backend mengembalikan HTTP 409 `CHECKOUT_IN_PROGRESS`; klaim tersebut habis dalam 30 detik.
 
-## Aturan status dan aktivasi akses
+### Bentuk presentation Core API
+
+| `presentation.type` | Metode | Field khusus |
+|---|---|---|
+| `QR_CODE` | QRIS | `imageUrl`, `downloadUrl`, `instructions` |
+| `VIRTUAL_ACCOUNT` | BCA, BNI, BRI VA | `bank`, `accountNumber`, `instructions` |
+| `BILL_PAYMENT` | Mandiri Bill | `billerCode`, `billKey`, `instructions` |
+| `E_WALLET` | GoPay, ShopeePay | `wallet`, `deeplinkUrl`, `fallbackUrl`, `instructions` |
+
+Backend hanya menyimpan field presentation yang diizinkan, bukan JSON mentah provider. URL aksi provider harus
+HTTPS, tidak boleh memiliki credentials atau fragment, dan host-nya harus ada di `MIDTRANS_ACTION_ALLOWED_HOSTS`.
+Endpoint QR memvalidasi ulang URL, menerima PNG saja, dan membatasi ukuran respons menjadi 1 MiB.
+
+## Status dan aktivasi akses
 
 | Status Midtrans | Perilaku backend |
 |---|---|
-| `pending` | Tampilkan status menunggu pembayaran. |
-| `settlement` atau `capture` untuk kartu | Jika status terverifikasi, order dan nominal cocok, dan status fraud bernilai `accept` ketika tersedia, tandai order lunas dan beri akses. |
-| `deny`, `cancel`, atau `expire` sebelum lunas | Tampilkan gagal, dibatalkan, atau kedaluwarsa sesuai status. Siswa bisa memulai pembelian baru. |
-| Notifikasi berulang atau terlambat | Pemrosesan tetap idempoten. Notifikasi `pending` yang terlambat tidak mengubah order lunas kembali menjadi menunggu. |
+| `pending` | Order tetap menunggu pembayaran. |
+| `settlement` atau `capture` | Jika order, nominal, mata uang, transaction ID, dan fraud status valid, order dilunasi dan akses diberikan. |
+| `deny`, `cancel`, atau `expire` sebelum lunas | Order menjadi gagal, dibatalkan, atau kedaluwarsa. |
+| Notifikasi berulang atau terlambat | Pemrosesan idempoten; status lama tidak menurunkan order yang sudah lunas. |
 
-Aktivasi langganan dan pencatatan hak akses dilakukan bersama pembaruan order dalam satu transaksi database. Jadikan ID order sebagai dasar untuk memastikan satu pembelian hanya memberi akses sekali. Jika notifikasi terlambat atau statusnya meragukan, sinkronkan lewat Get Transaction Status. Pada Snap, status tersebut bisa belum tersedia sebelum siswa memilih metode pembayaran. [Webhook Midtrans](https://docs.midtrans.com/docs/https-notification-webhooks) · [Get Transaction Status](https://docs.midtrans.com/reference/get-transaction-status)
+Aktivasi langganan dan pembaruan order berjalan dalam satu transaksi database. Webhook, refresh foreground, dan
+worker rekonsiliasi memakai validasi dan state transition yang sama. Get Transaction Status dipakai untuk
+memastikan data provider sebelum aktivasi. Order terminal tidak memanggil Midtrans lagi ketika endpoint refresh
+dipanggil ulang.
 
 ## Konfigurasi Sandbox dan Production
 
-| Variabel | Sandbox | Production |
-|---|---|---|
-| `MIDTRANS_ENABLED` | `true` saat siap menguji | `true` saat siap menerima pembayaran |
-| `MIDTRANS_SERVER_KEY` | Server Key Sandbox dengan akses membuat transaksi Snap dan membaca status | Server Key Production dengan akses yang sama |
-| `MIDTRANS_SIGNATURE_SECRET_KEY` | Kosongkan agar signature memakai Server Key Sandbox | Kosongkan agar signature memakai Server Key Production |
-| `MIDTRANS_SNAP_URL` | `https://app.sandbox.midtrans.com/snap/v1/transactions` (default) | `https://app.midtrans.com/snap/v1/transactions` |
-| `MIDTRANS_API_URL` | `https://api.sandbox.midtrans.com/v2` (default) | `https://api.midtrans.com/v2` |
-| `MIDTRANS_NOTIFICATION_URL` | URL HTTPS webhook backend staging | URL HTTPS webhook backend production |
-| `MIDTRANS_FINISH_REDIRECT_URL` | Halaman status pembayaran frontend staging | Halaman status pembayaran frontend production |
+| Variabel | Fungsi |
+|---|---|
+| `MIDTRANS_ENABLED` | Mengaktifkan provider Midtrans. |
+| `MIDTRANS_SERVER_KEY` | Server Key sesuai environment Midtrans. Simpan sebagai secret deployment. |
+| `MIDTRANS_SIGNATURE_SECRET_KEY` | Kosongkan untuk signature standar yang memakai Server Key. |
+| `MIDTRANS_SNAP_URL` | Endpoint transaksi Snap. |
+| `MIDTRANS_API_URL` | Base URL API Midtrans, termasuk `/v2`; charge dikirim ke `${MIDTRANS_API_URL}/charge`. |
+| `MIDTRANS_NOTIFICATION_URL` | URL HTTPS webhook backend yang dapat diakses Midtrans. |
+| `MIDTRANS_FINISH_REDIRECT_URL` | Halaman status frontend untuk flow Snap. |
+| `PAYMENT_METHOD_SELECTION_ENABLED` | Mewajibkan frontend mengirim `paymentMethod`. |
+| `MIDTRANS_ALLOWED_PAYMENT_METHODS` | Metode yang boleh dipilih pada environment tersebut. |
+| `PAYMENT_CORE_API_ENABLED` | Mengizinkan metode yang terdaftar memakai Core API. |
+| `MIDTRANS_CORE_PAYMENT_METHODS` | Subset metode Core API; jangan masukkan `CREDIT_CARD`. |
+| `MIDTRANS_ACTION_ALLOWED_HOSTS` | Daftar exact host yang boleh dipakai untuk QR/deeplink/fallback provider. |
 
-Simpan kredensial di konfigurasi privat. Signature notifikasi standar Midtrans memakai Server Key, sehingga `MIDTRANS_SIGNATURE_SECRET_KEY` sebaiknya dikosongkan; variabel tersebut hanya dipertahankan untuk provider kompatibel yang memang memberi secret terpisah. API dan worker perlu memakai konfigurasi merchant dan environment yang sama. [Kredensial Midtrans](https://docs.midtrans.com/docs/access-keys) · [Panduan Production](https://docs.midtrans.com/docs/switching-to-production-mode)
-
-Backend mengirim `MIDTRANS_NOTIFICATION_URL` melalui header `X-Override-Notification` ketika membuat transaksi dan mengirim `MIDTRANS_FINISH_REDIRECT_URL` sebagai callback finish Snap. Nilai dashboard Midtrans tetap dapat diisi sebagai fallback. Frontend membuka `redirectUrl` dari respons checkout dan membaca status order dari PastiSiap saat siswa kembali. [Panduan Snap](https://docs.midtrans.com/docs/snap-snap-integration-guide) · [Pengaturan webhook](https://docs.midtrans.com/docs/https-notification-webhooks)
-
-Contoh staging:
+Contoh staging Sandbox:
 
 ```dotenv
 MIDTRANS_ENABLED=true
-MIDTRANS_SERVER_KEY=<sandbox-server-key-yang-disimpan-sebagai-secret>
+MIDTRANS_SERVER_KEY=<sandbox-server-key-dari-secret-deployment>
 MIDTRANS_SIGNATURE_SECRET_KEY=
 MIDTRANS_SNAP_URL=https://app.sandbox.midtrans.com/snap/v1/transactions
 MIDTRANS_API_URL=https://api.sandbox.midtrans.com/v2
-MIDTRANS_NOTIFICATION_URL=https://staging-be.pastisiap.my.id/api/v1/payments/webhooks/midtrans
-MIDTRANS_FINISH_REDIRECT_URL=https://staging.pastisiap.my.id/
+MIDTRANS_NOTIFICATION_URL=https://<backend-staging-host>/api/v1/payments/webhooks/midtrans
+MIDTRANS_FINISH_REDIRECT_URL=https://staging.pastisiap.my.id/premium?payment=return
+PAYMENT_METHOD_SELECTION_ENABLED=true
+MIDTRANS_ALLOWED_PAYMENT_METHODS=QRIS,BCA_VA,BNI_VA,BRI_VA,MANDIRI_BILL,GOPAY,SHOPEEPAY,CREDIT_CARD
+PAYMENT_CORE_API_ENABLED=true
+MIDTRANS_CORE_PAYMENT_METHODS=QRIS
+MIDTRANS_ACTION_ALLOWED_HOSTS=api.sandbox.midtrans.com,simulator.sandbox.midtrans.com,app.sandbox.midtrans.com
 ```
 
-Gunakan root frontend sebagai finish redirect sementara jika route status pembayaran belum tersedia. Setelah frontend menyediakan route yang menyimpan atau menerima konteks order dan membaca `GET /api/v1/payments/{id}`, ubah nilainya ke `https://staging.pastisiap.my.id/payment/status`.
+`MIDTRANS_CORE_PAYMENT_METHODS` sebaiknya merupakan subset `MIDTRANS_ALLOWED_PAYMENT_METHODS`. Metode yang
+tidak ada di daftar Core tetap memakai Snap. Untuk rollback tanpa merusak order aktif, ubah
+`PAYMENT_CORE_API_ENABLED=false`; checkout baru kembali ke Snap sedangkan checkout lama tetap mengikuti flow
+yang tersimpan.
+
+Mulai rollout Core API dengan QRIS. Tambahkan BCA VA dan kanal lain satu per satu hanya setelah create, retry,
+settlement, expiry, webhook/status refresh, dan aktivasi Premium lulus di Sandbox. Ganti placeholder webhook
+setelah DNS/reverse proxy staging tersedia dan Midtrans Test Notification lulus. Jangan mengisi override dengan
+host yang belum resolve atau route frontend yang mengembalikan 404.
+
+Untuk production, ganti URL dan allowlist host ke domain production Midtrans serta gunakan Production Server Key.
+Jangan menaruh kredensial nyata di repository.
 
 ## Rekonsiliasi dan pengujian
 
-Worker memeriksa ulang order Midtrans yang masih menunggu pembayaran. Webhook dan worker memakai validasi dan transaksi aktivasi yang sama. Jika Midtrans belum punya catatan pembayaran setelah masa checkout habis dan masa tunggu tambahan 5 menit terlewati, worker menandai order kedaluwarsa. Konfirmasi pembayaran yang sah dan baru tiba kemudian masih diproses untuk order tersebut.
+Worker memeriksa ulang order Midtrans yang masih pending. Jika Midtrans belum memiliki pembayaran setelah masa
+checkout dan grace period berakhir, worker menandai order kedaluwarsa. Konfirmasi sah yang tiba kemudian tetap
+diproses sesuai aturan status.
 
-Pengujian integrasi lokal menjalankan Spring Boot dan PostgreSQL dengan server Midtrans simulasi. Pengujian mencakup replay checkout setelah respons terputus, checkout bersamaan, signature, nominal, status fraud, konfirmasi berulang, masa berlaku Premium saat perpanjangan, dan rekonsiliasi ketika webhook terlewat. Uji terpisah di Sandbox menggunakan kredensial merchant dan URL webhook publik.
+Pengujian integrasi lokal memakai PostgreSQL dan server Midtrans simulasi. Cakupan Phase 2 meliputi payload QRIS,
+VA, Mandiri Bill, e-wallet, fallback kartu ke Snap, persistence presentation, pemulihan respons charge yang
+terputus, proxy/download QR, ownership, webhook, idempotency, concurrency, dan rekonsiliasi.
 
 [Kode modul commerce](../../src/main/java/com/pasti_bisa/backend/modules/commerce)

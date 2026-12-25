@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Checkpoint - Premium Renewal Access Timeline</title>
+  <style>
+    :root {
+      --canvas: #eaf0ef;
+      --paper: #fffdf8;
+      --ink: #17333d;
+      --muted: #65777d;
+      --line: #d6dfdd;
+      --teal: #087b73;
+      --teal-soft: #d9efea;
+      --green: #34744d;
+      --green-soft: #deeddf;
+      --amber: #98640d;
+      --amber-soft: #f8edcf;
+      --navy: #173d4d;
+      --shadow: 0 18px 48px rgba(23, 51, 61, .11);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 0, rgba(8, 123, 115, .16), transparent 28rem),
+        linear-gradient(rgba(23, 51, 61, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(23, 51, 61, .035) 1px, transparent 1px),
+        var(--canvas);
+      background-size: auto, 28px 28px, 28px 28px, auto;
+      font-family: "Segoe UI", ui-sans-serif, sans-serif;
+      line-height: 1.55;
+    }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { line-height: 1.12; }
+    code { color: var(--teal); font-family: Consolas, ui-monospace, monospace; }
+    .shell { width: min(100% - 28px, 1240px); margin: 0 auto; padding: 22px 0 48px; }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(260px, .6fr);
+      gap: 26px;
+      padding: 34px;
+      color: #f5fbf9;
+      background: linear-gradient(125deg, #173744, #0b625f 72%, #087b73);
+      border-radius: 26px;
+      box-shadow: var(--shadow);
+    }
+    .eyebrow { color: #9fe0d7; font: 800 11px/1 Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin-top: 11px; font-size: clamp(34px, 5vw, 62px); letter-spacing: -.045em; }
+    .lead { max-width: 780px; margin-top: 16px; color: #d4e8e4; font-size: 17px; }
+    .meta { align-self: end; display: grid; gap: 10px; }
+    .meta div { display: flex; justify-content: space-between; gap: 14px; padding-bottom: 9px; border-bottom: 1px solid rgba(255,255,255,.16); }
+    .meta span { color: #b9cfcb; }
+    .done { color: #bfe8ca; }
+    main { display: grid; gap: 16px; margin-top: 18px; }
+    section { padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255,253,248,.96); box-shadow: 0 8px 28px rgba(23,51,61,.055); }
+    h2 { font-size: clamp(25px, 3vw, 36px); letter-spacing: -.03em; }
+    h3 { font-size: 18px; }
+    .copy { max-width: 850px; margin-top: 8px; color: var(--muted); }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+    .card { padding: 16px; border-radius: 14px; background: #edf2f1; }
+    .card strong { display: block; margin-bottom: 6px; }
+    .small { color: var(--muted); font-size: 13px; }
+    .pill { display: inline-flex; margin-bottom: 8px; padding: 5px 9px; border-radius: 999px; color: var(--green); background: var(--green-soft); font: 800 10px/1 Consolas, monospace; text-transform: uppercase; }
+    .callout { margin-top: 16px; padding: 14px 16px; border-left: 5px solid var(--green); border-radius: 0 12px 12px 0; background: var(--green-soft); }
+    .callout.warn { border-color: var(--amber); background: var(--amber-soft); }
+    .flow { display: grid; grid-template-columns: repeat(5, minmax(120px, 1fr)); gap: 8px; margin-top: 18px; }
+    .step { position: relative; min-height: 125px; padding: 15px; border-radius: 14px; background: var(--teal-soft); }
+    .step:not(:last-child)::after { position: absolute; top: 45%; right: -9px; z-index: 2; color: var(--teal); font-weight: 900; content: "->"; }
+    .step b { display: block; margin-bottom: 7px; }
+    .no { display: block; margin-bottom: 10px; color: var(--teal); font: 800 11px/1 Consolas, monospace; }
+    pre { margin: 16px 0 0; padding: 16px; overflow: auto; border-radius: 14px; color: #d8ebe8; background: #17323d; font: 12px/1.65 Consolas, monospace; }
+    table { width: 100%; margin-top: 16px; border-collapse: collapse; }
+    th, td { padding: 11px 9px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font: 800 10px/1.2 Consolas, monospace; text-transform: uppercase; }
+    ul { margin: 10px 0 0; padding-left: 20px; }
+    li + li { margin-top: 5px; }
+    .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin-top: 16px; }
+    .check { padding: 11px 13px; border-radius: 11px; background: var(--green-soft); }
+    .check.pending { background: var(--amber-soft); }
+    footer { padding-top: 18px; color: var(--muted); font-size: 12px; text-align: center; }
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; }
+      .grid { grid-template-columns: 1fr 1fr; }
+      .flow { grid-template-columns: 1fr; }
+      .step:not(:last-child)::after { top: auto; right: 49%; bottom: -17px; content: "v"; }
+    }
+    @media (max-width: 620px) {
+      .shell { width: min(100% - 18px, 1240px); padding-top: 9px; }
+      .hero, section { padding: 20px; }
+      .grid, .checks { grid-template-columns: 1fr; }
+      table { min-width: 700px; }
+      .table-wrap { overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="hero">
+      <div>
+        <div class="eyebrow">Backend execution checkpoint - PB-PREM-02</div>
+        <h1>Premium Renewal Access Timeline</h1>
+        <p class="lead">Recommended core selesai: membership sekarang membedakan grant yang sedang aktif dari total akses berkesinambungan yang sudah dibayar.</p>
+      </div>
+      <div class="meta">
+        <div><span>Status</span><strong class="done">Implemented</strong></div>
+        <div><span>Tanggal</span><strong>18 Desember 2026</strong></div>
+        <div><span>Scope</span><strong>Backend only</strong></div>
+        <div><span>Migration baru</span><strong>Tidak ada</strong></div>
+        <div><span>Compatibility</span><strong>Additive</strong></div>
+      </div>
+    </header>
+
+    <main>
+      <section>
+        <span class="pill">Outcome</span>
+        <h2>Hasil implementasi</h2>
+        <p class="copy">Endpoint tetap <code>GET /api/v1/users/current/membership</code>. Field lama tidak diubah maknanya; dua field baru menjelaskan akhir akses efektif dan renewal yang sudah terjadwal.</p>
+        <div class="grid">
+          <article class="card"><strong><code>endsAt</code></strong><p class="small">Tetap akhir grant yang aktif saat request.</p></article>
+          <article class="card"><strong><code>accessEndsAt</code></strong><p class="small">Akhir continuous paid chain, fallback ke <code>endsAt</code>.</p></article>
+          <article class="card"><strong><code>scheduledRenewals</code></strong><p class="small">Renewal future yang valid, berurutan, dan tanpa gap.</p></article>
+        </div>
+        <div class="callout"><strong>Behavior utama:</strong> paket dan benefits top-level selalu berasal dari current grant. Benefits renewal tidak aktif lebih awal.</div>
+      </section>
+
+      <section>
+        <span class="pill">Runtime flow</span>
+        <h2>Flow backend final</h2>
+        <div class="flow">
+          <div class="step"><span class="no">01</span><b>Load grants</b><span class="small">Satu user, belum berakhir, order PAID, tidak direvoke.</span></div>
+          <div class="step"><span class="no">02</span><b>Validate subscription</b><span class="small">Subscription ACTIVE dan interval mencakup grant; legacy null tetap kompatibel.</span></div>
+          <div class="step"><span class="no">03</span><b>Select current</b><span class="small">Boundary tetap <code>startsAt &lt;= now &lt; endsAt</code>.</span></div>
+          <div class="step"><span class="no">04</span><b>Fold chain</b><span class="small">Future grant diurutkan; berhenti saat ditemukan gap.</span></div>
+          <div class="step"><span class="no">05</span><b>Return contract</b><span class="small">Current plan plus effective end dan scheduled renewal.</span></div>
+        </div>
+      </section>
+
+      <section>
+        <span class="pill">Contract</span>
+        <h2>Response additive</h2>
+        <pre>{
+  "tier": "PREMIUM",
+  "startsAt": "2026-12-15T16:49:17Z",
+  "endsAt": "2027-01-15T16:49:17Z",
+  "accessEndsAt": "2027-04-15T16:49:17Z",
+  "plan": { "code": "PREMIUM_1_MONTH", "months": 1 },
+  "scheduledRenewals": [
+    {
+      "startsAt": "2027-01-15T16:49:17Z",
+      "endsAt": "2027-04-15T16:49:17Z",
+      "plan": { "code": "PREMIUM_3_MONTH", "months": 3 }
+    }
+  ],
+  "benefits": { "fullLeaderboard": true }
+}</pre>
+        <div class="callout warn"><strong>Frontend handoff:</strong> gunakan <code>accessEndsAt ?? endsAt</code> untuk status akhir akses. Gunakan <code>endsAt</code> dan <code>plan</code> untuk paket aktif, lalu tampilkan <code>scheduledRenewals</code> secara terpisah.</div>
+      </section>
+
+      <section>
+        <span class="pill">Implementation map</span>
+        <h2>Area yang berubah</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Area</th><th>Perubahan</th><th>Alasan</th></tr></thead>
+            <tbody>
+              <tr><td>Membership DTO</td><td>Tambah <code>accessEndsAt</code>, <code>ScheduledRenewal</code>, dan OpenAPI descriptions.</td><td>Contract additive dan semantics eksplisit.</td></tr>
+              <tr><td>Timeline projector</td><td>Komponen murni memilih current grant dan melipat future chain.</td><td>Rule dapat diuji tanpa database atau Flyway.</td></tr>
+              <tr><td>Membership repository</td><td>Query memuat eligible current + future grants untuk satu user.</td><td>Renewal paid tidak lagi hilang dari read model.</td></tr>
+              <tr><td>Student Experience tests</td><td>Coverage no renewal, paid renewal, status invalid, revoked, gap, deactivated plan, dan exact boundary.</td><td>Menjaga contract serta rule eligibility.</td></tr>
+              <tr><td>Midtrans tests</td><td>Membership diverifikasi setelah duplicate dan concurrent renewal.</td><td>Menjaga idempotency dan urutan grant existing.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <span class="pill">Validation</span>
+        <h2>Hasil pemeriksaan</h2>
+        <div class="checks">
+          <div class="check">PASS - Java 25 main dan test compilation di container.</div>
+          <div class="check">PASS - 3 unit tests timeline projector.</div>
+          <div class="check">PASS - 4 focused Student Experience integration tests.</div>
+          <div class="check">PASS - 4 Midtrans integration tests, termasuk duplicate dan concurrent renewal.</div>
+          <div class="check">PASS - OpenAPI memuat <code>accessEndsAt</code> dan <code>scheduledRenewals</code>.</div>
+          <div class="check">PASS - <code>git diff --check</code> tanpa whitespace error.</div>
+          <div class="check pending">BLOCKED - full Flyway startup/suite oleh migration existing <code>V37__universal_question_types.sql</code>.</div>
+          <div class="check pending">DEFERRED - optional operational diagnostics untuk paid order tanpa grant.</div>
+        </div>
+        <div class="callout warn"><strong>Cara validasi focused:</strong> integration tests dijalankan pada database verification yang sudah berada di schema V36 dengan Flyway dinonaktifkan. Ini mengisolasi perubahan renewal tanpa mengubah migration fitur soal yang menjadi blocker.</div>
+      </section>
+
+      <section>
+        <span class="pill">Decisions</span>
+        <h2>Keputusan dan deviasi tercatat</h2>
+        <ul>
+          <li>Tidak ada migration atau backfill baru; index interval existing tetap dipakai.</li>
+          <li>Grant legacy dengan <code>subscription_id = null</code> tetap diterima untuk backward compatibility.</li>
+          <li>Plan code, months, benefits, amount, dan currency berasal dari order snapshot; nama plan masih dibaca dari row plan karena schema tidak memiliki <code>plan_name_snapshot</code>.</li>
+          <li>Plan yang dinonaktifkan tetap terbaca karena membership tidak memfilter <code>plan.active</code>. Rename plan setelah pembayaran masih dapat mengubah nama historis; menambah snapshot nama memerlukan migration terpisah.</li>
+          <li>Payment activation, user row lock, unique grant per order, webhook idempotency, dan Midtrans flow tidak diubah.</li>
+        </ul>
+      </section>
+
+      <section>
+        <span class="pill">Release gate</span>
+        <h2>Checklist deploy</h2>
+        <ul>
+          <li>Perbaiki atau selesaikan blocker migration V37, lalu jalankan full verification suite dengan Flyway aktif.</li>
+          <li>Deploy backend lebih dulu; client lama tetap kompatibel karena perubahan hanya additive.</li>
+          <li>Verifikasi akun renewal nyata: <code>endsAt</code> tetap current end dan <code>accessEndsAt</code> menjadi final chain end.</li>
+          <li>Frontend task terpisah memakai fallback <code>accessEndsAt ?? endsAt</code> dan tidak mengganti current plan dengan future plan.</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer>PB-PREM-02 - Premium Renewal Access Timeline - backend implementation checkpoint</footer>
+  </div>
+</body>
+</html>

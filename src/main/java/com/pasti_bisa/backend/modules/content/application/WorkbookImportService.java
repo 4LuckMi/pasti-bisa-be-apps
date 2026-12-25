@@ -15,9 +15,9 @@ import com.pasti_bisa.backend.shared.web.*;
 public class WorkbookImportService {
     private final WorkbookRepository repository;private final ContentRepository content;private final WorkbookParser parser;
     private final WorkbookTemplateRepository templates;private final QuestionImageRepository images;
-    private final ImportFileStorage storage;private final JobQueue jobs;private final TransactionTemplate transactions;
-    public WorkbookImportService(WorkbookRepository repository,ContentRepository content,WorkbookParser parser,ImportFileStorage storage,JobQueue jobs,PlatformTransactionManager manager,WorkbookTemplateRepository templates,QuestionImageRepository images){
-        this.templates=templates;this.images=images;this.repository=repository;this.content=content;this.parser=parser;this.storage=storage;this.jobs=jobs;transactions=new TransactionTemplate(manager);
+    private final ImportFileStorage storage;private final JobQueue jobs;private final TransactionTemplate transactions;private final QuestionPublishingMetrics metrics;
+    public WorkbookImportService(WorkbookRepository repository,ContentRepository content,WorkbookParser parser,ImportFileStorage storage,JobQueue jobs,PlatformTransactionManager manager,WorkbookTemplateRepository templates,QuestionImageRepository images,QuestionPublishingMetrics metrics){
+        this.templates=templates;this.images=images;this.repository=repository;this.content=content;this.parser=parser;this.storage=storage;this.jobs=jobs;this.metrics=metrics;transactions=new TransactionTemplate(manager);
     }
     @Transactional(readOnly=true) public PageResponse<QuestionSource> sources(SourceQuery q){return repository.sources(q);}
     @Transactional(readOnly=true) public QuestionSource source(UUID id){return repository.source(id);}
@@ -30,27 +30,59 @@ public class WorkbookImportService {
     @Transactional(readOnly=true) public PageResponse<WorkbookImport> imports(WorkbookQuery q){return repository.imports(q);}
     public WorkbookImport upload(String email,InputStream input,String name,WorkbookMetadata metadata)throws IOException{
         var file=storage.storeWorkbook(input,name);boolean[] reused={false};UUID id;
-        try{id=transactions.execute(status->{
-            UUID actor=content.actor(email);var resolved=templates.resolve(actor,metadata);
+        try{
+            validateTemplateMetadata(file,metadata);
+            id=transactions.execute(status->{
+            UUID actor=content.actor(email);
+            if(metadata.templateVersionId()==null)metrics.record("legacy_template_upload",java.util.Map.of("mode","MANUAL_MAPPING"));
+            var resolved=templates.resolve(actor,metadata);
             String canonicalMapping=resolved.sheets().stream().sorted(Comparator.comparing(SheetMapping::sheetName)).map(m->m.sheetName().length()+":"+m.sheetName()+":"+m.subtestId()).collect(java.util.stream.Collectors.joining("|"));
             String mappingHash=com.pasti_bisa.backend.modules.exam.application.ExamService.hash((metadata.templateVersionId()==null?"":metadata.templateVersionId()+"|")+canonicalMapping);
             var duplicate=repository.duplicate(actor,file.sha256(),resolved.questionSetId(),mappingHash);
             if(duplicate.isEmpty()&&metadata.templateVersionId()==null)duplicate=repository.duplicate(actor,file.sha256(),resolved.questionSetId(),com.pasti_bisa.backend.modules.exam.application.ExamService.hash("null|"+canonicalMapping));
             if(duplicate.isPresent()){reused[0]=true;return duplicate.get();}
             UUID batch=repository.createImport(actor,file,resolved,mappingHash);templates.pin(batch,metadata.templateVersionId());return batch;
-        });}catch(RuntimeException e){storage.deleteUncommitted(file);throw e;}
+        });}catch(IOException|RuntimeException e){try{storage.deleteUncommitted(file);}catch(IOException cleanup){e.addSuppressed(cleanup);}throw e;}
         if(reused[0])storage.deleteUncommitted(file);return repository.get(id);
+    }
+    private void validateTemplateMetadata(com.pasti_bisa.backend.modules.content.application.dto.ContentDtos.StoredUpload file,WorkbookMetadata metadata)throws IOException{
+        if(metadata.templateVersionId()==null)return;
+        var version=templates.get(metadata.templateVersionId());if(version.schemaVersion()!=2)return;
+        var values=parser.templateMetadata(storage.resolve(file.path()));
+        if(values.isEmpty()){metrics.record("legacy_template_upload",java.util.Map.of("examTypeId",version.examTypeId().toString(),"mode","V2_WITHOUT_META"));return;}
+        var definition=templates.definitionV2(version.id());
+        if(!"2".equals(values.get("schema_version"))||!version.id().toString().equals(values.get("template_version_id"))
+                ||!definition.categoryCode().equals(values.get("category_code"))||!definition.examTypeCode().equals(values.get("exam_type_code")))
+            throw new BusinessException(400,"TEMPLATE_METADATA_MISMATCH","Workbook template identity does not match the selected template version");
+        boolean scoped=values.containsKey("source_year")||values.containsKey("source_title")||values.containsKey("usage_scope");
+        if(!scoped){metrics.record("legacy_template_upload",java.util.Map.of("examTypeId",version.examTypeId().toString(),"mode","V2_UNSCOPED"));return;}
+        String year=metadata.sourceYear()==null?null:metadata.sourceYear().toString(),title=metadata.sourceTitle()==null?null:metadata.sourceTitle().trim();
+        if(values.getOrDefault("source_year","").isBlank()||values.getOrDefault("source_title","").isBlank()||values.getOrDefault("usage_scope","").isBlank())
+            throw new BusinessException(400,"TEMPLATE_SCOPE_REQUIRED","Fill source year, source title and usage scope in _META before upload");
+        if(!Objects.equals(values.get("source_year"),year)||!Objects.equals(values.get("source_title"),title)||!Objects.equals(values.get("usage_scope"),metadata.usageScope()))
+            throw new BusinessException(400,"TEMPLATE_SCOPE_MISMATCH","Workbook _META scope must match upload metadata");
     }
     public void process(JobQueue.Job job)throws IOException{
         UUID id=UUID.fromString(job.payload().get("batchId").asString());var work=repository.work(id);
         var staged=new ArrayList<com.pasti_bisa.backend.modules.content.application.dto.ContentDtos.StoredUpload>();
-        try{var parsed=parser.parse(storage.resolve(work.path()),work.mappings(),templates.pinnedVersion(id)!=null);
-            for(var sheet:parsed)for(var row:sheet.rows())for(var image:row.images())staged.add(storage.storeImage(image.id(),image.bytes(),image.mime()));
+        try{UUID pinned=templates.pinnedVersion(id);var parsed=parser.parse(storage.resolve(work.path()),work.mappings(),pinned!=null);
+            if(pinned!=null){
+                var version=templates.get(pinned);
+                metrics.record("workbook_template_upload",java.util.Map.of("schemaVersion",String.valueOf(version.schemaVersion()),"examTypeId",version.examTypeId().toString()));
+                if(version.schemaVersion()==1)metrics.record("legacy_template_upload",java.util.Map.of("examTypeId",version.examTypeId().toString(),"mode","PINNED_V1"));
+                if(version.schemaVersion()==2)parsed=parsed.stream().map(sheet->new ParsedSheet(sheet.name(),sheet.index(),sheet.rows().stream().map(row->{
+                    UUID topic=row.topicId();
+                    if(topic==null&&row.topicCode()!=null&&!row.topicCode().isBlank())topic=templates.resolveTopicCode(pinned,work.mappings().stream().filter(m->m.sheetName().equals(sheet.name())).findFirst().orElseThrow().subtestId(),row.topicCode());
+                    return new ParsedRow(row.row(),row.code(),topic,row.topicCode(),row.difficulty(),row.content(),row.errors(),row.images());
+                }).toList())).toList();
+            }
+            var finalParsed=parsed;
+            for(var sheet:finalParsed)for(var row:sheet.rows())for(var image:row.images())staged.add(storage.storeImage(image.id(),image.bytes(),image.mime()));
             transactions.executeWithoutResult(status->{jobs.requireLease(job);
-                for(var sheet:parsed)for(var row:sheet.rows())for(var image:row.images()){
+                for(var sheet:finalParsed)for(var row:sheet.rows())for(var image:row.images()){
                     var file=staged.stream().filter(f->f.id().equals(image.id())).findFirst().orElseThrow();images.register(id,file,image.mime());
                 }
-                repository.extracted(work,parsed);
+                repository.extracted(work,finalParsed);
             });
         }catch(IOException|RuntimeException e){
             for(var file:staged)try{storage.deleteUncommitted(file);}catch(IOException cleanup){e.addSuppressed(cleanup);}

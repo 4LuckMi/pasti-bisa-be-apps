@@ -8,15 +8,21 @@ import jakarta.validation.constraints.*;
 
 public final class InitialAssessmentDtos {
     private InitialAssessmentDtos() {}
-    public record AssessmentAdminRequest(@NotBlank @Size(max=180) String title,@Min(300) @Max(86400) int durationSeconds,
+    public record AssessmentAdminRequest(UUID examTypeId,@NotBlank @Size(max=180) String title,@Min(300) @Max(86400) int durationSeconds,
             @NotNull UUID scoringPolicyId,@Size(min=12,max=12) List<@NotNull UUID> questionVersionIds,
-            @NotBlank @Size(max=500) String reason) {}
+            @NotBlank @Size(max=500) String reason) {
+        public AssessmentAdminRequest(String title,int durationSeconds,UUID scoringPolicyId,List<UUID> questionVersionIds,String reason){
+            this(null,title,durationSeconds,scoringPolicyId,questionVersionIds,reason);
+        }
+    }
     public record AssessmentPublishRequest(@NotNull @Min(0) Long expectedRevision,@NotBlank @Size(max=500) String reason) {}
     public record AssessmentQuestion(UUID questionId,UUID questionVersionId,int position,UUID subtestId,String subtestName) {}
-    public record AssessmentVersion(UUID id,int version,String title,int durationSeconds,UUID scoringPolicyId,String status,long revision,
-            Instant publishedAt,List<AssessmentQuestion> questions) {}
+    public record AssessmentVersion(UUID id,UUID trackId,UUID examTypeId,String examTypeCode,int version,String title,int durationSeconds,
+            UUID scoringPolicyId,String status,long revision,Instant publishedAt,List<AssessmentQuestion> questions) {}
     public record AssessmentResult(BigDecimal score,List<String> strengths,List<String> improvements) {}
-    public record AssessmentStatus(String status,UUID attemptId,Instant completedAt,AssessmentResult result) {}
+    public record AssessmentStatus(UUID trackId,UUID examTypeId,String status,UUID attemptId,Instant completedAt,AssessmentResult result) {
+        public AssessmentStatus(String status,UUID attemptId,Instant completedAt,AssessmentResult result){this(null,null,status,attemptId,completedAt,result);}
+    }
     public record AssessmentQuestionQuery(@Size(max=120) String search,UUID examTypeId,UUID subtestId,
             @Min(0) Integer offset,@Min(1) @Max(100) Integer limit) {
         public AssessmentQuestionQuery{search=search==null||search.isBlank()?null:search.trim();offset=offset==null?0:offset;limit=limit==null?20:limit;}

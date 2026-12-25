@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frontend Integration Plan - Question Publishing & Premium Renewal</title>
+  <style>
+    :root {
+      --canvas: #eef3f1;
+      --paper: #fffdf8;
+      --ink: #19343b;
+      --muted: #63757a;
+      --line: #d6e0de;
+      --deep: #153b46;
+      --sea: #087d78;
+      --sea-soft: #d8efea;
+      --orange: #d5683d;
+      --orange-soft: #fae4d8;
+      --gold: #a96f08;
+      --gold-soft: #f7ebc9;
+      --blue: #356d9a;
+      --blue-soft: #dfeaf3;
+      --red: #a94747;
+      --red-soft: #f7dddd;
+      --green: #36764e;
+      --green-soft: #dfeee2;
+      --shadow: 0 18px 54px rgba(25, 52, 59, .11);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 0, rgba(8, 125, 120, .14), transparent 26rem),
+        radial-gradient(circle at 98% 18%, rgba(213, 104, 61, .10), transparent 25rem),
+        linear-gradient(rgba(25, 52, 59, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(25, 52, 59, .035) 1px, transparent 1px),
+        var(--canvas);
+      background-size: auto, auto, 30px 30px, 30px 30px, auto;
+      font-family: "Segoe UI", ui-sans-serif, sans-serif;
+      line-height: 1.55;
+    }
+
+    button, input { font: inherit; }
+    a { color: inherit; }
+    h1, h2, h3, h4, p { margin: 0; }
+    h1, h2, h3, h4 { line-height: 1.15; }
+    code { color: var(--sea); font-family: Consolas, ui-monospace, monospace; }
+    .shell { width: min(100% - 28px, 1480px); margin: 0 auto; padding: 22px 0 56px; }
+
+    .masthead {
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(280px, .55fr);
+      gap: 28px;
+      padding: 38px;
+      border-radius: 28px;
+      color: #f7fbfa;
+      background: linear-gradient(128deg, #153b46, #0c6264 70%, #087d78);
+      box-shadow: var(--shadow);
+    }
+    .masthead::after {
+      position: absolute;
+      right: -120px;
+      bottom: -230px;
+      width: 410px;
+      height: 410px;
+      border: 62px solid rgba(255, 255, 255, .07);
+      border-radius: 50%;
+      content: "";
+    }
+    .eyebrow {
+      color: #9de1d7;
+      font: 800 11px/1 Consolas, ui-monospace, monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    h1 { max-width: 930px; margin-top: 12px; font-size: clamp(34px, 5.4vw, 68px); letter-spacing: -.045em; }
+    .lead { max-width: 900px; margin-top: 18px; color: #d6e7e5; font-size: 17px; }
+    .meta { position: relative; z-index: 1; align-self: end; display: grid; gap: 11px; }
+    .meta-row { display: flex; justify-content: space-between; gap: 18px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, .16); }
+    .meta-row span { color: #b8cecb; }
+    .status { display: inline-flex; align-items: center; gap: 8px; color: #bce8ca; font-weight: 800; }
+    .status::before { width: 9px; height: 9px; border-radius: 50%; background: #76d398; box-shadow: 0 0 0 5px rgba(118, 211, 152, .16); content: ""; }
+
+    .toolbar {
+      position: sticky;
+      z-index: 20;
+      top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 18px 0;
+      padding: 11px;
+      border: 1px solid rgba(214, 224, 222, .9);
+      border-radius: 16px;
+      background: rgba(255, 253, 248, .92);
+      box-shadow: 0 10px 30px rgba(25, 52, 59, .08);
+      backdrop-filter: blur(12px);
+    }
+    .toolbar strong { margin-right: 3px; font-size: 13px; }
+    .filter, .jump {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 11px;
+      color: var(--muted);
+      background: #fff;
+      cursor: pointer;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .filter.active { border-color: var(--sea); color: #fff; background: var(--sea); }
+    .jump { margin-left: auto; }
+
+    .grid { display: grid; gap: 18px; }
+    .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .section { margin-top: 22px; }
+    .section-title { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 12px; }
+    .section-title h2 { font-size: clamp(24px, 3vw, 35px); letter-spacing: -.03em; }
+    .section-title p { max-width: 760px; color: var(--muted); }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px;
+      background: var(--paper);
+      box-shadow: 0 9px 28px rgba(25, 52, 59, .055);
+    }
+    .card h3 { margin-bottom: 9px; font-size: 20px; }
+    .card h4 { margin: 16px 0 7px; }
+    .muted { color: var(--muted); }
+    .verdict { border-top: 5px solid var(--orange); }
+    .metric { display: flex; align-items: baseline; gap: 8px; }
+    .metric strong { font-size: 38px; letter-spacing: -.04em; }
+    .metric span { color: var(--muted); font-weight: 700; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+    .pill { border-radius: 999px; padding: 5px 9px; background: var(--sea-soft); color: #17635f; font-size: 11px; font-weight: 800; }
+    .pill.p0 { background: var(--red-soft); color: var(--red); }
+    .pill.p1 { background: var(--gold-soft); color: var(--gold); }
+    .pill.p2 { background: var(--blue-soft); color: var(--blue); }
+
+    ul, ol { margin: 10px 0 0; padding-left: 21px; }
+    li + li { margin-top: 6px; }
+    .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin-top: 13px; }
+    .step { position: relative; min-height: 112px; border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #fff; }
+    .step:not(:last-child)::after { position: absolute; top: 48%; right: -8px; z-index: 2; color: var(--sea); content: ">"; font-weight: 900; }
+    .step b { display: block; margin-bottom: 7px; color: var(--deep); }
+    .step small { color: var(--muted); }
+
+    .notice { margin-top: 12px; border-left: 4px solid var(--gold); border-radius: 0 12px 12px 0; padding: 12px 14px; background: var(--gold-soft); }
+    .notice.danger { border-color: var(--red); background: var(--red-soft); }
+    .notice.good { border-color: var(--green); background: var(--green-soft); }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); }
+    table { width: 100%; min-width: 820px; border-collapse: collapse; }
+    th, td { padding: 13px 14px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--deep); background: #edf5f2; font-size: 12px; letter-spacing: .045em; text-transform: uppercase; }
+    tr:last-child td { border-bottom: 0; }
+    td code { overflow-wrap: anywhere; }
+    .risk { display: inline-flex; min-width: 39px; justify-content: center; border-radius: 999px; padding: 4px 7px; font-size: 11px; font-weight: 900; }
+    .risk.high { color: var(--red); background: var(--red-soft); }
+    .risk.medium { color: var(--gold); background: var(--gold-soft); }
+    .risk.low { color: var(--blue); background: var(--blue-soft); }
+
+    .phase-list { display: grid; gap: 14px; }
+    .phase {
+      display: grid;
+      grid-template-columns: 104px minmax(0, 1fr) 300px;
+      gap: 18px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 20px;
+      background: var(--paper);
+      box-shadow: 0 9px 28px rgba(25, 52, 59, .05);
+    }
+    .phase.hidden { display: none; }
+    .phase-index { color: var(--sea); font: 900 13px/1.25 Consolas, ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; }
+    .phase-main h3 { font-size: 22px; }
+    .phase-main > p { margin-top: 7px; color: var(--muted); }
+    .phase-side { border-left: 1px solid var(--line); padding-left: 18px; }
+    .phase-side b { display: block; margin-bottom: 7px; }
+    .deliverables { display: grid; gap: 7px; margin-top: 13px; }
+    .deliverable { display: flex; gap: 9px; align-items: flex-start; }
+    .deliverable::before { flex: 0 0 auto; width: 7px; height: 7px; margin-top: 8px; border-radius: 50%; background: var(--sea); content: ""; }
+    .gate { margin-top: 12px; border-radius: 12px; padding: 10px 12px; color: #215a3b; background: var(--green-soft); font-size: 13px; }
+
+    .checklist { display: grid; gap: 8px; }
+    .check-item { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; background: #fff; }
+    .check-item input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--sea); }
+    .check-item.done span { color: var(--muted); text-decoration: line-through; }
+    .progress { height: 10px; overflow: hidden; margin: 13px 0 6px; border-radius: 999px; background: #e1e9e7; }
+    .progress > span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--sea), #62b99e); transition: width .2s ease; }
+    .footer { margin-top: 24px; padding: 18px; color: var(--muted); text-align: center; font-size: 12px; }
+
+    @media (max-width: 1050px) {
+      .masthead, .grid.cols-3 { grid-template-columns: 1fr; }
+      .phase { grid-template-columns: 86px minmax(0, 1fr); }
+      .phase-side { grid-column: 2; border-left: 0; border-top: 1px solid var(--line); padding: 14px 0 0; }
+      .flow { grid-template-columns: 1fr; }
+      .step:not(:last-child)::after { top: auto; right: 50%; bottom: -10px; transform: rotate(90deg); }
+    }
+    @media (max-width: 760px) {
+      .shell { width: min(100% - 18px, 1480px); padding-top: 9px; }
+      .masthead { padding: 26px 21px; border-radius: 20px; }
+      .grid.cols-2 { grid-template-columns: 1fr; }
+      .section-title { display: block; }
+      .section-title p { margin-top: 7px; }
+      .phase { grid-template-columns: 1fr; padding: 17px; }
+      .phase-side { grid-column: 1; }
+      .toolbar { top: 6px; }
+      .jump { display: none; }
+    }
+    @media print {
+      body { background: #fff; }
+      .toolbar { display: none; }
+      .shell { width: 100%; }
+      .card, .phase, .table-wrap, .masthead { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div>
+        <div class="eyebrow">Frontend implementation artifact</div>
+        <h1>Question Publishing & Premium Renewal Integration</h1>
+        <p class="lead">Plan implementasi frontend untuk menutup gap setelah dua adjustment backend besar: workflow penerbitan soal end-to-end dan timeline akses Premium berkelanjutan. Plan ini sengaja tidak mengunci arah visual.</p>
+      </div>
+      <div class="meta">
+        <div class="meta-row"><span>Status</span><b class="status">Siap dieksekusi</b></div>
+        <div class="meta-row"><span>Tanggal</span><b>18 Desember 2026</b></div>
+        <div class="meta-row"><span>Scope</span><b>Frontend integration only</b></div>
+        <div class="meta-row"><span>Repo target</span><b>E:\pasti-siap-fe-apps</b></div>
+        <div class="meta-row"><span>Visual design</span><b>Open / ditentukan terpisah</b></div>
+      </div>
+    </header>
+
+    <nav class="toolbar" aria-label="Filter fase">
+      <strong>Tampilkan:</strong>
+      <button class="filter active" data-filter="all">Semua</button>
+      <button class="filter" data-filter="foundation">Foundation</button>
+      <button class="filter" data-filter="question">Soal</button>
+      <button class="filter" data-filter="premium">Premium</button>
+      <button class="filter" data-filter="quality">Quality</button>
+      <a class="jump" href="#checklist">Ke checklist</a>
+    </nav>
+
+    <section class="section" id="ringkasan">
+      <div class="section-title">
+        <div><div class="eyebrow">Executive decision</div><h2>Frontend perlu improvement</h2></div>
+        <p>Backend sudah menyediakan kontrak dan ownership baru, tetapi frontend masih membaca sebagian state lama. Tanpa adjustment, fitur terlihat tersedia namun beberapa flow tidak dapat diselesaikan atau memberikan status yang salah.</p>
+      </div>
+      <div class="grid cols-3">
+        <article class="card verdict">
+          <div class="metric"><strong>3</strong><span>blocker P0</span></div>
+          <ul>
+            <li>Proxy belum mengizinkan endpoint baru.</li>
+            <li>Jenis jawaban universal belum dapat dikerjakan user.</li>
+            <li>Kontrak membership belum membaca renewal terjadwal.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <div class="metric"><strong>9</strong><span>fase terukur</span></div>
+          <p class="muted">Satu fondasi bersama, dua track fitur yang dapat dikerjakan terpisah, lalu regression dan rollout.</p>
+          <div class="pill-row"><span class="pill">Design-neutral</span><span class="pill">Backward-compatible</span><span class="pill">Role-aware</span></div>
+        </article>
+        <article class="card">
+          <div class="metric"><strong>0</strong><span>perubahan desain wajib</span></div>
+          <p class="muted">Plan hanya menetapkan data, state, aksi, error, dan tanggung jawab komponen. Layout, warna, tipografi, dan polish visual tetap dapat diubah setelah implementasi.</p>
+        </article>
+      </div>
+      <div class="notice danger"><b>Go-live gate:</b> Template V2 dan release baru tidak boleh dibuka penuh ke customer sebelum renderer dan payload jawaban untuk <code>MULTIPLE_CHOICE_EXACT</code>, <code>TRUE_FALSE_MATRIX</code>, dan <code>NUMERIC_SHORT_ANSWER</code> selesai.</div>
+    </section>
+
+    <section class="section" id="keputusan">
+      <div class="section-title"><div><div class="eyebrow">Locked decisions</div><h2>Keputusan yang menjadi dasar plan</h2></div></div>
+      <div class="grid cols-2">
+        <article class="card">
+          <h3>Penerbitan soal</h3>
+          <ul>
+            <li>Satu koleksi sumber menjadi unit kerja; petugas soal memilih banyak soal sekaligus dan membuat release.</li>
+            <li>Admin hanya memeriksa snapshot release dan approve/reject, bukan memilih atau mengubah item soal.</li>
+            <li>Bulk publish soal yang sekarang tetap dipertahankan; release adalah tahap berikutnya setelah soal eligible.</li>
+            <li>Leaderboard resmi memakai soal/form yang sama. Weekly challenge boleh berbeda dengan komposisi tingkat kesulitan setara.</li>
+            <li>Tidak ada essay. Template file dibatasi satu jenis ujian, satu tahun, satu kategori, satu sumber, dan satu usage scope.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Premium renewal</h3>
+          <ul>
+            <li><code>startsAt</code> dan <code>endsAt</code> adalah grant yang aktif sekarang.</li>
+            <li><code>accessEndsAt</code> adalah akhir keseluruhan rantai akses yang sudah dibayar.</li>
+            <li><code>scheduledRenewals</code> adalah grant masa depan, urut berdasarkan waktu mulai.</li>
+            <li>Top-level plan dan benefit tetap merepresentasikan grant aktif, bukan pembelian renewal berikutnya.</li>
+            <li>Status paid tidak boleh dianggap gagal hanya karena plan renewal belum menjadi current plan.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="flow">
+      <div class="section-title"><div><div class="eyebrow">Target behavior</div><h2>Flow frontend yang dituju</h2></div><p>Setiap role hanya mendapat aksi yang memang dimiliki backend. UI menyajikan snapshot dan state; tidak membuat ulang business rule di browser.</p></div>
+      <article class="card">
+        <h3>Question publishing</h3>
+        <div class="flow">
+          <div class="step"><b>1. Upload & koreksi</b><small>Petugas download Template V2, upload satu sumber, koreksi kandidat, lalu simpan draft.</small></div>
+          <div class="step"><b>2. Bulk publish</b><small>Petugas memilih banyak draft eligible dan publish sekaligus. Mekanisme lama tetap tersedia.</small></div>
+          <div class="step"><b>3. Release snapshot</b><small>Petugas memilih soal published, preview breakdown, membuat draft release, lalu submit.</small></div>
+          <div class="step"><b>4. Admin decision</b><small>Admin memeriksa snapshot immutable dan approve/reject dengan reason dan revision guard.</small></div>
+          <div class="step"><b>5. Form & delivery</b><small>Petugas membentuk fixed form atau balanced variants. Customer menerima form yang valid.</small></div>
+        </div>
+      </article>
+      <article class="card" style="margin-top:14px">
+        <h3>Premium renewal</h3>
+        <div class="flow">
+          <div class="step"><b>1. Current access</b><small>Frontend tetap menentukan status aktif memakai periode grant saat ini.</small></div>
+          <div class="step"><b>2. Buy renewal</b><small>User membeli paket saat masih aktif; checkout dan payment berjalan seperti biasa.</small></div>
+          <div class="step"><b>3. Refresh timeline</b><small>Setelah paid, frontend refresh membership dan membaca scheduled renewal.</small></div>
+          <div class="step"><b>4. Explain state</b><small>Tampilkan periode aktif, total akses, dan renewal berikutnya sebagai informasi berbeda.</small></div>
+          <div class="step"><b>5. Automatic transition</b><small>Saat waktunya tiba backend memproyeksikan grant baru sebagai current; frontend cukup refetch.</small></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="section" id="gaps">
+      <div class="section-title"><div><div class="eyebrow">Verified gaps</div><h2>Gap frontend saat ini</h2></div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Prioritas</th><th>Area</th><th>Bukti saat ini</th><th>Dampak</th><th>Target adjustment</th></tr></thead>
+          <tbody>
+            <tr><td><span class="risk high">P0</span></td><td>Backend proxy</td><td>Allowlist belum mencakup release, form-set, staff assessment, dan assessment per exam type.</td><td>Request baru berhenti di Next.js proxy.</td><td>Tambah rule per method dan test allow/deny.</td></tr>
+            <tr><td><span class="risk high">P0</span></td><td>Question answer engine</td><td>Model hanya mengenal <code>SINGLE_CHOICE</code> dan <code>MULTIPLE_CHOICE</code>.</td><td>Exact multiple dapat jatuh ke single; matrix dan numeric tidak dapat dijawab.</td><td>Discriminated union, renderer, payload, autosave, review, dan tests per jenis.</td></tr>
+            <tr><td><span class="risk high">P0</span></td><td>Membership contract</td><td>Dua tipe Membership belum membaca <code>accessEndsAt</code> dan <code>scheduledRenewals</code>.</td><td>Renewal paid terlihat belum aktif/gagal atau tanggal akses tampil terlalu pendek.</td><td>Satu parser bersama dan helper timeline eksplisit.</td></tr>
+            <tr><td><span class="risk medium">P1</span></td><td>Staff release</td><td>Flow staff berhenti setelah bulk publish dan copy masih menyatakan admin menyusun paket.</td><td>Ownership baru backend tidak dapat digunakan.</td><td>Tambahkan preview, create, history, detail, dan submit release.</td></tr>
+            <tr><td><span class="risk medium">P1</span></td><td>Admin review</td><td>Admin masih mengandalkan <code>publishedCount</code> dan alur source lama.</td><td>Admin dapat menyimpulkan sumber siap walau belum ada release approved.</td><td>Review queue immutable; readiness berdasarkan approved/distributable release.</td></tr>
+            <tr><td><span class="risk medium">P1</span></td><td>Initial assessment</td><td>Frontend membuat dan publish assessment lewat namespace admin.</td><td>Aksi ditolak backend dan ownership role salah.</td><td>Pindahkan authoring ke staff, admin read-only, wajib pilih <code>examTypeId</code>.</td></tr>
+            <tr><td><span class="risk medium">P1</span></td><td>Form-set</td><td>Belum ada client maupun UI untuk fixed form dan balanced variants.</td><td>Aturan official vs weekly challenge belum dapat dioperasikan.</td><td>Generate/list/detail form set dari blueprint version.</td></tr>
+            <tr><td><span class="risk low">P2</span></td><td>Template V2</td><td>Download template sudah ada, tetapi metadata versi/taxonomy dan dukungan answer type belum jelas.</td><td>Petugas mudah memakai template atau scope yang salah.</td><td>Tampilkan metadata, constraint file, dan error validation yang terstruktur.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="phases">
+      <div class="section-title"><div><div class="eyebrow">Execution roadmap</div><h2>Fase implementasi</h2></div><p>Urutan ini dependency-aware. Setelah Phase 0, track Premium dan Question dapat berjalan sendiri-sendiri. Phase 8 adalah gate sebelum rollout penuh.</p></div>
+      <div class="phase-list">
+        <article class="phase" data-track="foundation question premium">
+          <div class="phase-index">Phase 0<br><span class="pill p0">P0</span></div>
+          <div class="phase-main">
+            <h3>Contract & proxy foundation</h3>
+            <p>Buka jalur request yang diperlukan dan sediakan parser runtime untuk contract baru sebelum membuat screen.</p>
+            <div class="deliverables">
+              <div class="deliverable">Perluas allowlist GET/POST untuk release, form-set, staff assessment, dan assessment customer per <code>examTypeId</code>.</div>
+              <div class="deliverable">Tambah contract module untuk release, form-set, initial assessment scope, universal answer, dan scheduled renewal.</div>
+              <div class="deliverable">Gunakan satu sumber tipe Membership; hilangkan duplikasi antara payment dan customer experience.</div>
+              <div class="deliverable">Parser menolak timestamp, enum, revision, page, atau nested plan yang malformed.</div>
+            </div>
+            <div class="gate"><b>Exit criteria:</b> test proxy membuktikan route valid lolos dan route sensitif di luar allowlist tetap ditolak.</div>
+          </div>
+          <aside class="phase-side"><b>Area utama</b><code>src/app/api/backend/[...path]/route.ts</code><br><code>src/features/payment/contract.ts</code><br><code>src/features/customer/experience-contract.ts</code><br><br><b>Estimasi</b>1-2 hari kerja</aside>
+        </article>
+
+        <article class="phase" data-track="premium">
+          <div class="phase-index">Phase 1<br><span class="pill p0">P0</span></div>
+          <div class="phase-main">
+            <h3>Premium timeline domain di frontend</h3>
+            <p>Pisahkan dengan tegas status grant aktif, total akses yang sudah dibayar, dan grant masa depan.</p>
+            <div class="deliverables">
+              <div class="deliverable">Tambahkan <code>ScheduledRenewal</code>, <code>accessEndsAt</code>, dan <code>scheduledRenewals</code> ke Membership.</div>
+              <div class="deliverable">Pertahankan <code>membershipActive()</code> berdasarkan <code>startsAt/endsAt</code>, bukan <code>accessEndsAt</code>.</div>
+              <div class="deliverable">Tambah helper <code>effectiveAccessEnd()</code>, <code>hasScheduledRenewal()</code>, dan <code>membershipTimeline()</code>.</div>
+              <div class="deliverable">Validasi renewal berurutan, start sebelum end, plan valid, dan FREE membership menerima null/array kosong.</div>
+            </div>
+            <div class="gate"><b>Exit criteria:</b> fixture active-only, active+one renewal, active+multiple renewals, free, dan malformed semuanya teruji.</div>
+          </div>
+          <aside class="phase-side"><b>Rule penting</b><code>endsAt</code> = current grant<br><code>accessEndsAt</code> = paid chain<br><br><b>Estimasi</b>1 hari kerja</aside>
+        </article>
+
+        <article class="phase" data-track="premium">
+          <div class="phase-index">Phase 2<br><span class="pill p1">P1</span></div>
+          <div class="phase-main">
+            <h3>Premium surfaces & payment reconciliation</h3>
+            <p>Hubungkan timeline baru ke seluruh surface tanpa mengubah arah visual yang sedang berjalan.</p>
+            <div class="deliverables">
+              <div class="deliverable">Membership hub membedakan "aktif sampai" dan "total akses sampai" serta merangkum renewal berikutnya.</div>
+              <div class="deliverable">Payment return/receipt menerima status paid + timeline refresh sebagai renewal terjadwal, bukan false failure.</div>
+              <div class="deliverable">Package active-state hanya menandai current plan; renewal future mendapat state terjadwal terpisah.</div>
+              <div class="deliverable">Dashboard/shell memakai current grant untuk entitlement dan effective end hanya untuk informasi akses.</div>
+              <div class="deliverable">Polling berhenti pada terminal payment state, lalu refetch membership dengan retry terukur jika proyeksi belum terlihat.</div>
+            </div>
+            <div class="notice"><b>Keterbatasan kontrak:</b> scheduled renewal belum membawa order ID. Jika plan yang sama dibeli berulang, frontend tidak boleh mengklaim exact order-to-grant match. Gunakan copy konservatif: pembayaran diterima dan akses lanjutan terjadwal setelah timeline ter-refresh.</div>
+            <div class="gate"><b>Exit criteria:</b> paid renewal tidak lagi dianggap gagal hanya karena <code>membership.plan.id !== checkout.planId</code>.</div>
+          </div>
+          <aside class="phase-side"><b>Surface</b>Premium hub<br>Checkout confirmation<br>Payment status<br>Receipt/history<br>Customer shell<br><br><b>Estimasi</b>2-3 hari kerja</aside>
+        </article>
+
+        <article class="phase" data-track="question">
+          <div class="phase-index">Phase 3<br><span class="pill p1">P1</span></div>
+          <div class="phase-main">
+            <h3>Staff question release workflow</h3>
+            <p>Tambahkan tahap setelah bulk publish tanpa menghapus kemampuan memilih dan menerbitkan banyak soal.</p>
+            <div class="deliverables">
+              <div class="deliverable">Selection state mampu menangani sampai 2.000 question ID dan tetap jelas saat filter/page berubah.</div>
+              <div class="deliverable">Preview menampilkan requested, eligible, excluded, dan breakdown per subtest sebelum create.</div>
+              <div class="deliverable">Create draft release membutuhkan reason; item yang tersimpan adalah pinned question versions.</div>
+              <div class="deliverable">History/detail menampilkan status <code>DRAFT</code>, <code>SUBMITTED</code>, <code>APPROVED</code>, <code>REJECTED</code>, <code>SUPERSEDED</code>.</div>
+              <div class="deliverable">Submit memakai <code>expectedRevision</code>; conflict memicu refetch dan meminta user meninjau ulang.</div>
+              <div class="deliverable">Perbarui copy lama yang menyatakan admin menyusun dan menerbitkan paket.</div>
+            </div>
+            <div class="gate"><b>Exit criteria:</b> petugas dapat bulk publish, membuat release dari multi-select, dan submit tanpa melakukan aksi satu-per-satu.</div>
+          </div>
+          <aside class="phase-side"><b>Module baru</b><code>src/features/staff/question-releases.ts</code><br><br><b>Integrasi awal</b><code>src/containers/staff/collection-review.tsx</code><br><br><b>Estimasi</b>3-4 hari kerja</aside>
+        </article>
+
+        <article class="phase" data-track="question">
+          <div class="phase-index">Phase 4<br><span class="pill p1">P1</span></div>
+          <div class="phase-main">
+            <h3>Admin release approval queue</h3>
+            <p>Ganti asumsi "published questions berarti siap" dengan review snapshot release yang immutable.</p>
+            <div class="deliverables">
+              <div class="deliverable">Queue dapat difilter berdasarkan status dan dipaginasi.</div>
+              <div class="deliverable">Detail menampilkan metadata sumber, jumlah, breakdown, dan item pinned tanpa kontrol edit.</div>
+              <div class="deliverable">Approve/reject wajib reason dan <code>expectedRevision</code>.</div>
+              <div class="deliverable">Admin tidak mendapat selector soal atau mutasi konten.</div>
+              <div class="deliverable">Source/package readiness membaca approved/distributable release, bukan hanya <code>publishedCount &gt; 0</code>.</div>
+            </div>
+            <div class="gate"><b>Exit criteria:</b> admin hanya dapat mengambil keputusan terhadap snapshot yang disubmit dan stale revision ditangani aman.</div>
+          </div>
+          <aside class="phase-side"><b>Area lama</b><code>src/features/admin/question-sources.ts</code><br><code>src/containers/admin/question-sources.tsx</code><br><br><b>Estimasi</b>2-3 hari kerja</aside>
+        </article>
+
+        <article class="phase" data-track="question">
+          <div class="phase-index">Phase 5<br><span class="pill p1">P1</span></div>
+          <div class="phase-main">
+            <h3>Form-set & initial assessment ownership</h3>
+            <p>Operasionalkan aturan official leaderboard vs weekly challenge dan pindahkan authoring assessment ke role yang benar.</p>
+            <div class="deliverables">
+              <div class="deliverable">Generate form-set dari blueprint version dengan mode <code>FIXED_FORM</code> atau <code>BALANCED_VARIANTS</code>.</div>
+              <div class="deliverable">Validasi <code>variantCount</code> 1-20, generation seed, dan reason sebelum submit.</div>
+              <div class="deliverable">List/detail menampilkan composition signature, form, status, dan pinned item version secara read-only.</div>
+              <div class="deliverable">Official leaderboard menggunakan fixed form; weekly challenge menggunakan balanced variants dengan composition setara.</div>
+              <div class="deliverable">Pindahkan create/publish initial assessment ke staff workspace dan wajibkan <code>examTypeId</code>.</div>
+              <div class="deliverable">Admin mempertahankan list/detail assessment sebagai read-only monitoring.</div>
+            </div>
+            <div class="gate"><b>Exit criteria:</b> tidak ada POST assessment melalui namespace admin dan form generation dapat dilacak ke blueprint version.</div>
+          </div>
+          <aside class="phase-side"><b>Module baru</b><code>src/features/staff/form-sets.ts</code><br><br><b>Migrasi container</b><code>initial-assessment-admin.tsx</code> ke staff ownership<br><br><b>Estimasi</b>3-4 hari kerja</aside>
+        </article>
+
+        <article class="phase" data-track="question">
+          <div class="phase-index">Phase 6<br><span class="pill p0">P0</span></div>
+          <div class="phase-main">
+            <h3>Universal answer-type engine</h3>
+            <p>Bangun satu model jawaban yang digunakan konsisten oleh attempt, autosave, resume, review, dan result.</p>
+            <div class="deliverables">
+              <div class="deliverable">Definisikan discriminated union: <code>SINGLE_CHOICE</code>, <code>MULTIPLE_CHOICE</code>, <code>MULTIPLE_CHOICE_EXACT</code>, <code>TRUE_FALSE_MATRIX</code>, <code>NUMERIC_SHORT_ANSWER</code>.</div>
+              <div class="deliverable">Choice types mengirim <code>selectedOptionId</code> atau <code>selectedOptionIds</code>; matrix/numeric mengirim generic <code>response</code>.</div>
+              <div class="deliverable">Renderer terpisah per tipe dengan state controlled, clear/reset, flag, keyboard/accessibility baseline, dan validation sebelum save.</div>
+              <div class="deliverable">Autosave menyimpan <code>expectedRevision</code>; response 409 memicu refetch dan merge policy yang eksplisit.</div>
+              <div class="deliverable">Resume menghidupkan kembali <code>selectedOptionIds</code> atau <code>response</code> tanpa kehilangan jawaban.</div>
+              <div class="deliverable">Review/result tidak memaksa matrix atau numeric menjadi model pilihan tunggal.</div>
+            </div>
+            <div class="gate"><b>Exit criteria:</b> setiap answer type lolos create-answer-resume-finalize-review test. Tidak ada fallback diam-diam ke single choice.</div>
+          </div>
+          <aside class="phase-side"><b>Area kritis</b><code>learning-contract.ts</code><br><code>customer/model.ts</code><br><code>live-exam.tsx</code><br><code>customer/review.ts</code><br><code>staff/model.ts</code><br><br><b>Estimasi</b>4-6 hari kerja</aside>
+        </article>
+
+        <article class="phase" data-track="question">
+          <div class="phase-index">Phase 7<br><span class="pill p2">P2</span></div>
+          <div class="phase-main">
+            <h3>Template V2 metadata & validation handoff</h3>
+            <p>Perjelas template yang diunduh dan hasil validasinya tanpa mendesain ulang halaman upload.</p>
+            <div class="deliverables">
+              <div class="deliverable">Tampilkan versi template, product/exam type, category, source identity, source year, dan usage scope.</div>
+              <div class="deliverable">Jelaskan satu file hanya untuk satu kombinasi scope sesuai keputusan produk.</div>
+              <div class="deliverable">Tampilkan dukungan answer type backend dengan nama enum yang tepat.</div>
+              <div class="deliverable">Mapping error import menjadi row/field/message/action yang dapat ditindaklanjuti.</div>
+              <div class="deliverable">Pertahankan Template V1 selama masa kompatibilitas; jangan memblokir file legacy tanpa keputusan rollout.</div>
+            </div>
+            <div class="gate"><b>Exit criteria:</b> petugas dapat mengetahui template mana yang dipakai dan alasan row ditolak tanpa membuka log backend.</div>
+          </div>
+          <aside class="phase-side"><b>Area</b><code>src/containers/staff/excel-upload.tsx</code><br>workbook template client/contract<br><br><b>Estimasi</b>1-2 hari kerja</aside>
+        </article>
+
+        <article class="phase" data-track="quality question premium">
+          <div class="phase-index">Phase 8<br><span class="pill p0">GATE</span></div>
+          <div class="phase-main">
+            <h3>Regression, rollout & cleanup</h3>
+            <p>Uji lintas role dan aktifkan flow secara bertahap dengan jalur rollback yang jelas.</p>
+            <div class="deliverables">
+              <div class="deliverable">Contract tests untuk parser, path builder, request body, enum, timestamp, revision, dan pagination.</div>
+              <div class="deliverable">Role tests memastikan staff/admin/customer tidak melihat aksi di luar ownership.</div>
+              <div class="deliverable">Integration tests untuk bulk publish -> release -> approve -> form-set -> customer attempt.</div>
+              <div class="deliverable">Payment tests untuk current access, one/multiple scheduled renewals, paid-but-projection-delayed, dan expired membership.</div>
+              <div class="deliverable">Responsive smoke test desktop/tablet/mobile setelah desain final diterapkan.</div>
+              <div class="deliverable">Hapus copy dan readiness rule lama hanya setelah flow baru stabil.</div>
+            </div>
+            <div class="gate"><b>Exit criteria:</b> seluruh acceptance checklist terpenuhi, tidak ada P0 terbuka, dan rollback dapat dilakukan per track.</div>
+          </div>
+          <aside class="phase-side"><b>Rollout</b>Internal staff -> admin -> limited customer -> full customer<br><br><b>Estimasi</b>2-3 hari kerja</aside>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="apis">
+      <div class="section-title"><div><div class="eyebrow">API map</div><h2>Endpoint yang perlu dihubungkan</h2></div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Role</th><th>Method & path</th><th>Frontend responsibility</th><th>State penting</th></tr></thead>
+          <tbody>
+            <tr><td>Staff</td><td><code>POST /staff/question-sets/{id}/releases/preview</code></td><td>Preview multi-selection sebelum create.</td><td>requested, eligible, excluded, breakdown</td></tr>
+            <tr><td>Staff</td><td><code>POST /staff/question-sets/{id}/releases</code></td><td>Create immutable draft snapshot dengan reason.</td><td>DRAFT, revision</td></tr>
+            <tr><td>Staff</td><td><code>GET /staff/question-sets/{id}/releases[/{releaseId}]</code></td><td>History dan summary detail.</td><td>5 release statuses</td></tr>
+            <tr><td>Staff</td><td><code>GET /staff/question-sets/{id}/releases/{releaseId}/items</code></td><td>Paginated pinned items.</td><td>position, version, difficulty, type</td></tr>
+            <tr><td>Staff</td><td><code>POST /staff/question-sets/{id}/releases/{releaseId}/submit</code></td><td>Submit dengan reason + expectedRevision.</td><td>409/stale handling</td></tr>
+            <tr><td>Admin</td><td><code>GET /admin/question-set-releases[/{id}]</code></td><td>Review queue dan detail immutable.</td><td>status filter, pagination</td></tr>
+            <tr><td>Admin</td><td><code>POST /admin/question-set-releases/{id}/approve|reject</code></td><td>Decision dengan reason + expectedRevision.</td><td>APPROVED / REJECTED</td></tr>
+            <tr><td>Staff</td><td><code>POST /staff/blueprints/{blueprintId}/versions/{versionId}/form-sets</code></td><td>Generate fixed atau balanced forms.</td><td>mode, count, seed, signature</td></tr>
+            <tr><td>Staff</td><td><code>GET /staff/blueprint-versions/{versionId}/form-sets</code><br><code>GET /staff/form-sets/{id}</code></td><td>List/detail generated forms.</td><td>forms, items, immutable versions</td></tr>
+            <tr><td>Staff</td><td><code>GET|POST /staff/initial-assessments</code><br><code>POST /staff/initial-assessments/{id}/publish</code></td><td>Authoring dan publish assessment per exam type.</td><td>12 questions, revision, reason</td></tr>
+            <tr><td>Admin</td><td><code>GET /admin/initial-assessments[/{id}]</code></td><td>Monitoring read-only.</td><td>no mutation controls</td></tr>
+            <tr><td>Customer</td><td><code>GET /users/current/initial-assessments/{examTypeId}</code><br><code>POST /initial-assessments/{examTypeId}/attempts</code></td><td>Status dan start assessment sesuai product.</td><td>idempotency key</td></tr>
+            <tr><td>Customer</td><td><code>GET /users/current/membership</code></td><td>Render current grant + effective timeline.</td><td>accessEndsAt, scheduledRenewals</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="files">
+      <div class="section-title"><div><div class="eyebrow">Change map</div><h2>Area frontend terdampak</h2></div><p>Nama module baru bersifat rekomendasi implementasi; penempatan dapat disesuaikan bila repo memiliki boundary yang lebih tepat saat eksekusi.</p></div>
+      <div class="grid cols-2">
+        <article class="card">
+          <h3>Question publishing</h3>
+          <ul>
+            <li><code>src/app/api/backend/[...path]/route.ts</code></li>
+            <li><code>src/features/staff/model.ts</code></li>
+            <li><code>src/features/staff/question-releases.ts</code> (baru)</li>
+            <li><code>src/features/staff/form-sets.ts</code> (baru)</li>
+            <li><code>src/containers/staff/collection-review.tsx</code></li>
+            <li><code>src/containers/admin/question-sources.tsx</code></li>
+            <li><code>src/features/admin/question-sources.ts</code></li>
+            <li><code>src/containers/admin/initial-assessment-admin.tsx</code> (migrasi ownership)</li>
+            <li><code>src/features/customer/learning-contract.ts</code></li>
+            <li><code>src/features/customer/model.ts</code></li>
+            <li><code>src/containers/customer/live-exam.tsx</code></li>
+            <li><code>src/features/customer/review.ts</code></li>
+            <li><code>src/containers/staff/excel-upload.tsx</code></li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Premium renewal</h3>
+          <ul>
+            <li><code>src/features/payment/contract.ts</code></li>
+            <li><code>src/features/customer/experience-contract.ts</code></li>
+            <li><code>src/containers/customer/payment-membership.tsx</code></li>
+            <li><code>src/containers/customer/payment-status.tsx</code></li>
+            <li><code>src/components/customer/payment-status-view.tsx</code></li>
+            <li><code>src/containers/customer/payment-catalog.tsx</code></li>
+            <li><code>src/containers/customer/customer-shell.client.tsx</code></li>
+            <li><code>src/containers/customer/experience-panels.tsx</code></li>
+            <li><code>tests/catalog-premium.test.mjs</code></li>
+            <li><code>tests/student-experience.test.mjs</code></li>
+          </ul>
+          <div class="notice"><b>Worktree note:</b> repo frontend saat ini sudah memiliki banyak perubahan lokal pada payment dan customer surfaces. Implementasi wajib membaca dan mempertahankan perubahan tersebut; jangan mengganti file secara wholesale.</div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="state-errors">
+      <div class="section-title"><div><div class="eyebrow">Behavioral contract</div><h2>State, error, dan concurrency</h2></div></div>
+      <div class="grid cols-3">
+        <article class="card"><h3>Loading & empty</h3><ul><li>Bedakan belum memuat, kosong valid, dan filter tanpa hasil.</li><li>Disable aksi mutasi saat request berjalan.</li><li>Pertahankan selection yang memang masih berada dalam source yang sama.</li></ul></article>
+        <article class="card"><h3>Revision conflict</h3><ul><li>Jangan retry mutation otomatis pada 409.</li><li>Refetch entity dan tunjukkan bahwa data berubah.</li><li>User mengulang keputusan dengan revision terbaru.</li></ul></article>
+        <article class="card"><h3>Idempotency</h3><ul><li>Assessment start memakai idempotency key stabil per intent.</li><li>Checkout tetap memakai key sesuai paket+metode.</li><li>Jangan generate form dua kali akibat double click.</li></ul></article>
+        <article class="card"><h3>Authorization</h3><ul><li>Menu dan aksi mengikuti role, tetapi 403 tetap ditangani sebagai server authority.</li><li>Admin tidak dapat mengedit release item.</li><li>Staff tidak dapat approve release.</li></ul></article>
+        <article class="card"><h3>Answer autosave</h3><ul><li>Satu request aktif per posisi soal.</li><li>Response lama tidak boleh menimpa revision baru.</li><li>Pending save terlihat sebelum finalize.</li></ul></article>
+        <article class="card"><h3>Payment lag</h3><ul><li>PAID dan membership projection dapat berbeda beberapa saat.</li><li>Refetch terukur dengan batas waktu.</li><li>Gunakan status netral, bukan error palsu.</li></ul></article>
+      </div>
+    </section>
+
+    <section class="section" id="tests">
+      <div class="section-title"><div><div class="eyebrow">Verification matrix</div><h2>Test minimum sebelum rilis</h2></div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Layer</th><th>Scenario wajib</th><th>Bukti lulus</th></tr></thead>
+          <tbody>
+            <tr><td>Proxy</td><td>Semua endpoint baru per method; path traversal/unknown route tetap ditolak.</td><td>Unit test allowlist.</td></tr>
+            <tr><td>Contract</td><td>Release statuses, form modes, membership timeline, universal answer type, malformed payload.</td><td>Parser tests + fixtures.</td></tr>
+            <tr><td>Staff release</td><td>Multi-select, preview exclusions, create, submit, stale revision, rejected revision berikutnya.</td><td>Container/client tests.</td></tr>
+            <tr><td>Admin release</td><td>Queue filter, immutable detail, approve/reject reason, no edit control.</td><td>Role and interaction tests.</td></tr>
+            <tr><td>Form-set</td><td>Fixed form count 1; balanced variants 2-20; signature/detail render.</td><td>Request and screen tests.</td></tr>
+            <tr><td>Assessment</td><td>Staff create/publish per exam type; admin read-only; customer start per exam type.</td><td>Cross-role integration test.</td></tr>
+            <tr><td>Answer engine</td><td>Answer, clear, autosave, resume, finalize, review untuk 5 answer types.</td><td>Parameterized tests.</td></tr>
+            <tr><td>Premium</td><td>Free, active, renewal one/many, paid projection delay, current plan berbeda dari renewal plan.</td><td>Contract + customer flow tests.</td></tr>
+            <tr><td>Responsive</td><td>Desktop/tablet/mobile untuk flow final setelah design adjustment.</td><td>Visual smoke checklist.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="section" id="rollout">
+      <div class="section-title"><div><div class="eyebrow">Release strategy</div><h2>Rollout dan rollback</h2></div></div>
+      <div class="grid cols-2">
+        <article class="card">
+          <h3>Urutan aktivasi</h3>
+          <ol>
+            <li>Merge contract/proxy tanpa mengubah navigation.</li>
+            <li>Aktifkan Premium timeline read-only pada internal account.</li>
+            <li>Aktifkan staff release dan assessment ownership untuk internal staff.</li>
+            <li>Aktifkan admin queue dan form-set tooling.</li>
+            <li>Aktifkan universal answer types pada limited content.</li>
+            <li>Baru buka Template V2 dan content baru secara penuh.</li>
+          </ol>
+        </article>
+        <article class="card">
+          <h3>Rollback boundary</h3>
+          <ul>
+            <li>Premium timeline dapat kembali ke surface lama tanpa membatalkan grant backend.</li>
+            <li>Release screen dapat disembunyikan tanpa menghapus release yang sudah dibuat.</li>
+            <li>Jangan rollback data dengan mengubah snapshot/item version.</li>
+            <li>Template V1 tetap menjadi safety path selama masa transisi.</li>
+            <li>Jika answer renderer bermasalah, blok content type terkait dari customer; jangan coerce menjadi single choice.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="non-goals">
+      <div class="section-title"><div><div class="eyebrow">Boundaries</div><h2>Non-goals plan ini</h2></div></div>
+      <div class="card">
+        <div class="grid cols-3">
+          <div><h3>Visual redesign</h3><p class="muted">Tidak menetapkan warna, layout final, iconography, atau design system baru.</p></div>
+          <div><h3>Backend rewrite</h3><p class="muted">Tidak mengubah endpoint, migration, business rule, atau ownership yang sudah selesai.</p></div>
+          <div><h3>Essay support</h3><p class="muted">Tidak menambah tipe essay, manual grading, atau rich response di luar kontrak saat ini.</p></div>
+          <div><h3>Exact order mapping</h3><p class="muted">Tidak mengarang relasi order-renewal yang belum disediakan kontrak backend.</p></div>
+          <div><h3>Admin question editing</h3><p class="muted">Admin tetap reviewer snapshot, bukan editor atau selector soal.</p></div>
+          <div><h3>Premature cleanup</h3><p class="muted">Legacy flow/template baru dihapus setelah telemetry dan regression stabil.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="checklist">
+      <div class="section-title"><div><div class="eyebrow">Acceptance</div><h2>Execution checklist</h2></div><p>Checklist tersimpan lokal di browser ini. Gunakan sebagai checkpoint implementasi frontend berikutnya.</p></div>
+      <article class="card">
+        <div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+        <p class="muted" id="progressText">0 dari 16 selesai</p>
+        <div class="checklist" style="margin-top:14px">
+          <label class="check-item"><input type="checkbox" data-check="proxy"><span>Proxy menerima seluruh endpoint baru dengan method yang tepat.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="membership-contract"><span>Membership parser membaca dan memvalidasi accessEndsAt serta scheduledRenewals.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="membership-helper"><span>Current active dan effective access end tidak tertukar.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="payment-renewal"><span>Paid renewal dikenali tanpa mengharuskan renewal plan menjadi current plan.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="premium-surfaces"><span>Semua surface Premium memakai timeline semantics yang sama.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="bulk-publish"><span>Bulk publish lama tetap tersedia dan bekerja.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="staff-release"><span>Staff dapat preview, create, inspect, dan submit release dari multi-select.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="admin-release"><span>Admin dapat approve/reject release tanpa mengedit item.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="readiness"><span>Readiness tidak lagi ditentukan hanya oleh publishedCount.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="form-set"><span>Fixed form dan balanced variants dapat dibuat dan diperiksa.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="assessment-role"><span>Assessment authoring pindah ke staff; admin hanya read-only.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="assessment-product"><span>Assessment customer dipilih berdasarkan examTypeId.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="answer-types"><span>Lima answer type dapat dijawab, disimpan, dilanjutkan, dan direview.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="template-v2"><span>Template V2 metadata dan validation error dapat dipahami petugas.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="tests"><span>Contract, role, integration, dan regression tests lulus.</span></label>
+          <label class="check-item"><input type="checkbox" data-check="responsive"><span>Flow final diverifikasi desktop, tablet, dan mobile setelah desain disesuaikan.</span></label>
+        </div>
+      </article>
+    </section>
+
+    <section class="section" id="references">
+      <div class="section-title"><div><div class="eyebrow">Source of truth</div><h2>Dokumen backend acuan</h2></div></div>
+      <div class="grid cols-2">
+        <a class="card" href="../../backend/plans/question-publishing-improvement-plan.html"><h3>Question publishing plan</h3><p class="muted">Keputusan flow, ownership, template, release, form-set, dan answer types.</p></a>
+        <a class="card" href="../../backend/checkpoints/question-publishing-phase-3-8-checkpoint.html"><h3>Question publishing checkpoint</h3><p class="muted">Status implementasi backend fase lanjutan.</p></a>
+        <a class="card" href="../../backend/plans/premium-renewal-access-timeline-plan.html"><h3>Premium renewal plan</h3><p class="muted">Semantics current grant dan continuous access chain.</p></a>
+        <a class="card" href="../../backend/checkpoints/premium-renewal-access-timeline-checkpoint.html"><h3>Premium renewal checkpoint</h3><p class="muted">Kontrak backend yang sudah tersedia untuk frontend.</p></a>
+      </div>
+    </section>
+
+    <footer class="footer">Artifact implementasi frontend - tidak mengubah production code - dibuat dari kontrak backend dan kondisi repo frontend pada 18 Desember 2026.</footer>
+  </main>
+
+  <script>
+    (() => {
+      const filters = [...document.querySelectorAll('.filter')];
+      const phases = [...document.querySelectorAll('.phase')];
+      filters.forEach((button) => button.addEventListener('click', () => {
+        filters.forEach((item) => item.classList.remove('active'));
+        button.classList.add('active');
+        const value = button.dataset.filter;
+        phases.forEach((phase) => {
+          const tracks = (phase.dataset.track || '').split(' ');
+          phase.classList.toggle('hidden', value !== 'all' && !tracks.includes(value));
+        });
+      }));
+
+      const storageKey = 'pasti-siap-fe-integration-plan-v1';
+      const checks = [...document.querySelectorAll('[data-check]')];
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}'); } catch (_) { saved = {}; }
+      const render = () => {
+        const completed = checks.filter((input) => input.checked).length;
+        document.getElementById('progressBar').style.width = `${(completed / checks.length) * 100}%`;
+        document.getElementById('progressText').textContent = `${completed} dari ${checks.length} selesai`;
+        checks.forEach((input) => input.closest('.check-item').classList.toggle('done', input.checked));
+      };
+      checks.forEach((input) => {
+        input.checked = Boolean(saved[input.dataset.check]);
+        input.addEventListener('change', () => {
+          saved[input.dataset.check] = input.checked;
+          localStorage.setItem(storageKey, JSON.stringify(saved));
+          render();
+        });
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>

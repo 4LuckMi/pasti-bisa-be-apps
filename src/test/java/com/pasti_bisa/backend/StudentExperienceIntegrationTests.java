@@ -14,6 +14,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import com.pasti_bisa.backend.modules.content.adapter.out.demo.DemoDataSeeder;
 import com.pasti_bisa.backend.modules.exam.application.LeaderboardEventService;
+import com.pasti_bisa.backend.modules.exam.application.StudentExperienceRepository;
 import com.pasti_bisa.backend.modules.exam.application.dto.LeaderboardEventDtos.CreateEventRequest;
 import static org.assertj.core.api.Assertions.*;
 
@@ -24,6 +25,7 @@ class StudentExperienceIntegrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
     @Autowired LeaderboardEventService leaderboardEvents;
+    @Autowired StudentExperienceRepository studentExperience;
     private class Browser {
         final HttpClient client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
         String token,email; UUID id;
@@ -65,12 +67,40 @@ class StudentExperienceIntegrationTests {
         jdbc.update("INSERT INTO entitlement_grant(id,user_id,order_id,starts_at,ends_at) VALUES (?,?,?,now()-interval '1 day',now()+interval '1 month')",UUID.randomUUID(),b.id,order);
         return plan;
     }
+    private record TestGrant(UUID planId,UUID orderId,UUID grantId,Instant startsAt,Instant endsAt,String code) {}
+    private TestGrant grant(Browser b,String label,int months,boolean full,String orderStatus,Instant startsAt,Instant endsAt){
+        return grant(b,label,months,full,orderStatus,startsAt,endsAt,null,false);
+    }
+    private TestGrant grant(Browser b,String label,int months,boolean full,String orderStatus,Instant startsAt,Instant endsAt,
+            String subscriptionStatus,boolean revoked){
+        UUID plan=UUID.randomUUID(),order=UUID.randomUUID(),grant=UUID.randomUUID();
+        String code="TIMELINE-"+label+"-"+plan;
+        jdbc.update("INSERT INTO plan(id,code,family_code,name,months,amount_minor,currency,benefits) VALUES (?,?,?,?,?,39000,'IDR',?::jsonb)",
+                plan,code,code,"Plan "+label,months,"{\"fullLeaderboard\":"+full+"}");
+        jdbc.update("""
+                INSERT INTO purchase_order(id,user_id,plan_id,amount_minor,currency,status,idempotency_key,plan_code_snapshot,months_snapshot,benefits_snapshot)
+                VALUES (?,?,?,39000,'IDR',?,?,?,?,?::jsonb)
+                """,order,b.id,plan,orderStatus,order.toString(),code,months,"{\"fullLeaderboard\":"+full+"}");
+        UUID subscription=null;
+        if(subscriptionStatus!=null){
+            subscription=UUID.randomUUID();
+            jdbc.update("INSERT INTO subscription(id,user_id,starts_at,ends_at,status) VALUES (?,?,?,?,?)",subscription,b.id,
+                    OffsetDateTime.ofInstant(startsAt,ZoneOffset.UTC),OffsetDateTime.ofInstant(endsAt,ZoneOffset.UTC),subscriptionStatus);
+        }
+        jdbc.update("INSERT INTO entitlement_grant(id,user_id,order_id,subscription_id,starts_at,ends_at,revoked_at) VALUES (?,?,?,?,?,?,?)",
+                grant,b.id,order,subscription,OffsetDateTime.ofInstant(startsAt,ZoneOffset.UTC),OffsetDateTime.ofInstant(endsAt,ZoneOffset.UTC),
+                revoked?OffsetDateTime.now(ZoneOffset.UTC):null);
+        return new TestGrant(plan,order,grant,startsAt,endsAt,code);
+    }
     @Test void openApiKeepsStudentAndAdminDashboardContractsSeparate()throws Exception{
         var response=HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api-docs")).GET().build(),HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
         var spec=json.readTree(response.body());
         assertThat(spec.get("components").get("schemas").get("StudentDashboard").get("properties").has("scoreGroups")).isTrue();
         assertThat(spec.get("components").get("schemas").get("Dashboard").get("properties").has("activeAccounts")).isTrue();
+        var membership=spec.get("components").get("schemas").get("Membership").get("properties");
+        assertThat(membership.has("accessEndsAt")).isTrue();
+        assertThat(membership.has("scheduledRenewals")).isTrue();
         new Browser().send("GET","/users/current/dashboard",null,401);
     }
     @Test void historyAndDashboardUseAllRowsAndCategoryAndWibDates()throws Exception{
@@ -125,13 +155,67 @@ class StudentExperienceIntegrationTests {
         assertThat(membership.get("tier").asString()).isEqualTo("PREMIUM");
         assertThat(membership.get("benefits").get("fullLeaderboard").asBoolean()).isTrue();
         assertThat(membership.get("plan").get("amountMinor").asLong()).isEqualTo(39000);
+        assertThat(membership.get("accessEndsAt").asText()).isEqualTo(membership.get("endsAt").asText());
+        assertThat(membership.get("scheduledRenewals").isEmpty()).isTrue();
         assertThat(b.send("GET","/plans/"+plan,null,200).get("id").asString()).isEqualTo(plan.toString());
         b.send("GET","/plans?limit=1",null,200);
         jdbc.update("UPDATE plan SET active=false WHERE id=?",plan);
         b.send("GET","/plans/"+plan,null,404);
-        assertThat(b.send("GET","/users/current/membership",null,200).get("tier").asString()).isEqualTo("PREMIUM");
+        var inactivePlanMembership=b.send("GET","/users/current/membership",null,200);
+        assertThat(inactivePlanMembership.get("tier").asString()).isEqualTo("PREMIUM");
+        assertThat(inactivePlanMembership.get("plan").get("name").asString()).isEqualTo("Test plan");
         jdbc.update("UPDATE entitlement_grant SET revoked_at=now() WHERE user_id=?",b.id);
         assertThat(b.send("GET","/users/current/membership",null,200).get("tier").asString()).isEqualTo("FREE");
+    }
+    @Test void membershipProjectsOnlyContinuousPaidRenewalsAndKeepsCurrentPlan()throws Exception{
+        var b=new Browser().register();
+        Instant now=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        Instant currentEnd=now.plus(1,java.time.temporal.ChronoUnit.DAYS);
+        Instant renewalEnd=currentEnd.atZone(ZoneOffset.UTC).plusMonths(3).toInstant();
+        var current=grant(b,"CURRENT",1,false,"PAID",now.minus(1,java.time.temporal.ChronoUnit.DAYS),currentEnd);
+        var renewal=grant(b,"RENEWAL",3,true,"PAID",currentEnd,renewalEnd);
+        grant(b,"PENDING",1,true,"PENDING",currentEnd,renewalEnd);
+        grant(b,"EXPIRED",1,true,"EXPIRED",currentEnd,renewalEnd);
+        grant(b,"CANCELLED",1,true,"CANCELLED",currentEnd,renewalEnd);
+        grant(b,"INVALID-SUBSCRIPTION",1,true,"PAID",currentEnd,renewalEnd,"CANCELLED",false);
+        grant(b,"GAPPED",1,true,"PAID",renewalEnd.plus(1,java.time.temporal.ChronoUnit.DAYS),
+                renewalEnd.atZone(ZoneOffset.UTC).plusMonths(1).plusDays(1).toInstant());
+        jdbc.update("UPDATE plan SET active=false WHERE id=?",renewal.planId());
+
+        var membership=b.send("GET","/users/current/membership",null,200);
+        assertThat(membership.get("tier").asString()).isEqualTo("PREMIUM");
+        assertThat(Instant.parse(membership.get("endsAt").asString())).isEqualTo(currentEnd);
+        assertThat(Instant.parse(membership.get("accessEndsAt").asString())).isEqualTo(renewalEnd);
+        assertThat(membership.get("plan").get("code").asString()).isEqualTo(current.code());
+        assertThat(membership.get("benefits").get("fullLeaderboard").asBoolean()).isFalse();
+        assertThat(membership.get("scheduledRenewals")).hasSize(1);
+        assertThat(membership.get("scheduledRenewals").get(0).get("plan").get("code").asString()).isEqualTo(renewal.code());
+
+        jdbc.update("UPDATE entitlement_grant SET revoked_at=now() WHERE id=?",renewal.grantId());
+        var revoked=b.send("GET","/users/current/membership",null,200);
+        assertThat(Instant.parse(revoked.get("accessEndsAt").asString())).isEqualTo(currentEnd);
+        assertThat(revoked.get("scheduledRenewals").isEmpty()).isTrue();
+    }
+    @Test void membershipPromotesRenewalAtExactBoundary()throws Exception{
+        var b=new Browser().register();
+        Instant boundary=Instant.parse("2030-01-15T00:00:00Z");
+        Instant finalEnd=Instant.parse("2030-04-15T00:00:00Z");
+        var current=grant(b,"BOUNDARY-CURRENT",1,false,"PAID",Instant.parse("2029-12-15T00:00:00Z"),boundary);
+        var renewal=grant(b,"BOUNDARY-RENEWAL",3,true,"PAID",boundary,finalEnd);
+
+        var before=studentExperience.membership(b.email,boundary.minusSeconds(1));
+        assertThat(before.plan().code()).isEqualTo(current.code());
+        assertThat(before.endsAt()).isEqualTo(boundary);
+        assertThat(before.accessEndsAt()).isEqualTo(finalEnd);
+        assertThat(before.scheduledRenewals()).hasSize(1);
+
+        var atBoundary=studentExperience.membership(b.email,boundary);
+        assertThat(atBoundary.plan().code()).isEqualTo(renewal.code());
+        assertThat(atBoundary.startsAt()).isEqualTo(boundary);
+        assertThat(atBoundary.endsAt()).isEqualTo(finalEnd);
+        assertThat(atBoundary.accessEndsAt()).isEqualTo(finalEnd);
+        assertThat(atBoundary.scheduledRenewals()).isEmpty();
+        assertThat(atBoundary.benefits().fullLeaderboard()).isTrue();
     }
     @Test void scoringFailureIsVisibleAndDoesNotAskFrontendToPollForever()throws Exception{
         var b=new Browser().register();

@@ -244,11 +244,14 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
             """,p("batch",batch));
     }
     private static boolean sameContent(QuestionContent a,QuestionContent b){
-        if(!a.answerType().equals(b.answerType())||!a.images().equals(b.images())||!Objects.equals(a.stemText(),b.stemText())||!Objects.equals(a.explanation(),b.explanation())||a.shuffleAllowed()!=b.shuffleAllowed()||a.options().size()!=b.options().size())return false;
+        if(!a.answerType().equals(b.answerType())||!samePayload(a.answerPayload(),b.answerPayload())||!a.images().equals(b.images())||!Objects.equals(a.stemText(),b.stemText())||!Objects.equals(a.explanation(),b.explanation())||a.shuffleAllowed()!=b.shuffleAllowed()||a.options().size()!=b.options().size())return false;
         for(int n=0;n<a.options().size();n++){
             var x=a.options().get(n);var y=b.options().get(n);
             if(!x.code().equals(y.code())||!Objects.equals(x.text(),y.text())||x.correct()!=y.correct()||x.weight().compareTo(y.weight())!=0)return false;
         }return true;
+    }
+    private static boolean samePayload(tools.jackson.databind.JsonNode a,tools.jackson.databind.JsonNode b){
+        return ((a==null||a.isNull())&&(b==null||b.isNull()))||Objects.equals(a,b);
     }
     @Override public KeyRefreshReport refreshAnswerKeys(UUID actor,UUID batch,List<ParsedSheet> parsed,String reason){
         ImportBatchGuard.active(jdbc,batch,true);var info=get(batch);active(info.questionSetId(),true);
@@ -262,11 +265,11 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
             var original=current.extractedContent();
             if(original==null){unchanged++;continue;}
             var options=original.options().isEmpty()?row.content().options():original.options().stream().map(o->{var key=row.content().options().stream().filter(n->n.code().equals(o.code())).findFirst();return key.map(k->new OptionDraft(o.code(),o.text(),k.correct(),k.weight())).orElse(o);}).toList();
-            var content=new QuestionContent(original.stemText(),options,original.explanation(),original.shuffleAllowed(),original.images(),row.content().answerType());
+            var content=new QuestionContent(original.stemText(),options,original.explanation(),original.shuffleAllowed(),original.images(),row.content().answerType(),row.content().answerPayload());
             var errors=new java.util.LinkedHashSet<>(current.validationErrors());
             errors.removeAll(List.of("INVALID_ANSWER_KEY","ANSWER_KEY_MISSING_OR_AMBIGUOUS","OPTIONS_INCOMPLETE"));
             errors.addAll(row.errors());errors.addAll(QuestionValidator.publicationErrors(content.toDomain()));
-            if(content.equals(original)&&new HashSet<>(current.validationErrors()).equals(errors)){unchanged++;continue;}
+            if(sameContent(content,original)&&new HashSet<>(current.validationErrors()).equals(errors)){unchanged++;continue;}
             jdbc.update("UPDATE import_candidate SET extracted_content=:content::jsonb,validation_errors=:errors::jsonb WHERE id=:id",p("id",current.id()).addValue("content",json.writeValueAsString(content)).addValue("errors",json.writeValueAsString(List.copyOf(errors))));updated++;
         }
         refresh(batch);audit(actor,"WORKBOOK_KEYS_REFRESHED",batch,reason);

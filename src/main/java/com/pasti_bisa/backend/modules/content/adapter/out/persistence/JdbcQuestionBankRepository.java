@@ -54,8 +54,9 @@ public class JdbcQuestionBankRepository implements QuestionBankRepository {
         if(!current.question().status().equals("DRAFT")) throw new BusinessException(409,"VERSION_NOT_DRAFT","Create a new version before editing published content");
         if(!current.question().versionId().equals(body.expectedVersionId()) || current.revision()!=body.expectedRevision()) throw new BusinessException(409,"REVISION_CONFLICT","Draft changed; reload before saving");
         var params=p("id",body.expectedVersionId()).addValue("stem",json.writeValueAsString(json.createObjectNode().put("text",body.content().stemText())))
-            .addValue("explanation",body.content().explanation()).addValue("shuffle",body.content().shuffleAllowed());
-        jdbc.update("UPDATE question_version SET stem=:stem::jsonb,explanation=:explanation,shuffle_allowed=:shuffle,answer_type=:answerType,editor_revision=editor_revision+1 WHERE id=:id",params.addValue("answerType",body.content().answerType()));
+            .addValue("explanation",body.content().explanation()).addValue("shuffle",body.content().shuffleAllowed())
+            .addValue("answerKey",json.writeValueAsString(answerKey(body.content())));
+        jdbc.update("UPDATE question_version SET stem=:stem::jsonb,explanation=:explanation,shuffle_allowed=:shuffle,answer_type=:answerType,answer_key=:answerKey::jsonb,editor_revision=editor_revision+1 WHERE id=:id",params.addValue("answerType",body.content().answerType()));
         jdbc.update("DELETE FROM question_option WHERE question_version_id=:id",params);
         int position=1;for(var option:body.content().options()) {
             jdbc.update("""
@@ -92,6 +93,11 @@ public class JdbcQuestionBankRepository implements QuestionBankRepository {
         jdbc.update("UPDATE import_sheet SET status='QUEUED' WHERE batch_id=:id AND status='FAILED'",p("id",id));return content.importById(id);
     }
     private record JobState(UUID id,String status) {}
+    private tools.jackson.databind.JsonNode answerKey(QuestionContent content){
+        if(content.answerPayload()!=null)return content.answerPayload();
+        var key=json.createObjectNode();var codes=key.putArray("optionCodes");
+        content.options().stream().filter(OptionDraft::correct).forEach(option->codes.add(option.code()));return key;
+    }
     @Override public StaffDashboard dashboard() {
         return jdbc.queryForObject("""
             SELECT (SELECT count(*) FROM published_question_pool p JOIN subtest s ON s.id=p.subtest_id JOIN exam_type e ON e.id=s.exam_type_id WHERE e.code<>'DEMO') AS published,

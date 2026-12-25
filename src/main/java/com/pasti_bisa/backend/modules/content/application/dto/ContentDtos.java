@@ -7,6 +7,7 @@ import java.util.UUID;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import io.swagger.v3.oas.annotations.media.Schema;
+import tools.jackson.databind.JsonNode;
 
 public final class ContentDtos {
     private ContentDtos() {}
@@ -18,15 +19,18 @@ public final class ContentDtos {
     }
     public record OptionDraft(@NotBlank @Pattern(regexp="[A-E]") String code,@Size(max=10000) String text,
             boolean correct,@NotNull @DecimalMin("0") @DecimalMax("1000") @Digits(integer=4,fraction=4) BigDecimal weight) {}
-    public record QuestionContent(@Size(max=20000) String stemText,@NotNull @Size(min=2,max=5) List<@NotNull @Valid OptionDraft> options,
-            @Size(max=20000) String explanation,boolean shuffleAllowed,@Size(max=20) List<@NotNull @Valid QuestionImage> images,@Pattern(regexp="SINGLE_CHOICE|MULTIPLE_CHOICE") String answerType) {
-        public QuestionContent{images=images==null?List.of():List.copyOf(images);if(answerType==null)answerType=options!=null&&options.stream().filter(OptionDraft::correct).count()>1?"MULTIPLE_CHOICE":"SINGLE_CHOICE";}
-        public QuestionContent(String stemText,List<OptionDraft> options,String explanation,boolean shuffleAllowed,List<QuestionImage> images){this(stemText,options,explanation,shuffleAllowed,images,null);}
-        public QuestionContent(String stemText,List<OptionDraft> options,String explanation,boolean shuffleAllowed){this(stemText,options,explanation,shuffleAllowed,List.of(),null);}
+    public record QuestionContent(@Size(max=20000) String stemText,@NotNull @Size(max=5) List<@NotNull @Valid OptionDraft> options,
+            @Size(max=20000) String explanation,boolean shuffleAllowed,@Size(max=20) List<@NotNull @Valid QuestionImage> images,
+            @Pattern(regexp="SINGLE_CHOICE|MULTIPLE_CHOICE|MULTIPLE_CHOICE_EXACT|TRUE_FALSE_MATRIX|NUMERIC_SHORT_ANSWER") String answerType,
+            JsonNode answerPayload) {
+        public QuestionContent{options=options==null?List.of():List.copyOf(options);images=images==null?List.of():List.copyOf(images);if(answerType==null)answerType=options.stream().filter(OptionDraft::correct).count()>1?"MULTIPLE_CHOICE_EXACT":"SINGLE_CHOICE";}
+        public QuestionContent(String stemText,List<OptionDraft> options,String explanation,boolean shuffleAllowed,List<QuestionImage> images,String answerType){this(stemText,options,explanation,shuffleAllowed,images,answerType,null);}
+        public QuestionContent(String stemText,List<OptionDraft> options,String explanation,boolean shuffleAllowed,List<QuestionImage> images){this(stemText,options,explanation,shuffleAllowed,images,null,null);}
+        public QuestionContent(String stemText,List<OptionDraft> options,String explanation,boolean shuffleAllowed){this(stemText,options,explanation,shuffleAllowed,List.of(),null,null);}
         public com.pasti_bisa.backend.modules.content.domain.ContentModels.Question toDomain() {
             return new com.pasti_bisa.backend.modules.content.domain.ContentModels.Question(stemText,
                     options==null?null:options.stream().map(o->new com.pasti_bisa.backend.modules.content.domain.ContentModels.Option(
-                        o.code(),o.text(),o.correct(),o.weight(),images.stream().anyMatch(i->i.target().equals("OPTION")&&o.code().equals(i.optionCode())))).toList(),explanation,shuffleAllowed,images.stream().map(QuestionImage::target).toList(),answerType);
+                        o.code(),o.text(),o.correct(),o.weight(),images.stream().anyMatch(i->i.target().equals("OPTION")&&o.code().equals(i.optionCode())))).toList(),explanation,shuffleAllowed,images.stream().map(QuestionImage::target).toList(),answerType,answerPayload);
         }
     }
     public record QuestionImage(@NotNull UUID fileId,@NotBlank @Pattern(regexp="STEM|OPTION|EXPLANATION") String target,

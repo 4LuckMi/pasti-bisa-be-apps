@@ -1,0 +1,1500 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Premium Renewal Checkout Intent Fix Plan</title>
+    <style>
+      :root {
+        --paper: #f6f1e7;
+        --ink: #17231d;
+        --muted: #647069;
+        --line: #d7d5ca;
+        --card: #fffdf8;
+        --green: #176b4d;
+        --green-soft: #e1f0e8;
+        --orange: #c65c20;
+        --orange-soft: #fff0e5;
+        --blue: #2857a4;
+        --blue-soft: #e8effc;
+        --red: #a33d36;
+        --shadow: 0 18px 50px rgb(45 54 47 / 10%);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background:
+          linear-gradient(90deg, rgb(23 107 77 / 4%) 1px, transparent 1px),
+          linear-gradient(rgb(23 107 77 / 4%) 1px, transparent 1px),
+          var(--paper);
+        background-size: 28px 28px;
+        font-family: Georgia, "Times New Roman", serif;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .shell {
+        width: min(1240px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 32px 0 72px;
+      }
+
+      .masthead {
+        position: relative;
+        overflow: hidden;
+        display: grid;
+        gap: 28px;
+        padding: clamp(28px, 6vw, 68px);
+        border: 1px solid #263b31;
+        border-radius: 30px;
+        color: #f8f5ec;
+        background: #172d24;
+        box-shadow: var(--shadow);
+      }
+
+      .masthead::after {
+        position: absolute;
+        right: -110px;
+        bottom: -170px;
+        width: 420px;
+        height: 420px;
+        border: 75px solid rgb(255 178 94 / 25%);
+        border-radius: 50%;
+        content: "";
+      }
+
+      .kicker,
+      .eyebrow {
+        margin: 0;
+        font-family: "Segoe UI", sans-serif;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      .kicker {
+        color: #ffd398;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin-top: 0;
+      }
+
+      h1 {
+        max-width: 850px;
+        margin-bottom: 14px;
+        font-size: clamp(38px, 7vw, 76px);
+        line-height: 0.98;
+        letter-spacing: -0.055em;
+      }
+
+      .lead {
+        max-width: 760px;
+        margin-bottom: 0;
+        color: #cfdad4;
+        font-family: "Segoe UI", sans-serif;
+        font-size: clamp(15px, 2vw, 19px);
+        line-height: 1.65;
+      }
+
+      .meta {
+        position: relative;
+        z-index: 1;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .meta div {
+        padding: 15px;
+        border: 1px solid rgb(255 255 255 / 17%);
+        border-radius: 14px;
+        background: rgb(255 255 255 / 6%);
+      }
+
+      .meta span,
+      .meta strong {
+        display: block;
+        font-family: "Segoe UI", sans-serif;
+      }
+
+      .meta span {
+        margin-bottom: 5px;
+        color: #9fb0a7;
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .meta strong {
+        font-size: 13px;
+      }
+
+      .toolbar {
+        position: sticky;
+        z-index: 5;
+        top: 12px;
+        display: flex;
+        gap: 9px;
+        flex-wrap: wrap;
+        margin: 22px 0;
+        padding: 10px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: rgb(255 253 248 / 92%);
+        box-shadow: 0 10px 30px rgb(45 54 47 / 8%);
+        backdrop-filter: blur(14px);
+      }
+
+      .toolbar button {
+        min-height: 38px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        padding: 8px 13px;
+        color: var(--muted);
+        background: transparent;
+        cursor: pointer;
+        font-family: "Segoe UI", sans-serif;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .toolbar button[aria-pressed="true"] {
+        border-color: #aec7ba;
+        color: var(--green);
+        background: var(--green-soft);
+      }
+
+      .section {
+        margin-top: 22px;
+        padding: clamp(22px, 4vw, 38px);
+        border: 1px solid var(--line);
+        border-radius: 24px;
+        background: rgb(255 253 248 / 94%);
+        box-shadow: 0 12px 35px rgb(45 54 47 / 6%);
+      }
+
+      .section[hidden] {
+        display: none;
+      }
+
+      .section-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        align-items: flex-start;
+        margin-bottom: 24px;
+      }
+
+      .section-header h2 {
+        margin-bottom: 7px;
+        font-size: clamp(27px, 4vw, 43px);
+        line-height: 1.05;
+        letter-spacing: -0.035em;
+      }
+
+      .section-header p {
+        max-width: 720px;
+        margin-bottom: 0;
+        color: var(--muted);
+        font-family: "Segoe UI", sans-serif;
+        line-height: 1.65;
+      }
+
+      .pill {
+        flex: 0 0 auto;
+        padding: 8px 11px;
+        border-radius: 999px;
+        color: var(--green);
+        background: var(--green-soft);
+        font-family: "Segoe UI", sans-serif;
+        font-size: 11px;
+        font-weight: 800;
+      }
+
+      .grid-2,
+      .grid-3 {
+        display: grid;
+        gap: 14px;
+      }
+
+      .grid-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .grid-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .card,
+      .finding,
+      .decision {
+        min-width: 0;
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: 17px;
+        background: var(--card);
+      }
+
+      .card h3,
+      .finding h3,
+      .decision h3 {
+        margin-bottom: 9px;
+        font-size: 19px;
+      }
+
+      .card p,
+      .finding p,
+      .decision p,
+      li,
+      td,
+      th {
+        color: var(--muted);
+        font-family: "Segoe UI", sans-serif;
+        font-size: 13px;
+        line-height: 1.65;
+      }
+
+      .finding[data-severity="critical"] {
+        border-left: 5px solid var(--red);
+      }
+
+      .finding[data-severity="high"] {
+        border-left: 5px solid var(--orange);
+      }
+
+      .finding[data-severity="medium"] {
+        border-left: 5px solid var(--blue);
+      }
+
+      .decision {
+        background: var(--green-soft);
+      }
+
+      .decision.assumption {
+        background: var(--orange-soft);
+      }
+
+      code {
+        border-radius: 5px;
+        padding: 2px 5px;
+        color: #1f4d3b;
+        background: #e8efe9;
+        font-family: Consolas, monospace;
+        font-size: 0.92em;
+      }
+
+      .flow {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 9px;
+      }
+
+      .flow article {
+        position: relative;
+        min-height: 142px;
+        padding: 17px;
+        border: 1px solid #becbc4;
+        border-radius: 16px;
+        background: #f4f8f5;
+      }
+
+      .flow article:not(:last-child)::after {
+        position: absolute;
+        z-index: 2;
+        top: 50%;
+        right: -14px;
+        width: 18px;
+        height: 18px;
+        border-top: 2px solid var(--green);
+        border-right: 2px solid var(--green);
+        background: var(--card);
+        content: "";
+        transform: translateY(-50%) rotate(45deg);
+      }
+
+      .flow b,
+      .flow span {
+        display: block;
+        font-family: "Segoe UI", sans-serif;
+      }
+
+      .flow b {
+        margin: 8px 0;
+        font-size: 14px;
+      }
+
+      .flow span {
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.55;
+      }
+
+      .flow .step {
+        color: var(--orange);
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 0.1em;
+      }
+
+      .phase-list {
+        display: grid;
+        gap: 12px;
+      }
+
+      details.phase {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 17px;
+        background: var(--card);
+      }
+
+      details.phase summary {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 14px;
+        align-items: center;
+        min-height: 74px;
+        padding: 15px 18px;
+        cursor: pointer;
+        list-style: none;
+      }
+
+      details.phase summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .phase-no {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border-radius: 13px;
+        color: white;
+        background: var(--green);
+        font-family: "Segoe UI", sans-serif;
+        font-weight: 900;
+      }
+
+      .phase-title strong,
+      .phase-title span {
+        display: block;
+        font-family: "Segoe UI", sans-serif;
+      }
+
+      .phase-title strong {
+        margin-bottom: 4px;
+        font-size: 15px;
+      }
+
+      .phase-title span {
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .phase-tag {
+        border-radius: 999px;
+        padding: 7px 10px;
+        color: var(--blue);
+        background: var(--blue-soft);
+        font-family: "Segoe UI", sans-serif;
+        font-size: 10px;
+        font-weight: 800;
+      }
+
+      .phase-body {
+        padding: 0 20px 22px 74px;
+      }
+
+      .phase-body h4 {
+        margin: 18px 0 7px;
+        font-family: "Segoe UI", sans-serif;
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .phase-body ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      th,
+      td {
+        padding: 12px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        color: var(--ink);
+        background: #f0eee6;
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+      }
+
+      .checklist {
+        display: grid;
+        gap: 8px;
+      }
+
+      .check-item {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 11px;
+        align-items: start;
+        padding: 13px 14px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--card);
+        font-family: "Segoe UI", sans-serif;
+        font-size: 13px;
+        line-height: 1.5;
+      }
+
+      .check-item input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--green);
+      }
+
+      .check-item:has(input:checked) {
+        color: var(--green);
+        background: var(--green-soft);
+      }
+
+      .note {
+        padding: 17px 19px;
+        border-left: 5px solid var(--orange);
+        border-radius: 0 14px 14px 0;
+        color: #774120;
+        background: var(--orange-soft);
+        font-family: "Segoe UI", sans-serif;
+        font-size: 13px;
+        line-height: 1.65;
+      }
+
+      .footer {
+        margin-top: 22px;
+        padding: 22px;
+        color: #d6dfda;
+        border-radius: 20px;
+        background: #172d24;
+        font-family: "Segoe UI", sans-serif;
+        font-size: 12px;
+        line-height: 1.7;
+      }
+
+      @media (max-width: 900px) {
+        .meta,
+        .grid-3 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .flow {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .flow article {
+          min-height: auto;
+        }
+
+        .flow article:not(:last-child)::after {
+          top: auto;
+          right: 50%;
+          bottom: -11px;
+          transform: translateX(50%) rotate(135deg);
+        }
+      }
+
+      @media (max-width: 620px) {
+        .shell {
+          width: min(100% - 20px, 1240px);
+          padding-top: 10px;
+        }
+
+        .masthead,
+        .section {
+          border-radius: 20px;
+        }
+
+        .meta,
+        .grid-2,
+        .grid-3 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .section-header {
+          display: grid;
+        }
+
+        .pill {
+          justify-self: start;
+        }
+
+        details.phase summary {
+          grid-template-columns: auto minmax(0, 1fr);
+        }
+
+        .phase-tag {
+          grid-column: 2;
+          justify-self: start;
+        }
+
+        .phase-body {
+          padding: 0 16px 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <div>
+          <p class="kicker">Payment Reliability Plan</p>
+          <h1>
+            Renewal harus membuat transaksi baru, bukan memutar ulang order
+            lama.
+          </h1>
+          <p class="lead">
+            Rencana adjustment untuk menjaga idempotency per purchase intent,
+            menumpuk masa Premium secara berurutan, dan memastikan status
+            pembayaran selalu terhubung ke grant yang tepat.
+          </p>
+        </div>
+        <div class="meta">
+          <div>
+            <span>Status</span><strong>Implemented + locally validated</strong>
+          </div>
+          <div><span>Tanggal</span><strong>19 Desember 2026</strong></div>
+          <div>
+            <span>Owner</span><strong>Frontend + Commerce Backend</strong>
+          </div>
+          <div>
+            <span>Prioritas</span><strong>Critical payment correctness</strong>
+          </div>
+        </div>
+      </header>
+
+      <nav class="toolbar" aria-label="Filter bagian plan">
+        <button type="button" data-filter="all" aria-pressed="true">
+          Semua
+        </button>
+        <button type="button" data-filter="evidence" aria-pressed="false">
+          Temuan
+        </button>
+        <button type="button" data-filter="flow" aria-pressed="false">
+          Target flow
+        </button>
+        <button type="button" data-filter="phases" aria-pressed="false">
+          Fase
+        </button>
+        <button type="button" data-filter="tests" aria-pressed="false">
+          Validasi
+        </button>
+      </nav>
+
+      <section class="section" data-section="evidence">
+        <div class="section-header">
+          <div>
+            <p class="eyebrow">Verified Current Behavior</p>
+            <h2>Akar masalah dan bukti runtime</h2>
+            <p>
+              Diagnosis berasal dari kode frontend, service checkout backend,
+              dan pemeriksaan langsung order serta entitlement pada database
+              lokal.
+            </p>
+          </div>
+          <span class="pill">Confidence: high</span>
+        </div>
+
+        <div class="grid-3">
+          <article class="finding" data-severity="critical">
+            <p class="eyebrow">Critical</p>
+            <h3>Terminal checkout dipakai ulang</h3>
+            <p>
+              Frontend mempertahankan purchase berisi key dan order ID setelah
+              <code>PAID</code>. Pembelian paket dan metode yang sama memakai
+              intent lama, sehingga backend melakukan replay idempoten.
+            </p>
+          </article>
+          <article class="finding" data-severity="high">
+            <p class="eyebrow">High</p>
+            <h3>Aktivasi ditebak dari plan ID</h3>
+            <p>
+              Renewal paket yang sama dapat dianggap sudah terproyeksi hanya
+              karena current grant memiliki <code>planId</code> yang sama. Ini
+              bukan bukti bahwa order renewal sudah membuat grant baru.
+            </p>
+          </article>
+          <article class="finding" data-severity="medium">
+            <p class="eyebrow">Medium</p>
+            <h3>History bercampur dengan active intent</h3>
+            <p>
+              Satu storage dipakai untuk melanjutkan checkout sekaligus menjadi
+              sumber transaksi terakhir. Membersihkan checkout berisiko
+              menghilangkan receipt, sedangkan mempertahankannya memicu replay.
+            </p>
+          </article>
+        </div>
+
+        <div class="note" style="margin-top: 16px">
+          Order terverifikasi <code>0aefd90f-7cd1-49f0-ba7d-270d1ecb88cb</code>
+          dibuat 19 Desember 2026 pukul 10:48 WIB, berstatus PAID, dan memiliki
+          satu grant sampai 19 Maret 2027. Tidak ada order atau grant baru
+          setelah percobaan renewal pada screenshot.
+        </div>
+      </section>
+
+      <section class="section" data-section="evidence">
+        <div class="section-header">
+          <div>
+            <p class="eyebrow">Decisions</p>
+            <h2>Keputusan yang menjadi dasar implementasi</h2>
+          </div>
+        </div>
+        <div class="grid-2">
+          <article class="decision">
+            <h3>Satu purchase intent, satu key</h3>
+            <p>
+              Key yang sama hanya digunakan untuk retry, reload, atau
+              double-click dari percobaan pembayaran yang sama. Renewal baru
+              selalu memakai key baru.
+            </p>
+          </article>
+          <article class="decision">
+            <h3>Order pending boleh dilanjutkan</h3>
+            <p>
+              Order <code>PENDING</code> yang belum kedaluwarsa tidak
+              digandakan. User diarahkan melanjutkan order tersebut atau memilih
+              pembelian baru secara eksplisit.
+            </p>
+          </article>
+          <article class="decision">
+            <h3>Terminal order diarsipkan</h3>
+            <p>
+              <code>PAID</code>, <code>FAILED</code>, <code>CANCELLED</code>,
+              dan <code>EXPIRED</code> tetap tersedia sebagai history, tetapi
+              tidak lagi menjadi active checkout intent.
+            </p>
+          </article>
+          <article class="decision">
+            <h3>Backend tetap sumber kebenaran</h3>
+            <p>
+              Premium bertambah hanya setelah Midtrans dikonfirmasi dan backend
+              membuat entitlement grant. Redirect, klik CTA, atau local storage
+              tidak boleh mengubah status akses.
+            </p>
+          </article>
+          <article class="decision">
+            <h3>Renewal menumpuk dari access end</h3>
+            <p>
+              Current <code>endsAt</code> tetap mewakili grant aktif. Total
+              akses membaca <code>accessEndsAt</code>; future grant tampil pada
+              <code>scheduledRenewals</code>.
+            </p>
+          </article>
+          <article class="decision assumption">
+            <h3>Backend contract hardening bersifat additive</h3>
+            <p>
+              Payment status direkomendasikan menyertakan proyeksi grant milik
+              order. Tidak diperlukan perubahan tabel karena relasi order-grant
+              sudah tersedia.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" data-section="flow">
+        <div class="section-header">
+          <div>
+            <p class="eyebrow">Target Flow</p>
+            <h2>Alur renewal setelah adjustment</h2>
+            <p>
+              Flow membedakan retry dari purchase baru sebelum request menyentuh
+              Midtrans.
+            </p>
+          </div>
+        </div>
+        <div class="flow" aria-label="Target renewal flow">
+          <article>
+            <span class="step">01 Intent</span>
+            <b>User memilih perpanjangan</b>
+            <span
+              >Frontend menyimpan baseline access end dan membuat intent
+              baru.</span
+            >
+          </article>
+          <article>
+            <span class="step">02 Checkout</span>
+            <b>Key baru dikirim</b>
+            <span
+              >Double-click dan retry memakai key yang sama hanya selama intent
+              aktif.</span
+            >
+          </article>
+          <article>
+            <span class="step">03 Provider</span>
+            <b>Midtrans dibuka</b>
+            <span
+              >Hanya order PENDING, belum expired, dan mempunyai presentation
+              valid.</span
+            >
+          </article>
+          <article>
+            <span class="step">04 Activation</span>
+            <b>Webhook membuat grant</b>
+            <span
+              >Start memakai akhir subscription aktif terbaru; end ditambah
+              durasi paket.</span
+            >
+          </article>
+          <article>
+            <span class="step">05 Reconcile</span>
+            <b>Frontend membuktikan akses bertambah</b>
+            <span
+              >Gunakan grant order atau kenaikan accessEndsAt, bukan kecocokan
+              plan ID.</span
+            >
+          </article>
+        </div>
+      </section>
+
+      <section class="section" data-section="flow">
+        <div class="section-header">
+          <div>
+            <p class="eyebrow">State Model</p>
+            <h2>Aturan lifecycle checkout intent</h2>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>State server</th>
+                <th>Active intent</th>
+                <th>Aksi berikutnya</th>
+                <th>Key</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Belum ada order</td>
+                <td>DRAFT</td>
+                <td>Buat checkout dan simpan order ID.</td>
+                <td>Pertahankan key intent.</td>
+              </tr>
+              <tr>
+                <td>PENDING, belum expired</td>
+                <td>ORDER_PENDING</td>
+                <td>Resume presentation/redirect order yang sama.</td>
+                <td>Gunakan key lama.</td>
+              </tr>
+              <tr>
+                <td>PAID</td>
+                <td>ARCHIVED</td>
+                <td>
+                  Simpan sebagai receipt; renewal selanjutnya membuat intent
+                  baru.
+                </td>
+                <td>Wajib key baru.</td>
+              </tr>
+              <tr>
+                <td>FAILED / CANCELLED / EXPIRED</td>
+                <td>ARCHIVED</td>
+                <td>Tampilkan hasil terminal dan aksi coba pembelian baru.</td>
+                <td>Wajib key baru.</td>
+              </tr>
+              <tr>
+                <td>Status belum dapat dibaca</td>
+                <td>UNKNOWN</td>
+                <td>Jangan membuat order baru otomatis; minta retry status.</td>
+                <td>Jangan ganti key dahulu.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" data-section="phases">
+        <div class="section-header">
+          <div>
+            <p class="eyebrow">Implementation Phases</p>
+            <h2>Urutan adjustment yang direkomendasikan</h2>
+            <p>
+              Phase 1-3 menyelesaikan bug customer. Phase backend memperkuat
+              exact reconciliation dan operability tanpa memblokir hotfix
+              frontend.
+            </p>
+          </div>
+          <span class="pill">8 phases</span>
+        </div>
+
+        <div class="phase-list">
+          <details class="phase" open>
+            <summary>
+              <span class="phase-no">0</span>
+              <span class="phase-title"
+                ><strong>Contract freeze dan regression fixture</strong
+                ><span
+                  >Kunci expected behavior sebelum mengubah storage atau
+                  API.</span
+                ></span
+              >
+              <span class="phase-tag">FE + BE</span>
+            </summary>
+            <div class="phase-body">
+              <h4>Pekerjaan</h4>
+              <ul>
+                <li>
+                  Dokumentasikan perbedaan purchase baru, retry, resume, dan
+                  restart.
+                </li>
+                <li>
+                  Buat fixture: current 3 bulan, renewal 3 bulan, metode yang
+                  sama.
+                </li>
+                <li>
+                  Catat baseline <code>endsAt</code>, <code>accessEndsAt</code>,
+                  order ID, dan jumlah grant.
+                </li>
+              </ul>
+              <h4>Exit criteria</h4>
+              <ul>
+                <li>
+                  Semua test berikutnya memakai ekspektasi 3 bulan + 3 bulan = 6
+                  bulan continuous access.
+                </li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="phase" open>
+            <summary>
+              <span class="phase-no">1</span>
+              <span class="phase-title"
+                ><strong>Purchase storage v3</strong
+                ><span
+                  >Pisahkan active intent dari last order dan receipt
+                  history.</span
+                ></span
+              >
+              <span class="phase-tag">Frontend</span>
+            </summary>
+            <div class="phase-body">
+              <h4>Perubahan</h4>
+              <ul>
+                <li>
+                  Buat struktur <code>activeIntent</code> dengan plan, method,
+                  key, order ID, baseline access end, dan createdAt.
+                </li>
+                <li>
+                  Simpan <code>lastOrderId</code> terpisah untuk
+                  history/receipt.
+                </li>
+                <li>
+                  Tambahkan operasi <code>archiveIntent</code> yang menghapus
+                  intent tanpa menghapus last order.
+                </li>
+                <li>
+                  Migrasikan storage v1/v2 secara defensif; status order harus
+                  dibaca sebelum intent lama boleh dilanjutkan.
+                </li>
+              </ul>
+              <h4>Exit criteria</h4>
+              <ul>
+                <li>
+                  Order terminal tidak dapat menjadi active purchase setelah
+                  reload.
+                </li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="phase" open>
+            <summary>
+              <span class="phase-no">2</span>
+              <span class="phase-title"
+                ><strong>Checkout decision engine</strong
+                ><span
+                  >Reuse hanya untuk retry intent yang sama; renewal baru
+                  mendapat key baru.</span
+                ></span
+              >
+              <span class="phase-tag">Frontend</span>
+            </summary>
+            <div class="phase-body">
+              <h4>Perubahan</h4>
+              <ul>
+                <li>
+                  Tambahkan <code>beginPurchase</code> untuk CTA katalog dan
+                  renewal.
+                </li>
+                <li>
+                  Jika active order masih PENDING dan valid, tampilkan pilihan
+                  lanjutkan atau mulai baru; jangan diam-diam menggandakan.
+                </li>
+                <li>
+                  Jika order terminal, archive intent lalu buat key baru secara
+                  otomatis pada aksi pembelian baru.
+                </li>
+                <li>
+                  Jika server mengembalikan terminal order untuk intent yang
+                  baru dibuat, perlakukan sebagai stale-intent invariant
+                  violation, bukan langsung success navigation.
+                </li>
+                <li>
+                  Pertahankan single-flight untuk double-click dan request
+                  timeout.
+                </li>
+              </ul>
+              <h4>Exit criteria</h4>
+              <ul>
+                <li>
+                  Klik renewal setelah PAID menghasilkan order ID baru dan
+                  provider dipanggil sekali.
+                </li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="phase" open>
+            <summary>
+              <span class="phase-no">3</span>
+              <span class="phase-title"
+                ><strong>Renewal-aware status reconciliation</strong
+                ><span
+                  >Hilangkan pembuktian aktivasi berbasis plan ID.</span
+                ></span
+              >
+              <span class="phase-tag">Frontend</span>
+            </summary>
+            <div class="phase-body">
+              <h4>Perubahan</h4>
+              <ul>
+                <li>
+                  Simpan baseline <code>accessEndsAt</code> ketika purchase
+                  dimulai.
+                </li>
+                <li>
+                  Setelah PAID, poll membership sampai
+                  <code>accessEndsAt</code> lebih besar dari baseline atau exact
+                  grant tersedia.
+                </li>
+                <li>
+                  Tampilkan state terpisah: pembayaran dikonfirmasi, aktivasi
+                  sedang diselaraskan, akses sudah bertambah.
+                </li>
+                <li>
+                  Archive active intent setelah terminal state diproses;
+                  pertahankan receipt.
+                </li>
+              </ul>
+              <h4>Exit criteria</h4>
+              <ul>
+                <li>
+                  Renewal paket yang sama tidak berhenti polling hanya karena
+                  current plan ID cocok.
+                </li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="phase">
+            <summary>
+              <span class="phase-no">4</span>
+              <span class="phase-title"
+                ><strong>Exact order-to-grant projection</strong
+                ><span
+                  >Tambahkan bukti aktivasi langsung pada payment status.</span
+                ></span
+              >
+              <span class="phase-tag">Backend additive</span>
+            </summary>
+            <div class="phase-body">
+              <h4>Contract recommendation</h4>
+              <ul>
+                <li>
+                  Perluas <code>PaymentStatus</code> dengan field nullable
+                  <code>accessGrant</code>: state, startsAt, endsAt.
+                </li>
+                <li>
+                  Projection membaca <code>entitlement_grant</code> berdasarkan
+                  <code>order_id</code>; tidak memerlukan migration.
+                </li>
+                <li>
+                  Order PAID tanpa grant dilaporkan sebagai anomaly, bukan
+                  disamarkan sebagai Premium aktif.
+                </li>
+                <li>Field baru additive; client lama tetap kompatibel.</li>
+              </ul>
+              <h4>Exit criteria</h4>
+              <ul>
+                <li>
+                  Frontend dapat membuktikan tanggal renewal dari order yang
+                  tepat tanpa mencocokkan plan ID.
+                </li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="phase">
+            <summary>
+              <span class="phase-no">5</span>
+              <span class="phase-title"
+                ><strong>History dan receipt truthfulness</strong
+                ><span
+                  >Riwayat tidak lagi bergantung pada active purchase
+                  record.</span
+                ></span
+              >
+              <span class="phase-tag">Frontend</span>
+            </summary>
+            <div class="phase-body">
+              <h4>Perubahan</h4>
+              <ul>
+                <li>
+                  History membaca last order yang sudah diarsipkan, bukan active
+                  intent.
+                </li>
+                <li>
+                  Receipt renewal menampilkan tanggal akses tambahan dari exact
+                  grant atau timeline terbaru.
+                </li>
+                <li>
+                  Label status akses tidak hanya memakai boolean membership
+                  aktif untuk semua order.
+                </li>
+                <li>
+                  Jangan menyebut order lama sebagai transaksi renewal terbaru
+                  setelah user baru memulai checkout.
+                </li>
+              </ul>
+              <h4>Exit criteria</h4>
+              <ul>
+                <li>
+                  User dapat melihat receipt lama sambil memulai renewal baru
+                  tanpa collision storage.
+                </li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="phase">
+            <summary>
+              <span class="phase-no">6</span>
+              <span class="phase-title"
+                ><strong>Observability dan recovery</strong
+                ><span
+                  >Payment anomaly dapat ditemukan sebelum dilaporkan
+                  user.</span
+                ></span
+              >
+              <span class="phase-tag">Backend ops</span>
+            </summary>
+            <div class="phase-body">
+              <h4>Perubahan</h4>
+              <ul>
+                <li>Metric/log untuk order PAID tanpa entitlement grant.</li>
+                <li>
+                  Metric intent replay terminal pada create checkout, termasuk
+                  status dan key age tanpa mencatat key penuh.
+                </li>
+                <li>
+                  Admin diagnostic read-only untuk order, provider status, dan
+                  grant linkage bila pola repository mendukung.
+                </li>
+                <li>
+                  Runbook rekonsiliasi: cek provider, process status idempoten,
+                  verifikasi grant.
+                </li>
+              </ul>
+              <h4>Exit criteria</h4>
+              <ul>
+                <li>
+                  Tim dapat membedakan stale frontend intent, provider pending,
+                  dan activation anomaly dari log/metric.
+                </li>
+              </ul>
+            </div>
+          </details>
+
+          <details class="phase">
+            <summary>
+              <span class="phase-no">7</span>
+              <span class="phase-title"
+                ><strong>Rollout, compatibility, dan cleanup</strong
+                ><span
+                  >Deploy tanpa memutus checkout yang sedang berjalan.</span
+                ></span
+              >
+              <span class="phase-tag">Release</span>
+            </summary>
+            <div class="phase-body">
+              <h4>Urutan rollout</h4>
+              <ul>
+                <li>
+                  Deploy backend additive contract dan observability lebih
+                  dahulu bila Phase 4 diambil.
+                </li>
+                <li>
+                  Deploy frontend storage v3 dengan reader kompatibel v1/v2.
+                </li>
+                <li>
+                  Pantau rasio checkout-created, provider-opened, PAID,
+                  grant-created, dan stale terminal replay.
+                </li>
+                <li>
+                  Setelah satu release stabil, hapus fallback plan-ID
+                  reconciliation.
+                </li>
+              </ul>
+              <h4>Rollback</h4>
+              <ul>
+                <li>
+                  Backend field additive dapat dibiarkan saat frontend rollback.
+                </li>
+                <li>
+                  Frontend rollback harus tetap dapat membaca last order; jangan
+                  downgrade dengan menghapus receipt storage.
+                </li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="section" data-section="tests">
+        <div class="section-header">
+          <div>
+            <p class="eyebrow">Validation Matrix</p>
+            <h2>Test minimum sebelum rilis</h2>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Skenario</th>
+                <th>Ekspektasi order</th>
+                <th>Ekspektasi membership</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Double-click CTA yang sama</td>
+                <td>Satu order, satu provider call, key sama.</td>
+                <td>Tidak ada grant sebelum PAID.</td>
+              </tr>
+              <tr>
+                <td>Reload saat PENDING</td>
+                <td>Resume order ID yang sama.</td>
+                <td>Tidak berubah.</td>
+              </tr>
+              <tr>
+                <td>PAID 3 bulan lalu beli 3 bulan yang sama</td>
+                <td>Order ID dan key baru; Midtrans dibuka.</td>
+                <td>
+                  <code>endsAt</code> current tetap,
+                  <code>accessEndsAt</code> bertambah 3 bulan, satu scheduled
+                  renewal.
+                </td>
+              </tr>
+              <tr>
+                <td>PAID lalu beli paket berbeda</td>
+                <td>Order baru.</td>
+                <td>
+                  Future grant memakai benefits paket baru hanya saat periodenya
+                  aktif.
+                </td>
+              </tr>
+              <tr>
+                <td>FAILED / EXPIRED lalu retry</td>
+                <td>Intent baru dan key baru.</td>
+                <td>Tidak ada grant dari order gagal.</td>
+              </tr>
+              <tr>
+                <td>Dua renewal dibayar concurrent</td>
+                <td>Dua order distinct.</td>
+                <td>Grant tersusun tanpa overlap atau gap.</td>
+              </tr>
+              <tr>
+                <td>Webhook duplicate</td>
+                <td>Status tetap PAID.</td>
+                <td>Satu grant per order.</td>
+              </tr>
+              <tr>
+                <td>PAID tetapi grant tidak terbaca</td>
+                <td>Payment success tetap tercatat.</td>
+                <td>
+                  UI menunjukkan aktivasi sedang diperiksa dan telemetry anomaly
+                  muncul.
+                </td>
+              </tr>
+              <tr>
+                <td>Storage v2 berisi order PAID</td>
+                <td>Tidak direplay sebagai pembelian baru.</td>
+                <td>Receipt tetap tersedia.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-3" style="margin-top: 16px">
+          <article class="card">
+            <h3>Frontend</h3>
+            <p>
+              Unit state machine, sessionStorage migration, mocked API,
+              router/redirect, terminal recovery, dan same-plan renewal.
+            </p>
+          </article>
+          <article class="card">
+            <h3>Backend</h3>
+            <p>
+              Integration checkout idempotency, exact grant projection,
+              duplicate webhook, concurrent renewal, serta PAID-without-grant
+              diagnostic.
+            </p>
+          </article>
+          <article class="card">
+            <h3>End-to-end</h3>
+            <p>
+              Midtrans sandbox untuk QRIS/VA/Snap, return flow, refresh
+              membership, desktop/mobile, dan receipt setelah renewal.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" data-section="tests">
+        <div class="section-header">
+          <div>
+            <p class="eyebrow">Acceptance Criteria</p>
+            <h2>Definition of done</h2>
+            <p>
+              Checklist tersimpan lokal di browser dan dapat dipakai saat
+              execution.
+            </p>
+          </div>
+        </div>
+        <div class="checklist" id="checklist">
+          <label class="check-item"
+            ><input type="checkbox" data-check="intent-new" checked /><span
+              >Renewal baru selalu membuat idempotency key dan order ID
+              baru.</span
+            ></label
+          >
+          <label class="check-item"
+            ><input type="checkbox" data-check="pending-resume" checked /><span
+              >Order PENDING yang valid tetap dapat dilanjutkan tanpa order
+              duplikat.</span
+            ></label
+          >
+          <label class="check-item"
+            ><input type="checkbox" data-check="terminal-archive" checked /><span
+              >Order terminal diarsipkan dan tidak dapat menjadi active
+              purchase.</span
+            ></label
+          >
+          <label class="check-item"
+            ><input type="checkbox" data-check="history-separated" checked /><span
+              >Receipt/history tetap tersedia setelah active intent
+              dibersihkan.</span
+            ></label
+          >
+          <label class="check-item"
+            ><input type="checkbox" data-check="same-plan" checked /><span
+              >Renewal plan yang sama menunggu kenaikan access end atau exact
+              grant, bukan plan ID.</span
+            ></label
+          >
+          <label class="check-item"
+            ><input type="checkbox" data-check="six-months" checked /><span
+              >3 bulan aktif + pembayaran 3 bulan menghasilkan 6 bulan
+              continuous paid access.</span
+            ></label
+          >
+          <label class="check-item"
+            ><input type="checkbox" data-check="exact-grant" checked /><span
+              >Payment status dapat menunjukkan grant order secara exact atau
+              fallback baseline teruji.</span
+            ></label
+          >
+          <label class="check-item"
+            ><input type="checkbox" data-check="concurrency" checked /><span
+              >Double-click, retry, duplicate webhook, dan concurrent renewal
+              lulus test.</span
+            ></label
+          >
+          <label class="check-item"
+            ><input type="checkbox" data-check="telemetry" checked /><span
+              >PAID tanpa grant dan terminal intent replay mempunyai telemetry
+              yang actionable.</span
+            ></label
+          >
+          <label class="check-item"
+            ><input type="checkbox" data-check="rollout" /><span
+              >Rollout dan rollback diverifikasi tanpa menghapus transaksi atau
+              receipt user.</span
+            ></label
+          >
+        </div>
+      </section>
+
+      <section class="section" data-section="tests">
+        <div class="section-header">
+          <div>
+            <p class="eyebrow">Risks and Non-goals</p>
+            <h2>Batas plan</h2>
+          </div>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <h3>Risiko utama</h3>
+            <ul>
+              <li>
+                Migrasi storage yang agresif dapat membuat order pending sulit
+                dipulihkan.
+              </li>
+              <li>
+                Membuat key baru sebelum status lama diketahui dapat
+                menghasilkan dua order pending.
+              </li>
+              <li>
+                Polling tanpa batas dapat membebani backend saat provider atau
+                activation bermasalah.
+              </li>
+              <li>
+                UI success terlalu dini dapat kembali muncul jika exact
+                order-grant mapping tidak digunakan.
+              </li>
+            </ul>
+          </article>
+          <article class="card">
+            <h3>Non-goals</h3>
+            <ul>
+              <li>Tidak mengubah formula harga atau durasi paket.</li>
+              <li>Tidak membatalkan order lama secara otomatis di Midtrans.</li>
+              <li>
+                Tidak mengubah desain visual besar checkout atau Premium hub.
+              </li>
+              <li>
+                Tidak mengganti webhook, signature verification, atau locking
+                activation yang sudah ada.
+              </li>
+              <li>Tidak membuat auto-renew subscription.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <footer class="footer">
+        Source evidence: frontend payment client/status/membership flow,
+        CommerceService, JdbcCommerceRepository, Midtrans integration tests,
+        membership timeline checkpoint, dan database lokal order/grant pada 19
+        Desember 2026. Implementasi dan verifikasi lokal selesai; rollout
+        environment serta smoke test Midtrans sandbox tetap menjadi gate
+        deployment berikutnya.
+      </footer>
+    </main>
+
+    <script>
+      const storageKey = "pastisiap:plan:premium-renewal-checkout-intent-fix";
+      const buttons = [...document.querySelectorAll("[data-filter]")];
+      const sections = [...document.querySelectorAll("[data-section]")];
+      const checks = [...document.querySelectorAll("[data-check]")];
+
+      function applyFilter(filter) {
+        buttons.forEach((button) =>
+          button.setAttribute(
+            "aria-pressed",
+            String(button.dataset.filter === filter),
+          ),
+        );
+        sections.forEach((section) => {
+          section.hidden =
+            filter !== "all" && section.dataset.section !== filter;
+        });
+      }
+
+      function readState() {
+        try {
+          return JSON.parse(localStorage.getItem(storageKey) || "{}") || {};
+        } catch {
+          return {};
+        }
+      }
+
+      function writeState(state) {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(state));
+        } catch {}
+      }
+
+      const saved = readState();
+      applyFilter(saved.filter || "all");
+      checks.forEach((input) => {
+        if (
+          saved.checks &&
+          Object.prototype.hasOwnProperty.call(
+            saved.checks,
+            input.dataset.check,
+          )
+        ) {
+          input.checked = Boolean(saved.checks[input.dataset.check]);
+        }
+      });
+
+      buttons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const state = readState();
+          state.filter = button.dataset.filter;
+          writeState(state);
+          applyFilter(button.dataset.filter);
+        });
+      });
+
+      checks.forEach((input) => {
+        input.addEventListener("change", () => {
+          const state = readState();
+          state.checks ||= {};
+          state.checks[input.dataset.check] = input.checked;
+          writeState(state);
+        });
+      });
+    </script>
+  </body>
+</html>

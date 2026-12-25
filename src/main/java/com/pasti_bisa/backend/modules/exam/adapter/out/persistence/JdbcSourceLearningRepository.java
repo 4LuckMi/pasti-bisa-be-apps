@@ -28,8 +28,7 @@ public class JdbcSourceLearningRepository implements SourceLearningRepository {
                  c.code AS category,e.name AS exam_type,count(p.question_id) AS question_count
           FROM question_set qs JOIN exam_type e ON e.id=qs.exam_type_id AND e.active
           JOIN exam_category c ON c.id=e.category_id AND c.active
-          JOIN question_set_item i ON i.question_set_id=qs.id
-          JOIN published_question_pool p ON p.question_id=i.question_id
+          JOIN distributable_question_pool p ON p.question_set_id=qs.id
           WHERE qs.status='ACTIVE' AND (qs.usage_scope='BOTH' OR qs.usage_scope=:mode)
             AND question_usage_allowed(p.question_id,:mode)
           GROUP BY qs.id,c.code,e.name
@@ -59,10 +58,9 @@ public class JdbcSourceLearningRepository implements SourceLearningRepository {
         var p=new MapSqlParameterSource("id",id).addValue("mode",mode);
         var source=jdbc.queryForObject(SOURCES+"SELECT * FROM sources WHERE id=:id",p,(r,n)->card(r));
         var sections=jdbc.query("""
-            SELECT s.id,s.code,s.name,count(*) AS question_count FROM question_set_item i
-            JOIN published_question_pool pool ON pool.question_id=i.question_id
+            SELECT s.id,s.code,s.name,count(*) AS question_count FROM distributable_question_pool pool
             JOIN subtest s ON s.id=pool.subtest_id
-            WHERE i.question_set_id=:id AND question_usage_allowed(pool.question_id,:mode)
+            WHERE pool.question_set_id=:id AND question_usage_allowed(pool.question_id,:mode)
             GROUP BY s.id ORDER BY coalesce((SELECT ws.position FROM workbook_template_sheet ws
               JOIN workbook_template_version wv ON wv.id=ws.version_id AND wv.status='PUBLISHED'
               JOIN workbook_template wt ON wt.id=wv.template_id AND wt.exam_type_id=s.exam_type_id

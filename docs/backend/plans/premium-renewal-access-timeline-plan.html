@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backend Plan - Premium Renewal Access Timeline</title>
+  <style>
+    :root {
+      --canvas: #eef3f6;
+      --paper: #fffdf8;
+      --ink: #18313c;
+      --muted: #667984;
+      --line: #d5dfe2;
+      --navy: #173d4d;
+      --sea: #0b7c78;
+      --sea-soft: #d9efeb;
+      --coral: #d96245;
+      --coral-soft: #f8e2da;
+      --gold: #b57a12;
+      --gold-soft: #f8edcf;
+      --blue: #386a9a;
+      --blue-soft: #dfeaf3;
+      --green: #39774f;
+      --green-soft: #deeddf;
+      --red: #a63e3e;
+      --red-soft: #f6dddd;
+      --shadow: 0 18px 48px rgba(24, 49, 60, .10);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 5% 0, rgba(11, 124, 120, .13), transparent 27rem),
+        linear-gradient(rgba(24, 49, 60, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(24, 49, 60, .035) 1px, transparent 1px),
+        var(--canvas);
+      background-size: auto, 30px 30px, 30px 30px, auto;
+      font-family: "Segoe UI", ui-sans-serif, sans-serif;
+      line-height: 1.55;
+    }
+
+    button, textarea, input { font: inherit; }
+    a { color: inherit; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { line-height: 1.12; }
+    code { font-family: Consolas, ui-monospace, monospace; color: var(--sea); }
+
+    .shell { width: min(100% - 32px, 1460px); margin: 0 auto; padding: 24px 0 48px; }
+    .masthead {
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(270px, .5fr);
+      gap: 28px;
+      padding: 36px;
+      border-radius: 28px;
+      color: #f7fbfa;
+      background: linear-gradient(125deg, #163744, #0d5f62 70%, #0b7c78);
+      box-shadow: var(--shadow);
+    }
+    .masthead::after {
+      position: absolute;
+      right: -120px;
+      bottom: -220px;
+      width: 380px;
+      height: 380px;
+      border: 58px solid rgba(255, 255, 255, .07);
+      border-radius: 50%;
+      content: "";
+    }
+    .eyebrow {
+      color: #9ee2da;
+      font: 800 11px/1 Consolas, ui-monospace, monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+    h1 { max-width: 920px; margin-top: 12px; font-size: clamp(34px, 5vw, 67px); letter-spacing: -.045em; }
+    .lead { max-width: 820px; margin-top: 18px; color: #d3e6e3; font-size: 17px; }
+    .meta { position: relative; z-index: 1; align-self: end; display: grid; gap: 12px; }
+    .meta-row { display: flex; justify-content: space-between; gap: 18px; padding-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, .16); }
+    .meta-row span { color: #b8cfcc; }
+    .status { display: inline-flex; align-items: center; gap: 8px; color: #ffd5ba; font-weight: 800; }
+    .status::before { width: 9px; height: 9px; border-radius: 50%; background: #ff9b67; box-shadow: 0 0 0 5px rgba(255, 155, 103, .16); content: ""; }
+    .status.complete { color: #bfe8ca; }
+    .status.complete::before { background: #7bd39a; box-shadow: 0 0 0 5px rgba(123, 211, 154, .16); }
+
+    .toolbar {
+      position: sticky;
+      top: 12px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin: 18px 0;
+      padding: 12px 14px;
+      border: 1px solid rgba(213, 223, 226, .9);
+      border-radius: 16px;
+      background: rgba(255, 253, 248, .92);
+      box-shadow: 0 9px 26px rgba(24, 49, 60, .08);
+      backdrop-filter: blur(14px);
+    }
+    .scope-switch { display: flex; flex-wrap: wrap; gap: 7px; }
+    .scope-button, .ghost-button {
+      padding: 9px 14px;
+      border: 0;
+      border-radius: 999px;
+      color: var(--ink);
+      background: #e6edef;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .scope-button[aria-pressed="true"] { color: #fff; background: var(--sea); }
+    .ghost-button { border: 1px solid var(--line); background: transparent; }
+
+    .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; }
+    .side-nav {
+      position: sticky;
+      top: 88px;
+      display: grid;
+      gap: 5px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(255, 253, 248, .88);
+    }
+    .side-nav a { padding: 9px 11px; border-radius: 10px; color: var(--muted); font-size: 13px; font-weight: 750; text-decoration: none; }
+    .side-nav a:hover { color: var(--ink); background: var(--sea-soft); }
+    main { display: grid; gap: 18px; min-width: 0; }
+    .section { min-width: 0; padding: 26px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255, 253, 248, .95); box-shadow: 0 8px 28px rgba(24, 49, 60, .055); }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
+    h2 { font-size: clamp(25px, 3vw, 38px); letter-spacing: -.03em; }
+    h3 { font-size: 20px; }
+    .section-copy { max-width: 820px; margin-top: 8px; color: var(--muted); }
+    .badge { display: inline-flex; margin-bottom: 8px; padding: 5px 9px; border-radius: 999px; font: 800 10px/1 Consolas, ui-monospace, monospace; letter-spacing: .05em; text-transform: uppercase; }
+    .badge.verified { color: var(--green); background: var(--green-soft); }
+    .badge.recommended { color: var(--coral); background: var(--coral-soft); }
+    .badge.deferred { color: var(--blue); background: var(--blue-soft); }
+
+    .stats, .decision-grid, .risk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .decision-grid, .risk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .stat, .card { padding: 16px; border-radius: 14px; background: #edf2f1; }
+    .stat-label, .small { color: var(--muted); font-size: 13px; }
+    .stat-value { margin-top: 5px; color: var(--sea); font-size: clamp(23px, 3vw, 36px); font-weight: 850; line-height: 1; }
+    .card strong { display: block; margin: 8px 0 5px; }
+    .callout { margin-top: 16px; padding: 15px 17px; border-left: 5px solid var(--coral); border-radius: 0 12px 12px 0; background: var(--coral-soft); }
+    .callout.good { border-color: var(--green); background: var(--green-soft); }
+    .callout.warn { border-color: var(--gold); background: var(--gold-soft); }
+
+    .flow { display: grid; grid-template-columns: repeat(6, minmax(115px, 1fr)); gap: 8px; }
+    .flow-step { position: relative; min-height: 135px; padding: 15px; border-radius: 14px; background: var(--sea-soft); }
+    .flow-step:nth-child(4), .flow-step:nth-child(5) { background: var(--coral-soft); }
+    .flow-step:nth-child(6) { background: var(--blue-soft); }
+    .flow.current .flow-step { background: #edf2f1; }
+    .flow-step:not(:last-child)::after { position: absolute; z-index: 2; top: 46%; right: -9px; color: var(--sea); font-weight: 900; content: "->"; }
+    .step-no { display: block; margin-bottom: 12px; color: var(--sea); font: 850 11px/1 Consolas, ui-monospace, monospace; }
+    .flow-step strong { display: block; margin-bottom: 7px; }
+
+    .timeline { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .timeline-card { padding: 18px; border: 1px solid var(--line); border-radius: 15px; background: #fbfaf5; }
+    .period-bar { display: flex; margin: 16px 0 12px; overflow: hidden; border-radius: 999px; color: #fff; font: 800 11px/34px Consolas, ui-monospace, monospace; text-align: center; }
+    .period-bar span:first-child { width: 25%; background: var(--sea); }
+    .period-bar span:last-child { width: 75%; background: var(--coral); }
+    .period-labels { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; }
+
+    .phase-list { display: grid; gap: 12px; }
+    .phase {
+      display: grid;
+      grid-template-columns: 54px minmax(190px, .78fr) minmax(300px, 1.45fr) minmax(200px, .77fr);
+      gap: 14px;
+      align-items: start;
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fbfaf5;
+    }
+    .phase[data-visible="false"] { display: none; }
+    .phase-number { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: #fff; background: var(--sea); font: 850 14px/1 Consolas, ui-monospace, monospace; }
+    .phase-state { display: inline-flex; margin-bottom: 7px; padding: 4px 7px; border-radius: 999px; color: var(--blue); background: var(--blue-soft); font: 800 10px/1 Consolas, ui-monospace, monospace; text-transform: uppercase; }
+    .phase-state.completed { color: var(--green); background: var(--green-soft); }
+    .phase-title { font-weight: 850; }
+    .tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .tag { padding: 4px 7px; border-radius: 7px; color: #50636b; background: #e4ebeb; font: 750 10px/1 Consolas, ui-monospace, monospace; text-transform: uppercase; }
+    details { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+    summary { color: var(--sea); font-weight: 800; cursor: pointer; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; min-width: 760px; border-collapse: collapse; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font: 800 10px/1.2 Consolas, ui-monospace, monospace; letter-spacing: .05em; text-transform: uppercase; }
+    pre { margin: 0; padding: 16px; overflow-x: auto; border-radius: 14px; color: #d8ebe8; background: #17323d; font: 12px/1.65 Consolas, ui-monospace, monospace; }
+
+    .checklist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+    .check-row { display: flex; align-items: flex-start; gap: 9px; padding: 11px; border-radius: 10px; background: #edf2f1; }
+    .check-row input { margin-top: 4px; accent-color: var(--sea); }
+    .check-row[data-verified="true"] { background: var(--green-soft); }
+    .notes { width: 100%; min-height: 140px; margin-top: 10px; padding: 14px; resize: vertical; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: #fbfaf5; }
+    ul, ol { margin: 8px 0 0; padding-left: 20px; }
+    li + li { margin-top: 5px; }
+    .footer { padding: 22px 0 4px; color: var(--muted); font-size: 12px; text-align: center; }
+
+    @media (max-width: 1080px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .side-nav { position: static; display: flex; overflow-x: auto; }
+      .side-nav a { flex: 0 0 auto; white-space: nowrap; }
+      .flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .flow-step:nth-child(3)::after { display: none; }
+      .phase { grid-template-columns: 48px minmax(0, 1fr); }
+      .phase > :nth-child(n + 3) { grid-column: 2; }
+    }
+    @media (max-width: 760px) {
+      .shell { width: min(100% - 20px, 1460px); padding-top: 10px; }
+      .masthead { grid-template-columns: minmax(0, 1fr); padding: 24px; }
+      .toolbar { position: static; align-items: stretch; flex-direction: column; }
+      .stats, .decision-grid, .risk-grid, .timeline, .checklist { grid-template-columns: minmax(0, 1fr); }
+      .flow { grid-template-columns: minmax(0, 1fr); }
+      .flow-step:not(:last-child)::after { top: auto; right: 48%; bottom: -17px; content: "v"; }
+      .section { padding: 19px; }
+      .section-head { align-items: start; flex-direction: column; }
+      .phase { grid-template-columns: 42px minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <div>
+        <div class="eyebrow">Backend implementation plan - PB-PREM-02</div>
+        <h1>Premium Renewal Access Timeline</h1>
+        <p class="lead">Plan untuk memastikan pembelian Premium lanjutan terbaca sebagai satu akses berkesinambungan, tanpa mengaburkan paket yang sedang aktif, renewal yang sudah dibayar, atau tanggal akhir akses efektif.</p>
+      </div>
+      <div class="meta">
+        <div class="meta-row"><span>Status</span><strong class="status complete">Core implemented</strong></div>
+        <div class="meta-row"><span>Tanggal</span><strong>18 Desember 2026</strong></div>
+        <div class="meta-row"><span>Scope</span><strong>Backend + contract handoff</strong></div>
+        <div class="meta-row"><span>Owner</span><strong>Commerce / Student Experience</strong></div>
+        <div class="meta-row"><span>Migration</span><strong>Tidak diperlukan</strong></div>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="scope-switch" aria-label="Pilih cakupan plan">
+        <button class="scope-button" type="button" data-scope="minimal" aria-pressed="false">Hotfix contract</button>
+        <button class="scope-button" type="button" data-scope="core" aria-pressed="true">Recommended core</button>
+        <button class="scope-button" type="button" data-scope="full" aria-pressed="false">Full hardening</button>
+      </div>
+      <button class="ghost-button" id="reset-review" type="button">Reset review</button>
+    </div>
+
+    <div class="layout">
+      <nav class="side-nav" aria-label="Daftar isi">
+        <a href="#summary">Ringkasan</a>
+        <a href="#evidence">Bukti</a>
+        <a href="#current-flow">Flow saat ini</a>
+        <a href="#decisions">Keputusan</a>
+        <a href="#target-flow">Target flow</a>
+        <a href="#contract">API contract</a>
+        <a href="#phases">Fase</a>
+        <a href="#tests">Test matrix</a>
+        <a href="#rollout">Rollout</a>
+        <a href="#risks">Risiko</a>
+        <a href="#acceptance">Acceptance</a>
+        <a href="#review">Review</a>
+      </nav>
+
+      <main>
+        <section class="section" id="summary">
+          <div class="section-head">
+            <div>
+              <span class="badge recommended">Recommended plan</span>
+              <h2>Ringkasan keputusan</h2>
+              <p class="section-copy" id="scope-description">Tambahkan proyeksi access timeline yang memisahkan periode aktif saat ini dari renewal berbayar yang sudah terjadwal. Contract lama dipertahankan dan field baru bersifat additive.</p>
+            </div>
+          </div>
+          <div class="stats">
+            <div class="stat"><div class="stat-label">Data pembayaran hilang</div><div class="stat-value">0</div></div>
+            <div class="stat"><div class="stat-label">Akar masalah</div><div class="stat-value">Read model</div></div>
+            <div class="stat"><div class="stat-label">Schema migration</div><div class="stat-value">None</div></div>
+            <div class="stat"><div class="stat-label">Contract strategy</div><div class="stat-value">Additive</div></div>
+          </div>
+          <div class="callout good"><strong>Verified:</strong> order 3 bulan sudah <code>PAID</code> dan entitlement sudah tersimpan untuk 15 Januari - 15 April 2027. Total chain database adalah 4 bulan.</div>
+          <div class="callout"><strong>Bug:</strong> endpoint membership hanya memilih grant yang aktif pada waktu request. Renewal masa depan yang sudah dibayar tidak masuk response, sehingga UI tetap menampilkan akhir akses 15 Januari.</div>
+          <div class="callout good"><strong>Execution result:</strong> recommended core selesai pada 18 Desember 2026. Endpoint sekarang mengembalikan <code>accessEndsAt</code> dan <code>scheduledRenewals</code>, mempertahankan semantics field lama, serta lulus unit test, focused membership integration, OpenAPI contract, duplicate webhook, dan concurrent renewal checks.</div>
+          <div class="callout warn"><strong>Validation note:</strong> full Flyway startup masih tertahan oleh migration existing <code>V37__universal_question_types.sql</code> yang memicu guard immutable question version. Focused integration dijalankan pada schema sampai V36 dengan Flyway dinonaktifkan; blocker ini berada di luar scope renewal.</div>
+        </section>
+
+        <section class="section" id="evidence">
+          <div class="section-head"><div><span class="badge verified">Verified evidence</span><h2>Baseline yang sudah dibuktikan</h2><p class="section-copy">Fakta ini berasal dari code path dan database lokal yang menjalankan transaksi pada screenshot.</p></div></div>
+          <div class="timeline">
+            <article class="timeline-card">
+              <h3>Data entitlement aktual</h3>
+              <div class="period-bar" aria-label="Satu bulan aktif dan tiga bulan terjadwal"><span>1 bulan</span><span>3 bulan renewal</span></div>
+              <div class="period-labels"><span>15 Des 2026</span><span>15 Jan 2027</span><span>15 Apr 2027</span></div>
+              <p class="small" style="margin-top:12px">Order kedua: <code>5a4b237c-c77c-4229-83ac-4fad9f6fa062</code>, status <code>PAID</code>, grant tidak direvoke.</p>
+            </article>
+            <article class="timeline-card">
+              <h3>Response membership saat ini</h3>
+              <ul class="small">
+                <li><code>tier = PREMIUM</code></li>
+                <li><code>plan = PREMIUM_1_MONTH</code></li>
+                <li><code>endsAt = 15 Jan 2027</code></li>
+                <li>Renewal 3 bulan tidak direpresentasikan.</li>
+              </ul>
+              <p class="small" style="margin-top:12px">Frontend dan proxy memakai <code>cache: no-store</code>; stale cache bukan penyebab.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="current-flow">
+          <div class="section-head"><div><span class="badge verified">Current behavior</span><h2>Flow backend saat ini</h2></div></div>
+          <div class="flow current">
+            <div class="flow-step"><span class="step-no">01</span><strong>Checkout renewal</strong><p class="small">User memilih paket 3 bulan dan order menyimpan snapshot durasi.</p></div>
+            <div class="flow-step"><span class="step-no">02</span><strong>Midtrans PAID</strong><p class="small">Webhook atau reconciliation mengonfirmasi status otoritatif.</p></div>
+            <div class="flow-step"><span class="step-no">03</span><strong>Serialize activation</strong><p class="small">Row user dikunci agar renewal bersamaan tidak tumpang tindih.</p></div>
+            <div class="flow-step"><span class="step-no">04</span><strong>Append grant</strong><p class="small">Start memakai <code>max(ends_at)</code>; 3 bulan dimulai setelah paket lama.</p></div>
+            <div class="flow-step"><span class="step-no">05</span><strong>Read membership</strong><p class="small">Query hanya mengambil grant dengan <code>starts_at &lt;= now &lt; ends_at</code>.</p></div>
+            <div class="flow-step"><span class="step-no">06</span><strong>UI tampak belum berubah</strong><p class="small">Tanggal akhir tetap milik periode 1 bulan walau renewal tersimpan.</p></div>
+          </div>
+        </section>
+
+        <section class="section" id="decisions">
+          <div class="section-head"><div><span class="badge recommended">Accepted direction</span><h2>Keputusan produk dan teknis</h2></div></div>
+          <div class="decision-grid">
+            <article class="card"><span class="badge verified">Preserve</span><strong>Aktivasi pembayaran tetap</strong><p class="small">Logic append grant, lock user, idempotency order, dan status provider tidak diubah karena sudah benar.</p></article>
+            <article class="card"><span class="badge recommended">Additive</span><strong>Pisahkan current vs effective access</strong><p class="small"><code>endsAt</code> tetap periode aktif. Field baru <code>accessEndsAt</code> menjadi tanggal akses efektif setelah renewal terjadwal.</p></article>
+            <article class="card"><span class="badge recommended">Explicit</span><strong>Expose scheduled renewals</strong><p class="small">Response menyertakan paket dan periode renewal yang sudah dibayar agar consumer tidak menebak dari transaksi.</p></article>
+            <article class="card"><span class="badge verified">Compatibility</span><strong>Client lama tetap aman</strong><p class="small">Tidak mengganti arti field lama. Client yang belum menggunakan field baru tetap menerima contract valid.</p></article>
+            <article class="card"><span class="badge recommended">Correctness</span><strong>Hanya chain berkesinambungan</strong><p class="small">Grant dengan gap waktu tidak boleh langsung memperpanjang <code>accessEndsAt</code> periode aktif.</p></article>
+            <article class="card"><span class="badge deferred">Non-goal</span><strong>Bukan payment history API</strong><p class="small">Plan ini tidak membuat daftar semua transaksi, refund workflow, atau redesign frontend.</p></article>
+          </div>
+        </section>
+
+        <section class="section" id="target-flow">
+          <div class="section-head"><div><span class="badge recommended">Target behavior</span><h2>Flow yang dituju</h2></div></div>
+          <div class="flow">
+            <div class="flow-step"><span class="step-no">01</span><strong>Load eligible grants</strong><p class="small">Paid, tidak direvoke, subscription masih valid, dan belum berakhir.</p></div>
+            <div class="flow-step"><span class="step-no">02</span><strong>Select current grant</strong><p class="small">Pertahankan aturan benefits dan plan yang aktif saat ini.</p></div>
+            <div class="flow-step"><span class="step-no">03</span><strong>Build continuous chain</strong><p class="small">Urutkan future grants dan lanjutkan hanya jika start tidak melewati chain end.</p></div>
+            <div class="flow-step"><span class="step-no">04</span><strong>Project access timeline</strong><p class="small">Current period, access end efektif, dan scheduled renewals dibentuk terpisah.</p></div>
+            <div class="flow-step"><span class="step-no">05</span><strong>Return additive contract</strong><p class="small">Consumer lama tetap menerima field existing; consumer baru mendapat timeline lengkap.</p></div>
+            <div class="flow-step"><span class="step-no">06</span><strong>Display clear status</strong><p class="small">Frontend dapat mengatakan: aktif 1 bulan + renewal 3 bulan, akses sampai 15 April.</p></div>
+          </div>
+        </section>
+
+        <section class="section" id="contract">
+          <div class="section-head"><div><span class="badge recommended">API proposal</span><h2>Contract membership additive</h2><p class="section-copy">Endpoint tetap <code>GET /api/v1/users/current/membership</code>. Field lama tidak dihapus atau diubah maknanya.</p></div></div>
+          <pre>{
+  "tier": "PREMIUM",
+  "startsAt": "2026-12-15T16:49:17Z",
+  "endsAt": "2027-01-15T16:49:17Z",
+  "accessEndsAt": "2027-04-15T16:49:17Z",
+  "plan": {
+    "code": "PREMIUM_1_MONTH",
+    "name": "Premium 1 Bulan",
+    "months": 1
+  },
+  "scheduledRenewals": [
+    {
+      "startsAt": "2027-01-15T16:49:17Z",
+      "endsAt": "2027-04-15T16:49:17Z",
+      "plan": {
+        "code": "PREMIUM_3_MONTH",
+        "name": "Premium 3 Bulan",
+        "months": 3
+      }
+    }
+  ],
+  "benefits": { "fullLeaderboard": true },
+  "leaderboardPreviewLimit": 3,
+  "dailyTryoutLimit": 5
+}</pre>
+          <div class="callout warn"><strong>Semantics:</strong> <code>endsAt</code> adalah akhir periode aktif sekarang. <code>accessEndsAt</code> adalah akhir akses efektif dari chain berkesinambungan. Benefits tetap mengikuti grant yang sedang aktif, bukan paket masa depan.</div>
+          <div class="table-wrap" style="margin-top:18px">
+            <table>
+              <thead><tr><th>Field</th><th>Status</th><th>Sumber</th><th>Aturan</th></tr></thead>
+              <tbody>
+                <tr><td><code>startsAt</code></td><td>Existing</td><td>Current grant</td><td>Tidak berubah.</td></tr>
+                <tr><td><code>endsAt</code></td><td>Existing</td><td>Current grant</td><td>Tidak diubah menjadi aggregate agar plan aktif tetap konsisten.</td></tr>
+                <tr><td><code>accessEndsAt</code></td><td>New</td><td>Continuous grant chain</td><td>Nilai akhir chain valid; fallback sama dengan <code>endsAt</code>.</td></tr>
+                <tr><td><code>scheduledRenewals</code></td><td>New</td><td>Future grants in chain</td><td>Urut berdasarkan start; hanya paid, valid, dan tidak direvoke.</td></tr>
+                <tr><td><code>plan</code></td><td>Existing</td><td>Current grant order snapshot</td><td>Tidak diganti dengan plan future.</td></tr>
+                <tr><td><code>benefits</code></td><td>Existing</td><td>Current grant</td><td>Tidak mengaktifkan benefits future lebih awal.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="section" id="phases">
+          <div class="section-head"><div><span class="badge recommended">Execution order</span><h2>Fase implementasi</h2><p class="section-copy" id="scope-outcome">Recommended core menampilkan seluruh perubahan backend yang diperlukan dan handoff contract.</p></div></div>
+          <div class="phase-list">
+            <article class="phase" data-scope="minimal core full">
+              <div class="phase-number">0</div>
+              <div><span class="phase-state completed">Completed</span><div class="phase-title">Lock the regression fixture</div><div class="tags"><span class="tag">Test data</span><span class="tag">1m + 3m</span></div></div>
+              <div class="small">Buat integration fixture dengan purchase 1 bulan lalu renewal 3 bulan. Pastikan database menghasilkan dua grant tersambung sebelum mengubah query membership.</div>
+              <div class="small"><strong>Exit:</strong> test merah membuktikan response masih berakhir pada grant pertama.</div>
+            </article>
+
+            <article class="phase" data-scope="minimal core full">
+              <div class="phase-number">1</div>
+              <div><span class="phase-state completed">Completed</span><div class="phase-title">Add effective access field</div><div class="tags"><span class="tag">DTO</span><span class="tag">Repository</span></div></div>
+              <div class="small">Tambahkan <code>accessEndsAt</code> secara additive dan hitung dari grant valid yang tersambung dengan periode aktif. Hotfix dapat berhenti pada fase ini.</div>
+              <div class="small"><strong>Exit:</strong> kasus nyata menghasilkan <code>accessEndsAt = 15 Apr 2027</code>.</div>
+            </article>
+
+            <article class="phase" data-scope="core full">
+              <div class="phase-number">2</div>
+              <div><span class="phase-state completed">Completed</span><div class="phase-title">Expose scheduled renewals</div><div class="tags"><span class="tag">Contract</span><span class="tag">Projection</span></div></div>
+              <div class="small">Tambahkan <code>ScheduledRenewal</code> dan bentuk list hanya dari grant future yang masuk continuous chain. Gunakan snapshot order agar plan yang sudah dinonaktifkan tetap terbaca.</div>
+              <div class="small"><strong>Exit:</strong> response membedakan paket aktif dan renewal 3 bulan tanpa ambiguitas.</div>
+            </article>
+
+            <article class="phase" data-scope="core full">
+              <div class="phase-number">3</div>
+              <div><span class="phase-state completed">Completed</span><div class="phase-title">Contract and integration coverage</div><div class="tags"><span class="tag">Tests</span><span class="tag">OpenAPI</span></div></div>
+              <div class="small">Perluas Student Experience dan Midtrans integration tests. Perbarui OpenAPI/runtime docs serta contoh response membership.</div>
+              <div class="small"><strong>Exit:</strong> renewal, duplicate webhook, revoked grant, gap, dan deactivated plan teruji.</div>
+            </article>
+
+            <article class="phase" data-scope="full">
+              <div class="phase-number">4</div>
+              <div><span class="phase-state">Deferred</span><div class="phase-title">Operational hardening</div><div class="tags"><span class="tag">Diagnostics</span><span class="tag">Audit</span></div></div>
+              <div class="small">Tambahkan diagnostic query/runbook untuk membandingkan paid orders, grants, current period, dan effective access. Log warning hanya jika paid renewal tidak memiliki grant.</div>
+              <div class="small"><strong>Exit:</strong> support dapat membedakan payment failure dari projection mismatch tanpa akses manual kompleks.</div>
+            </article>
+
+            <article class="phase" data-scope="core full">
+              <div class="phase-number">5</div>
+              <div><span class="phase-state completed">Completed</span><div class="phase-title">Frontend contract handoff</div><div class="tags"><span class="tag">No FE edits</span><span class="tag">Deploy order</span></div></div>
+              <div class="small">Dokumentasikan agar frontend memakai <code>accessEndsAt ?? endsAt</code> untuk status akses dan menampilkan scheduled renewal secara eksplisit. Implementasi frontend berada di task terpisah.</div>
+              <div class="small"><strong>Exit:</strong> backend dapat dideploy lebih dulu tanpa mematahkan client lama.</div>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="tests">
+          <div class="section-head"><div><span class="badge recommended">Validation matrix</span><h2>Skenario yang wajib dibuktikan</h2></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Scenario</th><th>Current period</th><th>Effective access</th><th>Scheduled</th><th>Expected guard</th></tr></thead>
+              <tbody>
+                <tr><td>1 bulan tanpa renewal</td><td>1 bulan</td><td>Sama dengan current end</td><td>Kosong</td><td>Backward-compatible.</td></tr>
+                <tr><td>1 bulan + paid 3 bulan</td><td>Tetap paket 1 bulan</td><td>Current end + 3 bulan</td><td>Satu item 3 bulan</td><td>Kasus utama user.</td></tr>
+                <tr><td>Duplicate webhook</td><td>Tidak berubah</td><td>Tidak bertambah dua kali</td><td>Satu item</td><td>Order grant unique.</td></tr>
+                <tr><td>Dua renewal concurrent</td><td>Tetap current</td><td>Chain berurutan</td><td>Dua item</td><td>User row lock tetap dipakai.</td></tr>
+                <tr><td>PENDING / EXPIRED order</td><td>Tidak berubah</td><td>Tidak diperpanjang</td><td>Tidak muncul</td><td>Hanya order PAID.</td></tr>
+                <tr><td>Future grant dengan gap</td><td>Tetap current</td><td>Berhenti sebelum gap</td><td>Tidak digabung</td><td>Continuous-chain rule.</td></tr>
+                <tr><td>Renewal direvoke</td><td>Tetap current bila valid</td><td>Recalculate tanpa renewal</td><td>Item hilang</td><td>Revoked grant excluded.</td></tr>
+                <tr><td>Plan dinonaktifkan setelah bayar</td><td>Snapshot tetap terbaca</td><td>Tetap benar</td><td>Tetap tampil</td><td>Tidak bergantung plan active.</td></tr>
+                <tr><td>Current grant habis tepat boundary</td><td>Renewal menjadi current</td><td>Tetap final chain end</td><td>List bergeser</td><td>No gap at exact timestamp.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="section" id="rollout">
+          <div class="section-head"><div><span class="badge verified">Safe delivery</span><h2>Compatibility, rollout, dan rollback</h2></div></div>
+          <div class="decision-grid">
+            <article class="card"><strong>Deploy backend first</strong><p class="small">Field additive diabaikan client lama. Tidak perlu feature flag atau coordinated downtime.</p></article>
+            <article class="card"><strong>No data backfill</strong><p class="small">Grant yang dibutuhkan sudah ada. Perubahan hanya membentuk read model dari data existing.</p></article>
+            <article class="card"><strong>Rollback ringan</strong><p class="small">Rollback code menghapus field baru dari response; tidak ada migration yang perlu dibatalkan.</p></article>
+            <article class="card"><strong>Authorization tetap</strong><p class="small">Endpoint hanya membaca membership principal saat ini. Tidak membuka data user lain.</p></article>
+            <article class="card"><strong>Concurrency unchanged</strong><p class="small">Aktivasi renewal tetap memakai lock pada <code>app_user</code> dan unique order grant.</p></article>
+            <article class="card"><strong>Snapshot consistency</strong><p class="small">Satu request harus membentuk current period dan scheduled list dari snapshot query yang konsisten.</p></article>
+          </div>
+          <div class="callout warn"><strong>Deploy gate:</strong> sebelum frontend mengubah label, verifikasi response akun kasus nyata mengembalikan <code>endsAt = 15 Jan</code> dan <code>accessEndsAt = 15 Apr</code>.</div>
+        </section>
+
+        <section class="section" id="risks">
+          <div class="section-head"><div><span class="badge deferred">Risk register</span><h2>Risiko dan mitigasi</h2></div></div>
+          <div class="risk-grid">
+            <article class="card"><strong>Gap ikut dihitung</strong><p class="small">Mitigasi: fold grant terurut dan berhenti saat <code>startsAt &gt; chainEnd</code>.</p></article>
+            <article class="card"><strong>Benefits aktif terlalu awal</strong><p class="small">Mitigasi: benefits dan plan top-level tetap berasal dari current grant.</p></article>
+            <article class="card"><strong>Semantics field lama berubah</strong><p class="small">Mitigasi: jangan overload <code>endsAt</code>; gunakan field additive.</p></article>
+            <article class="card"><strong>Query membesar</strong><p class="small">Mitigasi: filter satu user dan grant belum berakhir; index interval sudah tersedia.</p></article>
+            <article class="card"><strong>Revocation tidak tercermin</strong><p class="small">Mitigasi: filter grant revoked dan subscription status pada setiap request.</p></article>
+            <article class="card"><strong>Frontend masih membingungkan</strong><p class="small">Mitigasi: handoff copy wajib membedakan current package, scheduled renewal, dan effective end.</p></article>
+          </div>
+          <div class="callout"><strong>Non-goals:</strong> refund otomatis, proration, menggabungkan plan menjadi SKU 4 bulan, payment history lengkap, perubahan Midtrans, dan redesign Premium UI.</div>
+        </section>
+
+        <section class="section" id="acceptance">
+          <div class="section-head"><div><span class="badge recommended">Definition of done</span><h2>Acceptance criteria dan checklist</h2></div></div>
+          <div class="checklist" id="implementation-checklist">
+            <label class="check-row" data-verified="true"><input type="checkbox" data-key="fixture" checked><span>Fixture 1 bulan + renewal 3 bulan mereproduksi response lama yang salah.</span></label>
+            <label class="check-row" data-verified="true"><input type="checkbox" data-key="dto" checked><span>DTO membership memiliki <code>accessEndsAt</code> dan <code>scheduledRenewals</code> secara additive.</span></label>
+            <label class="check-row" data-verified="true"><input type="checkbox" data-key="chain" checked><span>Builder hanya menggabungkan grant paid, valid, tidak direvoke, dan berkesinambungan.</span></label>
+            <label class="check-row" data-verified="true"><input type="checkbox" data-key="benefits" checked><span>Plan dan benefits top-level tetap mengikuti current grant.</span></label>
+            <label class="check-row" data-verified="true"><input type="checkbox" data-key="case" checked><span>Kasus order aktual menghasilkan effective access sampai 15 April 2027.</span></label>
+            <label class="check-row" data-verified="true"><input type="checkbox" data-key="duplicate" checked><span>Duplicate dan concurrent webhook tidak menggandakan renewal.</span></label>
+            <label class="check-row" data-verified="true"><input type="checkbox" data-key="revoked" checked><span>Revoked, expired, cancelled, dan gapped grants tidak memperpanjang access timeline.</span></label>
+            <label class="check-row" data-verified="true"><input type="checkbox" data-key="openapi" checked><span>OpenAPI dan dokumentasi handoff menjelaskan semantics setiap field.</span></label>
+            <label class="check-row"><input type="checkbox" data-key="suite"><span>Focused integration tests dan backend suite relevan lulus.</span></label>
+            <label class="check-row" data-verified="true"><input type="checkbox" data-key="handoff" checked><span>Frontend handoff memakai fallback <code>accessEndsAt ?? endsAt</code>.</span></label>
+          </div>
+        </section>
+
+        <section class="section" id="review">
+          <div class="section-head"><div><span class="badge deferred">Reviewer workspace</span><h2>Catatan persetujuan</h2><p class="section-copy">Catatan dan checklist tersimpan lokal di browser. Tidak ada data yang dikirim keluar.</p></div></div>
+          <textarea class="notes" id="review-notes" placeholder="Tulis keputusan, perubahan scope, atau catatan implementasi..."></textarea>
+        </section>
+      </main>
+    </div>
+
+    <footer class="footer">PB-PREM-02 - Premium Renewal Access Timeline - implementation record untuk recommended core.</footer>
+  </div>
+
+  <script>
+    const storageKey = "pastisiap:plan:premium-renewal-access:v2";
+    const scopes = {
+      minimal: {
+        description: "Hotfix additive: expose tanggal akhir akses efektif tanpa mengubah aktivasi pembayaran atau schema.",
+        outcome: "Scope minimal: regression fixture + accessEndsAt."
+      },
+      core: {
+        description: "Tambahkan proyeksi access timeline yang memisahkan periode aktif saat ini dari renewal berbayar yang sudah terjadwal. Contract lama dipertahankan dan field baru bersifat additive.",
+        outcome: "Recommended core: contract lengkap, tests, dokumentasi, dan handoff rollout."
+      },
+      full: {
+        description: "Recommended core ditambah diagnostics support untuk mendeteksi paid order tanpa grant dan mempercepat investigasi operasional.",
+        outcome: "Full hardening: core flow + operational diagnostics."
+      }
+    };
+
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(storageKey) || "{}"); }
+      catch { return {}; }
+    }
+
+    function saveState() {
+      const checks = {};
+      document.querySelectorAll("[data-key]").forEach((input) => { checks[input.dataset.key] = input.checked; });
+      localStorage.setItem(storageKey, JSON.stringify({
+        scope: document.querySelector('.scope-button[aria-pressed="true"]').dataset.scope,
+        checks,
+        notes: document.getElementById("review-notes").value
+      }));
+    }
+
+    function applyScope(scope) {
+      document.querySelectorAll(".scope-button").forEach((button) => {
+        button.setAttribute("aria-pressed", String(button.dataset.scope === scope));
+      });
+      document.querySelectorAll(".phase").forEach((phase) => {
+        phase.dataset.visible = String(phase.dataset.scope.split(" ").includes(scope));
+      });
+      document.getElementById("scope-description").textContent = scopes[scope].description;
+      document.getElementById("scope-outcome").textContent = scopes[scope].outcome;
+    }
+
+    const state = loadState();
+    applyScope(state.scope && scopes[state.scope] ? state.scope : "core");
+    document.querySelectorAll("[data-key]").forEach((input) => {
+      input.checked = Boolean(state.checks && state.checks[input.dataset.key]);
+      input.closest(".check-row").dataset.verified = String(input.checked);
+      input.addEventListener("change", () => {
+        input.closest(".check-row").dataset.verified = String(input.checked);
+        saveState();
+      });
+    });
+    document.getElementById("review-notes").value = state.notes || "";
+    document.getElementById("review-notes").addEventListener("input", saveState);
+    document.querySelectorAll(".scope-button").forEach((button) => {
+      button.addEventListener("click", () => { applyScope(button.dataset.scope); saveState(); });
+    });
+    document.getElementById("reset-review").addEventListener("click", () => {
+      localStorage.removeItem(storageKey);
+      document.querySelectorAll("[data-key]").forEach((input) => {
+        input.checked = false;
+        input.closest(".check-row").dataset.verified = "false";
+      });
+      document.getElementById("review-notes").value = "";
+      applyScope("core");
+    });
+  </script>
+</body>
+</html>

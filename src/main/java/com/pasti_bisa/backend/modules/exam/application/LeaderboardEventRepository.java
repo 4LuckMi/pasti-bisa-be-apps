@@ -6,6 +6,7 @@ import com.pasti_bisa.backend.modules.exam.application.dto.LeaderboardEventDtos.
 
 public interface LeaderboardEventRepository {
     RankingBuild create(CreateEventRequest request,Instant now);
+    RankingBuild createWeekly(CreateWeeklyChallengeRequest request,Instant now);
     RankingBuild open(UUID cohortId,Instant now);
     Registration register(String email,UUID cohortId,Instant now);
     Registration registration(String email,UUID cohortId);

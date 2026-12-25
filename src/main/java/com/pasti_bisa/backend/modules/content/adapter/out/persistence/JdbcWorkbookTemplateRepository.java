@@ -21,7 +21,7 @@ public class JdbcWorkbookTemplateRepository implements WorkbookTemplateRepositor
    if(sheets.isEmpty()||sheets.size()>30||sheets.stream().anyMatch(s->!s.name().matches("[^\\\\/?*\\[\\]:]{1,31}")))throw new BusinessException(409,"INVALID_TEMPLATE_SCOPE","Define 1 to 30 subtests with valid Excel sheet codes first");
    UUID template=UUID.randomUUID(),version=UUID.randomUUID();
    jdbc.update("INSERT INTO workbook_template(id,exam_type_id,code) VALUES(:id,:type,'STANDARD')",p(template).addValue("type",type));
-   jdbc.update("INSERT INTO workbook_template_version(id,template_id,version,headers) VALUES(:id,:template,1,:headers::jsonb)",p(version).addValue("template",template).addValue("headers",json.writeValueAsString(WorkbookColumns.HEADERS)));
+   jdbc.update("INSERT INTO workbook_template_version(id,template_id,version,headers,schema_version,metadata) VALUES(:id,:template,1,:headers::jsonb,2,:metadata::jsonb)",p(version).addValue("template",template).addValue("headers",json.writeValueAsString(WorkbookColumns.V2_HEADERS)).addValue("metadata",json.writeValueAsString(Map.of("format","UNIVERSAL_QUESTION_TEMPLATE"))));
    int index=0;for(var sheet:sheets)jdbc.update("INSERT INTO workbook_template_sheet(version_id,position,sheet_name,subtest_id) VALUES(:id,:position,:name,:subtest)",p(version).addValue("position",index++).addValue("name",sheet.name()).addValue("subtest",sheet.subtestId()));
    jdbc.update("UPDATE workbook_template_version SET status='PUBLISHED' WHERE id=:id",p(version));versions=List.of(version);
   }return versions.stream().map(this::get).toList();
@@ -30,7 +30,7 @@ public class JdbcWorkbookTemplateRepository implements WorkbookTemplateRepositor
   var sheets=jdbc.query("SELECT s.*,t.name FROM workbook_template_sheet s JOIN subtest t ON t.id=s.subtest_id WHERE version_id=:id ORDER BY position",p(version),
     (r,n)->new TemplateSheetDefinition(r.getInt("position"),r.getString("sheet_name"),r.getObject("subtest_id",UUID.class),r.getString("name")));
   return jdbc.queryForObject("SELECT v.*,t.exam_type_id FROM workbook_template_version v JOIN workbook_template t ON t.id=v.template_id WHERE v.id=:id AND v.status='PUBLISHED'",p(version),
-    (r,n)->new TemplateVersion(version,r.getObject("exam_type_id",UUID.class),r.getInt("version"),r.getString("status"),json.readValue(r.getString("headers"),json.getTypeFactory().constructCollectionType(List.class,String.class)),sheets));
+    (r,n)->new TemplateVersion(version,r.getObject("exam_type_id",UUID.class),r.getInt("version"),r.getString("status"),r.getInt("schema_version"),json.readValue(r.getString("headers"),json.getTypeFactory().constructCollectionType(List.class,String.class)),sheets));
  }
  @Override public WorkbookMetadata resolve(UUID actor,WorkbookMetadata metadata){
   if(metadata.templateVersionId()==null){
@@ -39,7 +39,7 @@ public class JdbcWorkbookTemplateRepository implements WorkbookTemplateRepositor
   }
   if(metadata.sheets()!=null)throw new BusinessException(400,"AMBIGUOUS_UPLOAD","Template uploads must not include manual sheet mapping");
   var v=get(metadata.templateVersionId());
-  if(!v.headers().equals(WorkbookColumns.HEADERS))throw new BusinessException(409,"UNSUPPORTED_TEMPLATE_VERSION","This server does not support this template format");
+  if(v.schemaVersion()==1&&!v.headers().equals(WorkbookColumns.HEADERS)||v.schemaVersion()==2&&!v.headers().equals(WorkbookColumns.V2_HEADERS))throw new BusinessException(409,"UNSUPPORTED_TEMPLATE_VERSION","This server does not support this template format");
   if(!v.examTypeId().equals(metadata.examTypeId())||metadata.sourceYear()==null||metadata.sourceTitle()==null||metadata.sourceTitle().isBlank()||metadata.usageScope()==null)
     throw new BusinessException(400,"INVALID_UPLOAD_METADATA","Exam type, year, source title, usage and matching template are required");
   // Serialize auto-source creation for the same source identity, including concurrent uploads.
@@ -60,4 +60,27 @@ public class JdbcWorkbookTemplateRepository implements WorkbookTemplateRepositor
   if(version!=null){int index=0;for(var sheet:get(version).sheets())jdbc.update("UPDATE import_sheet SET sheet_index=:position WHERE batch_id=:id AND sheet_name=:name",p(batch).addValue("position",index++).addValue("name",sheet.sheetName()));}
  }
  @Override public UUID pinnedVersion(UUID batch){return jdbc.queryForObject("SELECT template_version_id FROM import_batch WHERE id=:id",p(batch),UUID.class);}
+ @Override public WorkbookParser.TemplateWorkbookV2 definitionV2(UUID version){
+  var info=jdbc.queryForObject("""
+    SELECT c.code AS category_code,e.code AS exam_type_code,e.name AS exam_type_name
+    FROM workbook_template_version v JOIN workbook_template w ON w.id=v.template_id
+    JOIN exam_type e ON e.id=w.exam_type_id JOIN exam_category c ON c.id=e.category_id
+    WHERE v.id=:id AND v.schema_version=2 AND v.status='PUBLISHED'
+    """,p(version),(r,n)->new String[]{r.getString("category_code"),r.getString("exam_type_code"),r.getString("exam_type_name")});
+  var v=get(version);var topics=jdbc.query("""
+    SELECT t.code,t.name,t.subtest_id,s.code AS subtest_code FROM topic t JOIN subtest s ON s.id=t.subtest_id
+    JOIN workbook_template_version v ON v.id=:id JOIN workbook_template w ON w.id=v.template_id
+    WHERE s.exam_type_id=w.exam_type_id AND t.active ORDER BY s.code,t.code
+    """,p(version),(r,n)->new WorkbookParser.TemplateTopic(r.getString("code"),r.getString("name"),r.getObject("subtest_id",UUID.class),r.getString("subtest_code")));
+  return new WorkbookParser.TemplateWorkbookV2(version,info[0],info[1],info[2],v.sheets().stream().map(s->new TemplateSheet(s.sheetName(),s.subtestId())).toList(),topics);
+ }
+ @Override public UUID resolveTopicCode(UUID version,UUID subtestId,String code){
+  var ids=jdbc.query("""
+    SELECT t.id FROM topic t JOIN subtest s ON s.id=t.subtest_id
+    JOIN workbook_template_version v ON v.id=:version JOIN workbook_template w ON w.id=v.template_id
+    WHERE t.subtest_id=:subtest AND t.code=:code AND t.active AND s.exam_type_id=w.exam_type_id AND v.schema_version=2
+    """,new MapSqlParameterSource("version",version).addValue("subtest",subtestId).addValue("code",code.trim().toUpperCase(Locale.ROOT)),(r,n)->r.getObject(1,UUID.class));
+  if(ids.isEmpty())throw new BusinessException(400,"INVALID_TOPIC_CODE","Topic code is not active for this template sheet");
+  return ids.getFirst();
+ }
 }
