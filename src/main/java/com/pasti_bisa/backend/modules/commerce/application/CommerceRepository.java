@@ -11,7 +11,7 @@ import com.pasti_bisa.backend.modules.commerce.domain.PaymentMethod;
 
 public interface CommerceRepository {
     CheckoutDraft prepare(String email, UUID planId, PaymentMethod paymentMethod, PaymentFlow paymentFlow, String key,
-        String requestHash, Instant expiresAt);
+        String requestHash, String voucherCode, Instant now, Instant expiresAt);
     Optional<Instant> claimCheckout(UUID orderId, Instant now);
     void releaseCheckoutClaim(UUID orderId, Instant claimUntil);
     CheckoutSession attachProvider(UUID orderId, Instant claimUntil, CheckoutResult result);

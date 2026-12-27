@@ -50,6 +50,7 @@ class MidtransCheckoutIntegrationTests {
     private static final Map<String, String> SNAP_NOTIFICATION_URLS = new ConcurrentHashMap<>();
     private static final Map<String, String> SNAP_FINISH_URLS = new ConcurrentHashMap<>();
     private static final Map<String, String> SNAP_PAYMENT_METHODS = new ConcurrentHashMap<>();
+    private static final Map<String, Long> SNAP_AMOUNTS = new ConcurrentHashMap<>();
     private static final AtomicBoolean FAIL_SNAP = new AtomicBoolean();
     private static volatile CountDownLatch snapEntered;
     private static volatile CountDownLatch releaseSnap;
@@ -250,6 +251,134 @@ class MidtransCheckoutIntegrationTests {
         assertThat(grants(unstartedExpired)).isZero();
     }
 
+    @Test
+    void voucherCrudPreservesPendingOrderDiscountAndConsumesOnceOnPayment() throws Exception {
+        var admin = new Student().asAdmin();
+        var buyer = new Student();
+        UUID plan = plan();
+        String code = voucherCode();
+        assertStatus(buyer.voucherAdmin("POST", "/admin/vouchers", voucherBody(plan, code, 2, 1)), 403);
+        var voucher = assertStatus(admin.voucherAdmin("POST", "/admin/vouchers", voucherBody(plan, code, 2, 1)), 201);
+        String path = "/admin/vouchers/" + voucher.path("id").asString();
+        assertThat(admin.get(path).path("available").asInt()).isEqualTo(2);
+        assertThat(assertStatus(admin.voucherAdmin("POST", "/admin/vouchers", voucherBody(plan, code, 2, 1)), 409)
+            .path("code").asString()).isEqualTo("VOUCHER_CODE_EXISTS");
+
+        String key = UUID.randomUUID().toString();
+        var checkout = assertStatus(buyer.voucherCheckout(plan, key, code.toLowerCase(java.util.Locale.ROOT)), 201);
+        UUID order = UUID.fromString(checkout.path("id").asString());
+        assertThat(checkout.path("amountMinor").asLong()).isEqualTo(40000);
+        assertThat(checkout.path("voucher").path("code").asString()).isEqualTo(code);
+        assertThat(checkout.path("voucher").path("originalAmountMinor").asLong()).isEqualTo(50000);
+        assertThat(checkout.path("voucher").path("discountMinor").asLong()).isEqualTo(10000);
+        assertThat(SNAP_AMOUNTS.get(order.toString())).isEqualTo(40000);
+        assertThat(admin.get(path).path("reserved").asLong()).isOne();
+        assertThat(assertStatus(buyer.voucherCheckout(plan, UUID.randomUUID().toString(), code), 409)
+            .path("code").asString()).isEqualTo("VOUCHER_ACCOUNT_LIMIT_REACHED");
+        assertThat(assertStatus(buyer.checkout(plan, key), 409).path("code").asString()).isEqualTo("IDEMPOTENCY_CONFLICT");
+
+        var updated = assertStatus(admin.voucherAdmin("PATCH", path, Map.of("discountMinor", 15000, "reason", "Update offer")), 200);
+        assertThat(updated.path("discountMinor").asLong()).isEqualTo(15000);
+        assertThat(admin.voucherAdmin("DELETE", path, null).statusCode()).isEqualTo(204);
+        assertThat(admin.get(path).path("active").asBoolean()).isFalse();
+
+        var existing = assertStatus(buyer.voucherCheckout(plan, key, code), 201);
+        assertThat(existing).isEqualTo(checkout);
+        assertThat(assertStatus(new Student().voucherCheckout(plan, UUID.randomUUID().toString(), code), 422)
+            .path("code").asString()).isEqualTo("VOUCHER_NOT_AVAILABLE");
+
+        String transaction = UUID.randomUUID().toString();
+        status(order, transaction, "settlement", "200", "50000.00", "accept", "qris");
+        var notification = notification(order, transaction, "settlement", "40000.00", true);
+        assertThat(assertStatus(buyer.send(notification), 200).path("verified").asBoolean()).isFalse();
+        assertThat(grants(order)).isZero();
+
+        status(order, transaction, "settlement", "200", "40000.00", "accept", "qris");
+        assertThat(assertStatus(buyer.send(notification), 200).path("orderStatus").asString()).isEqualTo("PAID");
+        assertStatus(buyer.send(notification), 200);
+        var paid = admin.get(path);
+        assertThat(paid.path("reserved").asLong()).isZero();
+        assertThat(paid.path("used").asLong()).isOne();
+        assertThat(grants(order)).isOne();
+        assertThat(admin.get("/admin/vouchers?includeArchived=true").path("total").asInt())
+            .isGreaterThan(admin.get("/admin/vouchers").path("total").asInt());
+    }
+
+    @Test
+    void voucherQuotaIsReleasedForTerminalPaymentsAndUnstartedCheckoutExpiry() throws Exception {
+        var admin = new Student().asAdmin();
+        var buyer = new Student();
+        UUID plan = plan();
+        String code = voucherCode();
+        var voucher = assertStatus(admin.voucherAdmin("POST", "/admin/vouchers", voucherBody(plan, code, 1, 1)), 201);
+        String path = "/admin/vouchers/" + voucher.path("id").asString();
+
+        Map<String, String> terminal = Map.of("deny", "FAILED", "cancel", "CANCELLED", "expire", "EXPIRED");
+        for (var result : terminal.entrySet()) {
+            var checkout = assertStatus(buyer.voucherCheckout(plan, UUID.randomUUID().toString(), code), 201);
+            UUID order = UUID.fromString(checkout.path("id").asString());
+            String transaction = UUID.randomUUID().toString();
+            status(order, transaction, result.getKey(), "202", "40000.00", "accept", "qris");
+            var webhook = notification(order, transaction, result.getKey(), "40000.00", true);
+            assertThat(assertStatus(buyer.send(webhook), 200).path("orderStatus").asString()).isEqualTo(result.getValue());
+            assertStatus(buyer.send(webhook), 200);
+            assertThat(admin.get(path).path("available").asLong()).isOne();
+            assertThat(grants(order)).isZero();
+        }
+
+        String key = UUID.randomUUID().toString();
+        FAIL_SNAP.set(true);
+        assertStatus(buyer.voucherCheckout(plan, key, code), 502);
+        assertThat(admin.get(path).path("reserved").asLong()).isOne();
+        UUID abandoned = jdbc.queryForObject("SELECT id FROM purchase_order WHERE idempotency_key=?", UUID.class, key);
+        jdbc.update("""
+            UPDATE purchase_order SET reconcile_after=now()-interval '1 day', expires_at=now()-interval '6 minutes'
+            WHERE id=?
+            """, abandoned);
+        commerce.reconcilePendingPayments();
+        assertThat(buyer.payment(abandoned)).isEqualTo("EXPIRED");
+        assertThat(admin.get(path).path("available").asLong()).isOne();
+
+        String transaction = UUID.randomUUID().toString();
+        status(abandoned, transaction, "settlement", "200", "40000.00", "accept", "qris");
+        var late = notification(abandoned, transaction, "settlement", "40000.00", true);
+        assertThat(assertStatus(buyer.send(late), 200).path("orderStatus").asString()).isEqualTo("PAID");
+        assertThat(admin.get(path).path("used").asLong()).isOne();
+        assertThat(admin.get(path).path("available").asLong()).isZero();
+        assertThat(grants(abandoned)).isOne();
+    }
+
+    @Test
+    void concurrentCheckoutsCannotReserveTheSameLastVoucherSlot() throws Exception {
+        var admin = new Student().asAdmin();
+        var first = new Student();
+        var second = new Student();
+        UUID plan = plan();
+        String code = voucherCode();
+        var voucher = assertStatus(admin.voucherAdmin("POST", "/admin/vouchers", voucherBody(plan, code, 1, 1)), 201);
+        var firstCall = first.client.sendAsync(first.voucherCheckoutRequest(plan, UUID.randomUUID().toString(), code),
+            HttpResponse.BodyHandlers.ofString());
+        var secondCall = second.client.sendAsync(second.voucherCheckoutRequest(plan, UUID.randomUUID().toString(), code),
+            HttpResponse.BodyHandlers.ofString());
+        var a = firstCall.get(10, TimeUnit.SECONDS);
+        var b = secondCall.get(10, TimeUnit.SECONDS);
+        assertThat(List.of(a.statusCode(), b.statusCode())).containsExactlyInAnyOrder(201, 409);
+        assertThat(assertStatus(a.statusCode() == 409 ? a : b, 409).path("code").asString())
+            .isEqualTo("VOUCHER_QUOTA_EXHAUSTED");
+        assertThat(admin.get("/admin/vouchers/" + voucher.path("id").asString()).path("reserved").asLong()).isOne();
+    }
+
+    private static String voucherCode() {
+        return "V-" + UUID.randomUUID().toString().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    private static Map<String, Object> voucherBody(UUID plan, String code, int quota, int perAccount) {
+        var now = Instant.now();
+        return Map.of("code", code, "planId", plan, "discountMinor", 10000, "startsAt", now.minusSeconds(60),
+            "endsAt", now.plusSeconds(3600), "totalQuota", quota, "perAccountLimit", perAccount,
+            "active", true, "reason", "Voucher integration test");
+    }
+
     private UUID plan() {
         UUID id = UUID.randomUUID();
         String code = "SNAP-" + id;
@@ -275,12 +404,16 @@ class MidtransCheckoutIntegrationTests {
     }
 
     private HttpRequest notification(UUID id, String transaction, String status, boolean valid) throws Exception {
-        String source = id + "20050000.00" + SIGNATURE_KEY;
+        return notification(id, transaction, status, "50000.00", valid);
+    }
+
+    private HttpRequest notification(UUID id, String transaction, String status, String amount, boolean valid) throws Exception {
+        String source = id + "200" + amount + SIGNATURE_KEY;
         String signature = valid ? HexFormat.of().formatHex(MessageDigest.getInstance("SHA-512")
             .digest(source.getBytes(StandardCharsets.UTF_8))) : "invalid";
         return request("/payments/webhooks/midtrans").header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(Map.of("order_id", id.toString(),
-                "transaction_id", transaction, "transaction_status", status, "gross_amount", "50000.00",
+                "transaction_id", transaction, "transaction_status", status, "gross_amount", amount,
                 "status_code", "200", "signature_key", signature)))).build();
     }
 
@@ -305,14 +438,48 @@ class MidtransCheckoutIntegrationTests {
     private class Student {
         final HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
         final String csrf;
+        final String email;
+        final UUID id;
 
         Student() throws Exception {
             var initial = get("/csrf").path("token").asString();
-            var details = Map.of("email", "snap-" + UUID.randomUUID() + "@example.com", "displayName", "Snap Test",
+            email = "snap-" + UUID.randomUUID() + "@example.com";
+            var details = Map.of("email", email, "displayName", "Snap Test",
                 "password", "Integration123!");
-            assertStatus(send(request("/auth/register").header("Content-Type", "application/json").header("X-CSRF-TOKEN", initial)
+            var registered = assertStatus(send(request("/auth/register").header("Content-Type", "application/json").header("X-CSRF-TOKEN", initial)
                 .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(details))).build()), 201);
+            id = UUID.fromString(registered.path("user").path("id").asString());
             csrf = get("/csrf").path("token").asString();
+        }
+
+        Student asAdmin() throws Exception {
+            jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'PLATFORM_ADMIN')", id);
+            var loginBody = Map.of("email", email, "password", "Integration123!");
+            assertStatus(send(request("/auth/login").header("Content-Type", "application/json").header("X-CSRF-TOKEN", csrf)
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(loginBody))).build()), 200);
+            return this;
+        }
+
+        HttpResponse<String> voucherAdmin(String method, String path, Object body) throws Exception {
+            String token = get("/csrf").path("token").asString();
+            var builder = request(path).header("X-CSRF-TOKEN", token);
+            var publisher = body == null ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body));
+            if (body != null) {
+                builder.header("Content-Type", "application/json");
+            }
+            return send(builder.method(method, publisher).build());
+        }
+
+        HttpRequest voucherCheckoutRequest(UUID plan, String key, String code) {
+            return request("/checkout-sessions").header("X-CSRF-TOKEN", csrf).header("Idempotency-Key", key)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(Map.of(
+                    "planId", plan, "paymentMethod", PaymentMethod.QRIS, "voucherCode", code)))).build();
+        }
+
+        HttpResponse<String> voucherCheckout(UUID plan, String key, String code) throws Exception {
+            return send(voucherCheckoutRequest(plan, key, code));
         }
 
         HttpRequest checkoutRequest(UUID plan, String key) {
@@ -377,6 +544,7 @@ class MidtransCheckoutIntegrationTests {
                     JsonNode requestBody = JSON.readTree(exchange.getRequestBody());
                     String id = requestBody.path("transaction_details").path("order_id").asString();
                     SNAP_CALLS.add(id);
+                    SNAP_AMOUNTS.put(id, requestBody.path("transaction_details").path("gross_amount").asLong());
                     SNAP_NOTIFICATION_URLS.put(id, exchange.getRequestHeaders().getFirst("X-Override-Notification"));
                     SNAP_FINISH_URLS.put(id, requestBody.path("callbacks").path("finish").asString());
                     SNAP_PAYMENT_METHODS.put(id, requestBody.path("enabled_payments").path(0).asString());

@@ -4,16 +4,18 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import com.pasti_bisa.backend.modules.commerce.domain.PaymentFlow;
 import com.pasti_bisa.backend.modules.commerce.domain.PaymentMethod;
 import com.pasti_bisa.backend.modules.commerce.domain.PaymentPresentationType;
 
 public final class CommerceDtos {
     private CommerceDtos() {}
-    public record CheckoutRequest(@NotNull UUID planId,PaymentMethod paymentMethod) {}
+    public record CheckoutRequest(@NotNull UUID planId,PaymentMethod paymentMethod,@Size(max=40) String voucherCode) {}
     public record CheckoutSession(UUID id,String status,UUID planId,String planCode,PaymentMethod paymentMethod,
             PaymentFlow paymentFlow,long amountMinor,String currency,String provider,String providerReference,
-            String snapToken,String redirectUrl,Instant expiresAt,PaymentPresentation presentation,Instant createdAt) {}
+            String snapToken,String redirectUrl,Instant expiresAt,PaymentPresentation presentation,Instant createdAt,VoucherDiscount voucher) {}
+    public record VoucherDiscount(String code,long originalAmountMinor,long discountMinor) {}
     public record AccessGrant(Instant startsAt,Instant endsAt) {}
     public record PaymentStatus(UUID id,String status,String provider,String providerReference,long amountMinor,String currency,
             Instant updatedAt,AccessGrant accessGrant) {}
