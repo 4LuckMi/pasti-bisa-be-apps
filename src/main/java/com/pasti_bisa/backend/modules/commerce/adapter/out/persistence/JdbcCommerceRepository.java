@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -14,6 +15,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import com.pasti_bisa.backend.modules.commerce.application.CommerceRepository;
+import com.pasti_bisa.backend.modules.commerce.application.VoucherRepository;
 import com.pasti_bisa.backend.modules.commerce.application.PaymentProvider.*;
 import com.pasti_bisa.backend.modules.commerce.application.dto.CommerceDtos.*;
 import com.pasti_bisa.backend.modules.commerce.domain.PaymentFlow;
@@ -28,10 +30,12 @@ public class JdbcCommerceRepository implements CommerceRepository {
             pp.bank AS presentation_bank,pp.account_number AS presentation_account_number,
             pp.biller_code AS presentation_biller_code,pp.bill_key AS presentation_bill_key,
             pp.qr_action_url AS presentation_qr_action_url,pp.deeplink_url AS presentation_deeplink_url,
-            pp.fallback_url AS presentation_fallback_url,pp.expires_at AS presentation_expires_at
+            pp.fallback_url AS presentation_fallback_url,pp.expires_at AS presentation_expires_at,
+            vr.code_snapshot AS voucher_code,vr.original_amount_minor,vr.discount_minor
         FROM purchase_order o
         JOIN plan p ON p.id=o.plan_id JOIN app_user u ON u.id=o.user_id
         LEFT JOIN payment_presentation pp ON pp.order_id=o.id
+        LEFT JOIN voucher_redemption vr ON vr.order_id=o.id
         """;
     private static final String PAYMENT_STATUS_SELECT = """
         SELECT o.id,o.status,o.provider,o.provider_order_id,o.amount_minor,o.currency,o.updated_at,
@@ -41,19 +45,21 @@ public class JdbcCommerceRepository implements CommerceRepository {
         LEFT JOIN entitlement_grant eg ON eg.order_id=o.id
         """;
     private final NamedParameterJdbcTemplate jdbc;
+    private final VoucherRepository vouchers;
 
-    public JdbcCommerceRepository(NamedParameterJdbcTemplate jdbc) {
+    public JdbcCommerceRepository(NamedParameterJdbcTemplate jdbc, VoucherRepository vouchers) {
         this.jdbc = jdbc;
+        this.vouchers = vouchers;
     }
 
     @Override
     @Transactional
     public CheckoutDraft prepare(String email, UUID planId, PaymentMethod paymentMethod, PaymentFlow paymentFlow,
-            String key, String hash, Instant expiresAt) {
+            String key, String hash, String voucherCode, Instant now, Instant expiresAt) {
         var lookup = params("email", email).addValue("key", key);
         var prior = findCheckout(lookup);
         if (prior.isPresent()) {
-            return replay(prior.get(), planId, hash);
+            return replay(prior.get(), planId, hash, voucherCode);
         }
 
         var plan = jdbc.query("""
@@ -72,7 +78,7 @@ public class JdbcCommerceRepository implements CommerceRepository {
             .addValue("paymentMethod", paymentMethod == null ? null : paymentMethod.name())
             .addValue("paymentFlow", paymentFlow.name())
             .addValue("providerOrder", id.toString()).addValue("expires", utc(expiresAt));
-        jdbc.update("""
+        int inserted = jdbc.update("""
             INSERT INTO purchase_order(id,user_id,plan_id,amount_minor,currency,status,idempotency_key,plan_code_snapshot,
                 months_snapshot,benefits_snapshot,provider,provider_order_id,expires_at,request_hash,
                 selected_payment_method,payment_flow)
@@ -80,7 +86,12 @@ public class JdbcCommerceRepository implements CommerceRepository {
                 :code,:months,:benefits::jsonb,'MIDTRANS',:providerOrder,:expires,:hash,:paymentMethod,:paymentFlow)
             ON CONFLICT (user_id,idempotency_key) DO NOTHING
             """, values);
-        return replay(findCheckout(lookup).orElseThrow(), planId, hash);
+        if (inserted == 1 && voucherCode != null) {
+            long payable = vouchers.reserve(id, voucherCode, planId, plan.amount(), now);
+            jdbc.update("UPDATE purchase_order SET amount_minor=:amount WHERE id=:id",
+                params("id", id).addValue("amount", payable));
+        }
+        return replay(findCheckout(lookup).orElseThrow(), planId, hash, voucherCode);
     }
 
     private Optional<StoredCheckout> findCheckout(MapSqlParameterSource lookup) {
@@ -89,8 +100,10 @@ public class JdbcCommerceRepository implements CommerceRepository {
                 r.getString("request_hash"))).stream().findFirst();
     }
 
-    private static CheckoutDraft replay(StoredCheckout prior, UUID planId, String hash) {
+    private static CheckoutDraft replay(StoredCheckout prior, UUID planId, String hash, String voucherCode) {
+        var voucher = prior.session().voucher();
         if (!"MIDTRANS".equals(prior.session().provider()) || !planId.equals(prior.session().planId())
+                || !Objects.equals(voucherCode, voucher == null ? null : voucher.code())
                 || (prior.hash() != null && !hash.equals(prior.hash()))) {
             throw new BusinessException(409, "IDEMPOTENCY_CONFLICT", "Key was used for another checkout request");
         }
@@ -254,7 +267,10 @@ public class JdbcCommerceRepository implements CommerceRepository {
                 """, params("id", id).addValue("status", next).addValue("providerStatus", status.status())
                     .addValue("transaction", status.transactionId()).addValue("at", utc(now)));
             if ("PAID".equals(next)) {
+                vouchers.use(id, now);
                 activate(id, current.userId(), current.months(), now);
+            } else if (!"PENDING".equals(next)) {
+                vouchers.release(id, now);
             }
         }
         return new WebhookResponse(true, true, next);
@@ -299,11 +315,15 @@ public class JdbcCommerceRepository implements CommerceRepository {
     }
 
     @Override
+    @Transactional
     public void expireUnstartedOrder(UUID id, Instant now) {
-        jdbc.update("""
+        int expired = jdbc.update("""
             UPDATE purchase_order SET status='EXPIRED',updated_at=now(),revision=revision+1
             WHERE id=:id AND status='PENDING' AND provider_status IS NULL AND expires_at + interval '5 minutes' <= :now
             """, params("id", id).addValue("now", utc(now)));
+        if (expired == 1) {
+            vouchers.release(id, now);
+        }
     }
 
     private void activate(UUID orderId, UUID userId, int months, Instant now) {
@@ -334,7 +354,12 @@ public class JdbcCommerceRepository implements CommerceRepository {
         return new CheckoutSession(r.getObject("id", UUID.class), r.getString("status"), r.getObject("plan_id", UUID.class),
             r.getString("plan_code_snapshot"), method, flow, r.getLong("amount_minor"), r.getString("currency"), r.getString("provider"),
             r.getString("provider_order_id"), r.getString("checkout_token"), r.getString("checkout_redirect_url"),
-            time(r, "expires_at"), presentation(r, id, method), time(r, "created_at"));
+            time(r, "expires_at"), presentation(r, id, method), time(r, "created_at"), voucher(r));
+    }
+
+    private static VoucherDiscount voucher(ResultSet r) throws SQLException {
+        String code = r.getString("voucher_code");
+        return code == null ? null : new VoucherDiscount(code, r.getLong("original_amount_minor"), r.getLong("discount_minor"));
     }
 
     private PaymentPresentation presentation(ResultSet r, UUID id, PaymentMethod method) throws SQLException {

@@ -60,7 +60,7 @@ final tetap harus dibaca lagi dari checkout karena flow tersebut disimpan bersam
 
 Setiap pembelian baru mendapat satu `Idempotency-Key`. Simpan key sebelum request agar dapat digunakan lagi
 setelah gangguan jaringan, klik berulang, atau reload. Gunakan key yang sama hanya untuk paket, metode, dan
-percobaan pembelian yang sama. Mengganti metode atau memulai pembelian baru membutuhkan key baru.
+percobaan pembelian yang sama, termasuk kode voucher. Mengganti metode, mengganti voucher, atau memulai pembelian baru membutuhkan key baru.
 
 ```http
 POST /api/v1/checkout-sessions HTTP/1.1
@@ -73,6 +73,45 @@ Idempotency-Key: 8576614e-bcff-44d4-8c12-11108aac0af2
   "paymentMethod": "BCA_VA"
 }
 ```
+
+### Voucher nominal
+
+Tambahkan `voucherCode` pada body checkout jika siswa memilih voucher. Gunakan kode yang sama untuk retry order dengan `Idempotency-Key` yang sama. Untuk memulai checkout dengan voucher berbeda, buat key baru.
+
+```json
+{
+  "planId": "ac78d457-1217-4dd7-87b7-ea15979311ed",
+  "paymentMethod": "BCA_VA",
+  "voucherCode": "HEMAT10K"
+}
+```
+
+Respons checkout memuat `amountMinor` sebagai nominal yang dibayarkan ke Midtrans dan breakdown opsional pada `voucher`.
+
+```json
+{
+  "amountMinor": 40000,
+  "currency": "IDR",
+  "voucher": {
+    "code": "HEMAT10K",
+    "originalAmountMinor": 50000,
+    "discountMinor": 10000
+  }
+}
+```
+
+Kuota ditahan ketika order `PENDING`. Backend mencatat pemakaian pada `PAID` dan melepas kuota pada `FAILED`, `CANCELLED`, atau `EXPIRED`. Perubahan aturan voucher berlaku untuk order baru. Jika Midtrans kemudian mengonfirmasi pembayaran sah atas order yang sempat terminal, backend tetap menyelesaikan order dan mencatat pemakaiannya.
+
+| Kode error | Arti |
+| --- | --- |
+| `INVALID_VOUCHER_CODE` | Format kode tidak sesuai. |
+| `VOUCHER_NOT_AVAILABLE` | Kode tidak tersedia untuk paket atau waktu checkout. |
+| `VOUCHER_DISCOUNT_INVALID` | Potongan harus menyisakan nominal positif. |
+| `VOUCHER_QUOTA_EXHAUSTED` | Kuota total sudah terpakai atau sedang ditahan. |
+| `VOUCHER_ACCOUNT_LIMIT_REACHED` | Akun sudah mencapai batas pemakaian atau reservasi. |
+| `IDEMPOTENCY_CONFLICT` | Key checkout sudah dipakai untuk kombinasi paket, metode, atau voucher lain. |
+
+[Kontrak lengkap API voucher](voucher-api.md).
 
 ### Respons Snap redirect
 
