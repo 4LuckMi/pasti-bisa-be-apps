@@ -7,6 +7,38 @@ Semua POST/PATCH membutuhkan CSRF, termasuk POST preview yang tidak menulis data
 Kontrak OpenAPI tambahan berbasis source: [admin-catalog-openapi.json](admin-catalog-openapi.json).
 Dokumen ini melengkapi snapshot runtime historis pada `docs/backend`; tidak mengklaim deployment telah diperbarui.
 
+## Voucher checkout
+
+CRUD voucher menggunakan sesi `PLATFORM_ADMIN`. Gunakan token CSRF untuk POST, PATCH, dan DELETE.
+
+| Endpoint | Hasil |
+| --- | --- |
+| `POST /api/v1/admin/vouchers` | HTTP `201` dan detail voucher. Kode dinormalisasi ke huruf besar dan unik. |
+| `GET /api/v1/admin/vouchers` | Daftar paginasi. Gunakan `offset`, `limit`, dan `includeArchived=true` untuk menyertakan arsip. |
+| `GET /api/v1/admin/vouchers/{id}` | Detail voucher, termasuk `reserved`, `used`, dan `available`. |
+| `PATCH /api/v1/admin/vouchers/{id}` | Perbarui field yang dikirim beserta `reason`. Kode voucher tetap sama. |
+| `DELETE /api/v1/admin/vouchers/{id}` | HTTP `204`. Arsipkan kode dan pertahankan riwayat penukaran. |
+
+Contoh body untuk potongan Rp10.000 pada satu versi paket Premium IDR.
+
+```json
+{
+  "code": "HEMAT10K",
+  "planId": "ac78d457-1217-4dd7-87b7-ea15979311ed",
+  "discountMinor": 10000,
+  "startsAt": "2027-01-01T00:00:00+07:00",
+  "endsAt": "2027-02-01T00:00:00+07:00",
+  "totalQuota": 100,
+  "perAccountLimit": 1,
+  "active": true,
+  "reason": "Promo Premium Januari"
+}
+```
+
+Batas awal berlaku inklusif dan batas akhir eksklusif. Potongan harus menyisakan nominal positif. Batas per akun tidak boleh melampaui kuota total. PATCH dapat mengubah paket target, nominal, periode, kuota, batas per akun, dan status aktif untuk order baru. Order lama tetap memakai aturan harga yang dicatat saat checkout. Kode yang sudah diarsipkan tetap unik.
+
+Jika admin menurunkan kuota saat ada reservasi atau pemakaian, reservasi yang ada tetap berjalan dan kuota tersedia dapat menjadi nol. Aksi admin tercatat di audit log. [Kontrak lengkap API voucher](../frontend/voucher-api.md).
+
 ## Daftar dan metadata paket
 
 `GET /blueprints` serta detail/mutasi paket hanya mengakses blueprint TRYOUT dengan

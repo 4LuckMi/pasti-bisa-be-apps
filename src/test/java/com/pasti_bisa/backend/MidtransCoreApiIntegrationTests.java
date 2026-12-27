@@ -238,6 +238,36 @@ class MidtransCoreApiIntegrationTests {
         assertThat(new Student().post("/payments/" + id + "/refresh").statusCode()).isEqualTo(404);
     }
 
+    @Test
+    void discountedCoreChargeUsesThePayableAmountAndConsumesVoucherOnRefresh() throws Exception {
+        var student = new Student();
+        UUID plan = plan();
+        String code = "C-" + UUID.randomUUID().toString().toUpperCase(java.util.Locale.ROOT);
+        jdbc.update("""
+            INSERT INTO voucher(id,code,plan_id,discount_minor,starts_at,ends_at,total_quota,per_account_limit,active)
+            VALUES(?,?,?,10000,now()-interval '1 minute',now()+interval '1 hour',1,1,true)
+            """, UUID.randomUUID(), code, plan);
+
+        var response = student.checkoutResponse(plan, "BCA_VA", UUID.randomUUID().toString(), code);
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+        var checkout = JSON.readTree(response.body());
+        String id = checkout.path("id").asString();
+        assertThat(checkout.path("amountMinor").asLong()).isEqualTo(40000);
+        assertThat(CHARGE_REQUESTS.get(id).path("transaction_details").path("gross_amount").asLong()).isEqualTo(40000);
+        assertThat(CHARGE_REQUESTS.get(id).path("item_details").path(0).path("price").asLong()).isEqualTo(40000);
+        assertThat(jdbc.queryForObject("SELECT status FROM voucher_redemption WHERE order_id=?", String.class,
+            UUID.fromString(id))).isEqualTo("RESERVED");
+
+        var paid = new LinkedHashMap<>(STATUSES.get(id));
+        paid.put("status_code", "200");
+        paid.put("transaction_status", "settlement");
+        paid.put("fraud_status", "accept");
+        STATUSES.put(id, paid);
+        assertThat(student.postJson("/payments/" + id + "/refresh").path("status").asString()).isEqualTo("PAID");
+        assertThat(jdbc.queryForObject("SELECT status FROM voucher_redemption WHERE order_id=?", String.class,
+            UUID.fromString(id))).isEqualTo("USED");
+    }
+
     private void assertPayload(JsonNode payload, String method) {
         assertThat(payload).isNotNull();
         assertThat(payload.path("transaction_details").path("gross_amount").asLong()).isEqualTo(50000);
@@ -299,7 +329,14 @@ class MidtransCoreApiIntegrationTests {
         }
 
         HttpResponse<String> checkoutResponse(UUID plan, String method, String key) throws Exception {
-            var body = Map.of("planId", plan, "paymentMethod", method);
+            return checkoutResponse(plan, method, key, null);
+        }
+
+        HttpResponse<String> checkoutResponse(UUID plan, String method, String key, String voucherCode) throws Exception {
+            var body = new LinkedHashMap<String, Object>(Map.of("planId", plan, "paymentMethod", method));
+            if (voucherCode != null) {
+                body.put("voucherCode", voucherCode);
+            }
             return client.send(request("/checkout-sessions").header("Content-Type", "application/json")
                 .header("X-CSRF-TOKEN", csrf).header("Idempotency-Key", key)
                 .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build(),
@@ -405,12 +442,13 @@ class MidtransCoreApiIntegrationTests {
         }
 
         String paymentType = payload.path("payment_type").asString();
+        long amount = payload.path("transaction_details").path("gross_amount").asLong();
         var response = new LinkedHashMap<String, Object>();
         response.put("status_code", "201");
         response.put("order_id", id);
         response.put("transaction_id", "transaction-" + id);
         response.put("transaction_status", "pending");
-        response.put("gross_amount", "50000.00");
+        response.put("gross_amount", amount + ".00");
         response.put("currency", "IDR");
         response.put("payment_type", paymentType);
         switch (paymentType) {

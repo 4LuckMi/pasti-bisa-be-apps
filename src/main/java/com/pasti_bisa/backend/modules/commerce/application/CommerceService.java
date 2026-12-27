@@ -15,6 +15,7 @@ import com.pasti_bisa.backend.modules.commerce.application.PaymentProvider.QrCod
 import com.pasti_bisa.backend.modules.commerce.application.dto.CommerceDtos.*;
 import com.pasti_bisa.backend.modules.commerce.domain.PaymentFlow;
 import com.pasti_bisa.backend.modules.commerce.domain.PaymentMethod;
+import com.pasti_bisa.backend.modules.commerce.domain.VoucherCode;
 import com.pasti_bisa.backend.shared.web.BusinessException;
 
 @Service
@@ -42,9 +43,10 @@ public class CommerceService {
 
         PaymentMethod paymentMethod = paymentMethods.select(request.paymentMethod());
         PaymentFlow paymentFlow = paymentMethods.flow(paymentMethod);
+        String voucherCode = request.voucherCode() == null ? null : VoucherCode.normalize(request.voucherCode());
         var now = clock.instant();
         var draft = repository.prepare(email, request.planId(), paymentMethod, paymentFlow, key,
-            hash(request.planId(), paymentMethod), now.plus(Duration.ofHours(24)));
+            hash(request.planId(), paymentMethod, voucherCode), voucherCode, now, now.plus(Duration.ofHours(24)));
         var session = draft.session();
         if (!requiresCheckout(session, now)) {
             return session;
@@ -157,9 +159,12 @@ public class CommerceService {
         }
     }
 
-    private static String hash(UUID planId, PaymentMethod paymentMethod) {
+    private static String hash(UUID planId, PaymentMethod paymentMethod, String voucherCode) {
         try {
             String input = paymentMethod == null ? planId.toString() : planId + "\n" + paymentMethod.name();
+            if (voucherCode != null) {
+                input += "\nvoucher:" + voucherCode;
+            }
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(input.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {

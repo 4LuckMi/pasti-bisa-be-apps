@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Dokumentasi integrasi Midtrans Snap untuk backend dan frontend PastiSiap.">
+  <title>Dokumentasi Payment Gateway Midtrans | PastiSiap</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f4f7fb;
+      --ink: #14263a;
+      --muted: #475b70;
+      --line: #cdd8e4;
+      --accent: #18534c;
+      --link: #17588b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    a { color: var(--link); text-underline-offset: .16em; }
+    a:focus-visible { outline: 3px solid #bf640f; outline-offset: 4px; }
+    .wrap { width: min(70rem, calc(100% - 2rem)); margin-inline: auto; }
+    .hero { color: white; background: #112d43; padding: clamp(2rem, 6vw, 4.5rem) 0; }
+    .hero p { margin: .5rem 0 0; max-width: 42rem; color: #dbe9f1; }
+    h1 { max-width: 44rem; margin: .25rem 0; font-size: clamp(2rem, 5vw, 3.65rem); line-height: 1.12; }
+    h2 { margin: 0 0 .85rem; font-size: clamp(1.4rem, 3vw, 1.9rem); line-height: 1.25; }
+    h3 { margin: 1.2rem 0 .5rem; font-size: 1.13rem; }
+    nav ul { display: flex; flex-wrap: wrap; gap: .5rem 1.35rem; padding-block: .8rem; padding-inline: 0; list-style: none; }
+    section { margin-block: 1rem; padding: clamp(1rem, 4vw, 2rem); background: white; border: 1px solid var(--line); border-radius: .8rem; scroll-margin-top: 1rem; }
+    section > :last-child { margin-bottom: 0; }
+    li + li { margin-top: .35rem; }
+    nav li + li { margin-top: 0; }
+    .note { border-left: .25rem solid #2c7166; background: #edf7f4; padding: .65rem .9rem; }
+    .table { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+    th, td { border: 1px solid var(--line); padding: .55rem .7rem; vertical-align: top; text-align: left; }
+    th { color: #183b56; background: #eaf1f8; }
+    td { overflow-wrap: anywhere; }
+    code { color: var(--accent); font-family: ui-monospace, monospace; font-size: .92em; }
+    pre { padding: .85rem 1rem; background: #122b3e; color: #e8f4f6; border-radius: .5rem; overflow: auto; line-height: 1.5; }
+    pre code { color: inherit; }
+    footer { padding: 1rem 0 2rem; color: var(--muted); }
+    @media print {
+      body, section, .hero { background: white; color: black; }
+      .hero p, pre, pre code { color: black; }
+      pre { background: #f4f4f4; }
+      nav { display: none; }
+      section { border-color: #888; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p>PastiSiap</p>
+      <h1>Payment Gateway Midtrans</h1>
+      <p>Panduan backend dan frontend untuk checkout Snap, verifikasi pembayaran, dan aktivasi akses Premium.</p>
+    </div>
+  </header>
+
+  <nav class="wrap" aria-label="Daftar isi">
+    <ul>
+      <li><a href="#alur">Alur dan arsitektur</a></li>
+      <li><a href="#kontrak">Kontrak API</a></li>
+      <li><a href="#frontend">Integrasi frontend</a></li>
+      <li><a href="#status">Status dan error</a></li>
+      <li><a href="#environment">Environment</a></li>
+      <li><a href="#verifikasi">Verifikasi</a></li>
+      <li><a href="#referensi">Referensi</a></li>
+    </ul>
+  </nav>
+
+  <main class="wrap">
+    <section id="alur">
+      <h2>Alur dan arsitektur</h2>
+      <p>Paket Premium dibeli sekali bayar. Katalog menentukan harga dan durasi. Jika siswa masih memiliki akses aktif, periode baru dimulai setelah periode aktif berakhir.</p>
+      <ol>
+        <li><strong>Frontend</strong> mengambil katalog, menyimpan key pembelian per akun dan per environment, lalu memanggil endpoint checkout.</li>
+        <li><strong>Backend PastiSiap</strong> menyimpan order <code>PENDING</code> di PostgreSQL sebelum meminta token dan URL checkout ke Midtrans Snap. Percobaan ulang memakai ID order yang sama.</li>
+        <li><strong>Midtrans Snap</strong> menampilkan kanal pembayaran yang tersedia. Frontend menyimpan ID order dan mengarahkan siswa ke URL Snap.</li>
+        <li><strong>Webhook</strong> mengirim notifikasi ke backend. Backend memeriksa signature, meminta status ke Midtrans, dan mencocokkan order, nominal, mata uang jika tersedia, serta status pembayaran dan fraud.</li>
+        <li><strong>Database</strong> mencatat status lunas dan hak akses dalam satu transaksi. Satu order hanya menambahkan satu hak akses. Worker memeriksa order tertunda jika webhook tidak tiba.</li>
+        <li><strong>Halaman kembali</strong> membaca status order PastiSiap. Jika hasilnya <code>PAID</code>, frontend meminta membership terbaru untuk memperbarui akses yang ditampilkan.</li>
+      </ol>
+      <p class="note">Redirect siswa dan webhook berjalan terpisah. Halaman kembali bisa menampilkan <strong>Menunggu konfirmasi</strong> sampai backend selesai memverifikasi pembayaran.</p>
+    </section>
+
+    <section id="kontrak">
+      <h2>Kontrak API</h2>
+      <p>Gunakan <code>/api/v1</code> melalui origin frontend atau reverse proxy. Backend lokal memakai port <code>8080</code> secara default. Kirim cookie sesi dengan <code>credentials: "include"</code>. Checkout dan status order memerlukan sesi <code>CUSTOMER</code>. Backend menerapkan pemeriksaan kepemilikan order.</p>
+      <div class="table"><table>
+        <thead><tr><th scope="col">Method dan endpoint</th><th scope="col">Response</th><th scope="col">Kegunaan</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /api/v1/plans</code></td><td>200</td><td>Katalog aktif. Pakai <code>items[].id</code> sebagai <code>planId</code>.</td></tr>
+          <tr><td><code>GET /api/v1/csrf</code></td><td>200</td><td>Ambil <code>headerName</code> dan <code>token</code> setelah login.</td></tr>
+          <tr><td><code>POST /api/v1/checkout-sessions</code></td><td>201</td><td>Buat checkout atau ambil lagi order dengan key yang sama.</td></tr>
+          <tr><td><code>GET /api/v1/checkout-sessions/{id}</code></td><td>200</td><td>Baca detail dan URL jika siswa melanjutkan order.</td></tr>
+          <tr><td><code>GET /api/v1/payments/{id}</code></td><td>200</td><td>Baca status pembayaran untuk ID dari respons checkout.</td></tr>
+          <tr><td><code>GET /api/v1/users/current/membership</code></td><td>200</td><td>Perbarui <code>tier</code>, <code>startsAt</code>, <code>endsAt</code>, dan benefit.</td></tr>
+          <tr><td><code>POST /api/v1/payments/webhooks/midtrans</code></td><td>200</td><td>Notifikasi server-to-server dari Midtrans.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Request checkout</h3>
+      <pre><code>POST /api/v1/checkout-sessions HTTP/1.1
+Content-Type: application/json
+X-CSRF-TOKEN: &lt;token dari sesi yang sama&gt;
+Idempotency-Key: 96cbdbb6-38c7-458b-a127-105a4d906cbf
+
+{"planId":"ac78d457-1217-4dd7-87b7-ea15979311ed"}</code></pre>
+      <h3>Contoh respons checkout 201</h3>
+      <pre><code>{
+  "id": "4c7cd5f5-a170-4d1d-bea0-4feb5d98ef39",
+  "status": "PENDING",
+  "planId": "ac78d457-1217-4dd7-87b7-ea15979311ed",
+  "planCode": "PREMIUM-1M",
+  "amountMinor": 50000,
+  "currency": "IDR",
+  "provider": "MIDTRANS",
+  "providerReference": "4c7cd5f5-a170-4d1d-bea0-4feb5d98ef39",
+  "snapToken": "contoh-token",
+  "redirectUrl": "https://app.sandbox.midtrans.com/snap/v3/redirection/contoh-token",
+  "expiresAt": "2027-01-11T04:00:00Z",
+  "createdAt": "2027-01-10T04:00:00Z"
+}</code></pre>
+      <h3>Contoh respons status pembayaran 200</h3>
+      <pre><code>{
+  "id": "4c7cd5f5-a170-4d1d-bea0-4feb5d98ef39",
+  "status": "PAID",
+  "provider": "MIDTRANS",
+  "providerReference": "4c7cd5f5-a170-4d1d-bea0-4feb5d98ef39",
+  "amountMinor": 50000,
+  "currency": "IDR",
+  "updatedAt": "2027-01-10T04:04:23Z"
+}</code></pre>
+      <p>Replay checkout juga mengembalikan <code>201</code>. Status di dalam body menunjukkan kondisi order. Untuk akun <code>FREE</code>, masa berlaku dan paket membership bisa bernilai <code>null</code>.</p>
+    </section>
+
+    <section id="frontend">
+      <h2>Validasi dan integrasi frontend</h2>
+      <div class="table"><table>
+        <thead><tr><th scope="col">Bagian</th><th scope="col">Aturan frontend</th></tr></thead>
+        <tbody>
+          <tr><td>Sesi dan CSRF</td><td>Kirim cookie sesi. Ambil token setelah login dan pasang header dengan nama dari <code>headerName</code>. Setelah <code>CSRF_INVALID</code>, ambil token baru dan pertahankan key checkout.</td></tr>
+          <tr><td>Katalog</td><td><code>offset</code> bilangan bulat minimal 0 dan <code>limit</code> bilangan bulat 1 sampai 100. Paket yang bisa dibayar memakai IDR dengan nominal bilangan bulat positif. Tampilkan <code>50000</code> sebagai Rp50.000.</td></tr>
+          <tr><td>ID dan nominal</td><td>Gunakan UUID 8-4-4-4-12 untuk <code>planId</code> dan ID order. Kirim <code>planId</code> dari katalog. Backend mengambil nominal sendiri.</td></tr>
+          <tr><td>Idempotensi</td><td>Buat key sekali per pembelian dengan <code>crypto.randomUUID()</code>. Simpan key dan paket sebelum POST. Nonaktifkan tombol selama request berjalan. Format key backend adalah 8 sampai 128 karakter dari <code>[A-Za-z0-9._:-]</code>.</td></tr>
+          <tr><td>Redirect</td><td>Buka URL jika order masih <code>PENDING</code>, <code>expiresAt</code> masih berlaku, dan origin HTTPS cocok dengan Snap Sandbox atau Production. Simpan ID order sebelum navigasi.</td></tr>
+          <tr><td>Halaman kembali</td><td>Gunakan ID tersimpan atau ID dari route internal. Baca status backend, misalnya setiap 5 detik hingga satu menit saat masih pending. Hentikan polling ketika status berubah atau halaman ditutup.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Contoh pemanggilan modul</h3>
+      <pre><code>import { createPaymentClient, canOpenSnap } from "./payment-client.mjs";
+
+const client = createPaymentClient({ accountId: currentUser.id });
+
+async function pay(planId) {
+  const order = await client.checkout(planId);
+  window.location.assign(
+    canOpenSnap(order) ? order.redirectUrl : "/pembayaran/status"
+  );
+}
+
+async function checkPayment(orderId, signal) {
+  const payment = await client.getPayment(orderId, { signal });
+  const membership = payment.status === "PAID"
+    ? await client.getMembership({ signal }) : null;
+  return { payment, membership };
+}</code></pre>
+      <p>Untuk retry dari tombol <strong>Coba lagi</strong>, panggil <code>pay(planId)</code> dengan paket yang sama. Pada pembelian baru yang sengaja dimulai pengguna, hapus sesi checkout sebelumnya melalui <code>clearCheckout()</code>.</p>
+      <p><a href="payment-client.mjs">Modul JavaScript siap disalin</a> · <a href="README.md">Contoh untuk layar paket dan halaman status</a></p>
+    </section>
+
+    <section id="status">
+      <h2>Status dan error</h2>
+      <div class="table"><table>
+        <thead><tr><th scope="col">Status</th><th scope="col">Tampilan frontend</th></tr></thead>
+        <tbody>
+          <tr><td><code>PENDING</code></td><td>Menunggu konfirmasi. Setelah polling dibatasi, sediakan tombol <strong>Cek status</strong>.</td></tr>
+          <tr><td><code>PAID</code></td><td>Pembayaran berhasil. Ambil membership terbaru.</td></tr>
+          <tr><td><code>FAILED</code>, <code>CANCELLED</code>, <code>EXPIRED</code></td><td>Tampilkan hasil dan sediakan aksi pembelian baru dengan key baru.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Penanganan error</h3>
+      <div class="table"><table>
+        <thead><tr><th scope="col">HTTP dan kode</th><th scope="col">Tindakan frontend</th></tr></thead>
+        <tbody>
+          <tr><td>400 malformed atau invalid request</td><td>Periksa UUID, JSON dan header checkout. Tampilkan <code>fieldErrors</code> bila tersedia.</td></tr>
+          <tr><td>401 <code>AUTHENTICATION_REQUIRED</code></td><td>Login ulang dengan mempertahankan konteks pembelian.</td></tr>
+          <tr><td>403 <code>CSRF_INVALID</code> atau <code>ACCESS_DENIED</code></td><td>Untuk CSRF, minta token baru dan gunakan key yang sama. Untuk akses ditolak, tampilkan pesan izin.</td></tr>
+          <tr><td>404 <code>PLAN_NOT_FOUND</code> atau <code>ORDER_NOT_FOUND</code></td><td>Segarkan katalog atau tampilkan bahwa order tidak tersedia.</td></tr>
+          <tr><td>409 <code>CHECKOUT_IN_PROGRESS</code></td><td>Tawarkan retry dengan key yang sama. Klaim checkout dapat bertahan 30 detik.</td></tr>
+          <tr><td>409 <code>IDEMPOTENCY_CONFLICT</code></td><td>Pakai paket yang tersimpan untuk key tersebut. Pembelian lain membutuhkan key baru.</td></tr>
+          <tr><td>422 <code>PLAN_NOT_PAYABLE</code></td><td>Tampilkan bahwa paket tidak dapat dibayar. Cek harga dan mata uang dari katalog terbaru.</td></tr>
+          <tr><td>502 <code>PAYMENT_PROVIDER_ERROR</code> atau gangguan jaringan</td><td>Tawarkan retry dengan key yang sama.</td></tr>
+          <tr><td>503 <code>PAYMENT_PROVIDER_NOT_CONFIGURED</code></td><td>Tampilkan bahwa pembayaran belum tersedia pada environment tersebut.</td></tr>
+        </tbody>
+      </table></div>
+      <p>Simpan <code>requestId</code> ketika membuat laporan error.</p>
+    </section>
+
+    <section id="environment">
+      <h2>Sandbox, staging, dan Production</h2>
+      <p>Frontend menggunakan kontrak PastiSiap yang sama. Untuk staging, aktifkan Midtrans Sandbox di backend dan worker, terapkan migrasi <code>V25</code>, dan atur URL kembali Snap ke halaman status frontend staging.</p>
+      <div class="table"><table>
+        <thead><tr><th scope="col">Konfigurasi backend</th><th scope="col">Sandbox</th><th scope="col">Production</th></tr></thead>
+        <tbody>
+          <tr><td><code>MIDTRANS_ENABLED</code></td><td><code>true</code> saat siap diuji</td><td><code>true</code> saat siap menerima pembayaran</td></tr>
+          <tr><td><code>MIDTRANS_SERVER_KEY</code></td><td>Server Key Sandbox</td><td>Server Key Production</td></tr>
+          <tr><td><code>MIDTRANS_SIGNATURE_SECRET_KEY</code></td><td>Signature Secret Key Sandbox</td><td>Signature Secret Key Production</td></tr>
+          <tr><td><code>MIDTRANS_SNAP_URL</code></td><td><code>https://app.sandbox.midtrans.com/snap/v1/transactions</code></td><td><code>https://app.midtrans.com/snap/v1/transactions</code></td></tr>
+          <tr><td><code>MIDTRANS_API_URL</code></td><td><code>https://api.sandbox.midtrans.com/v2</code></td><td><code>https://api.midtrans.com/v2</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>Daftarkan URL webhook HTTPS publik yang berakhiran <code>/api/v1/payments/webhooks/midtrans</code>. Simpan kredensial di backend. Untuk merchant lama yang masih menandatangani notifikasi dengan Server Key, adapter mendukung konfigurasi tanpa Signature Secret Key terpisah.</p>
+      <p><a href="../../backend/midtrans-payment-flow.md">Konfigurasi dan alur backend</a> · <a href="https://docs.midtrans.com/docs/snap-snap-integration-guide">Panduan resmi Snap</a></p>
+    </section>
+
+    <section id="verifikasi">
+      <h2>Verifikasi dan kriteria uji staging</h2>
+      <p>Tiga tes integrasi Midtrans lulus dengan PostgreSQL lokal dan server Midtrans simulasi. Uji transaksi langsung di Sandbox dan deployment staging belum terverifikasi.</p>
+      <ol>
+        <li>Login sebagai siswa. Pastikan katalog tampil dan checkout membuka Snap dari URL respons.</li>
+        <li>Putuskan respons checkout lalu coba lagi dengan key yang sama. Periksa bahwa order tetap sama.</li>
+        <li>Selesaikan pembayaran Sandbox. Pastikan status beralih ke <code>PAID</code> dan membership menjadi <code>PREMIUM</code>.</li>
+        <li>Uji webhook berulang dan pastikan hanya satu hak akses tercatat. Uji juga order kedaluwarsa serta upaya membaca order dengan akun lain.</li>
+      </ol>
+      <p><a href="../../work-log/README.md">Catatan harian, rencana lanjutan, dan riwayat commit/push</a></p>
+    </section>
+
+    <section id="referensi">
+      <h2>Referensi</h2>
+      <ul>
+        <li><a href="api-contract.md">Kontrak API dan validasi frontend</a></li>
+        <li><a href="README.md">Panduan integrasi frontend</a></li>
+        <li><a href="../../backend/midtrans-payment-flow.md">Alur pembayaran backend</a></li>
+        <li><a href="../../backend/backend-documentation.html">Dokumentasi backend PastiSiap lengkap</a></li>
+      </ul>
+    </section>
+  </main>
+  <footer class="wrap">Dokumentasi Payment Gateway Midtrans · PastiSiap</footer>
+</body>
+</html>
