@@ -281,7 +281,8 @@ class StudentExperienceIntegrationTests {
         var participant=new Browser().register();
         var source=participant.send("POST","/attempts","{\"tryoutId\":\""+DemoDataSeeder.id("UTBK:blueprint")+"\"}",200);
         UUID sourceAttempt=UUID.fromString(source.get("attemptId").asString()),form=UUID.randomUUID();
-        jdbc.update("UPDATE attempt SET status='COMPLETED',terminal_reason='SUBMITTED',finalized_at=now() WHERE id=?",sourceAttempt);
+        // Selesai sebelum periode lomba, supaya tidak ikut dihitung berapa pun lamanya test berjalan.
+        jdbc.update("UPDATE attempt SET status='COMPLETED',terminal_reason='SUBMITTED',started_at=now()-interval '10 minutes',finalized_at=now()-interval '5 minutes' WHERE id=?",sourceAttempt);
         jdbc.update("INSERT INTO exam_form(id,blueprint_version_id,label,status) VALUES (?,?,?,'DRAFT')",form,DemoDataSeeder.id("UTBK:blueprint-version"),"Competition "+form);
         jdbc.update("""
                 INSERT INTO exam_form_item(form_id,question_version_id,section_id,position)

@@ -3,6 +3,7 @@ package com.pasti_bisa.backend;
 import java.net.*;
 import java.net.http.*;
 import java.util.*;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -122,6 +123,12 @@ class QuestionSetReleaseIntegrationTests {
             staff.send("PATCH", "/staff/question-sets/" + source + "/status", Map.of("status", status, "reason", REASON), 200);
         }
         assertHidden(student, source, topic);
+    }
+
+    // Database dipakai bersama kelas test lain: subtes tambahan tidak boleh tertinggal aktif.
+    @AfterEach
+    void deactivateMappingSubtests() {
+        jdbc.update("UPDATE subtest SET active=false WHERE code LIKE 'MAP@_%' ESCAPE '@'");
     }
 
     @Test
