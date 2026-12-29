@@ -154,7 +154,8 @@ public class ExamService {
             if(!options.isEmpty()||blueprint.method().equals("OPTION_WEIGHT"))throw new BusinessException(409,"POOL_NOT_READY","Numeric questions require binary scoring and no options");
             return options;
         }
-        int minimumKeys=List.of("MULTIPLE_CHOICE","MULTIPLE_CHOICE_EXACT").contains(item.answerType())?2:1;
+        // Semua pernyataan pada soal Benar/Salah boleh bernilai salah.
+        int minimumKeys=switch(item.answerType()){case "MULTIPLE_CHOICE","MULTIPLE_CHOICE_EXACT"->2;case "TRUE_FALSE_MATRIX"->0;default->1;};
         if(options.size()<2||options.size()>5||options.stream().filter(Option::correct).count()<minimumKeys||(item.answerType().equals("SINGLE_CHOICE")&&options.stream().filter(Option::correct).count()!=1)
                 || options.stream().anyMatch(o->o.weight()==null||o.weight().signum()<0)
                 || (blueprint.method().equals("OPTION_WEIGHT")&&(!item.answerType().equals("SINGLE_CHOICE")||options.stream().noneMatch(o->o.weight().signum()>0))))
@@ -238,8 +239,8 @@ public class ExamService {
     public ResultResponse result(String email,UUID id) {
         expireIfNeeded(repository.lockOwned(id,email));
         var publication=repository.eventPublication(id);
-        if(publication.isPresent()&&clock.instant().isBefore(publication.get()))
-            throw new BusinessException(409,"RESULT_EMBARGOED","Competition results will be available after the event publication time",
+        if (publication.isPresent())
+            throw new BusinessException(409,"RESULT_EMBARGOED","Competition results will be available after the ranking is published",
                     java.util.Map.of(),java.util.Map.of("publicationAt",publication.get()));
         return repository.result(id);
     }

@@ -17,7 +17,11 @@ public interface WorkbookRepository {
     PageResponse<WorkbookImport> imports(WorkbookQuery query);
     WorkbookWork work(UUID id);
     void extracted(WorkbookWork work,List<ParsedSheet> sheets);
-    void failed(UUID id,String code);
+    void failed(UUID id, String code, String detail);
+    List<CandidateIssues> invalidRows(UUID batch);
+    WorkbookSubmissionState lockForSubmission(UUID batch);
+    List<UUID> candidateIds(UUID batch);
+    void submitted(UUID actor, UUID batch, UUID release, String reason);
     List<ExcelCandidate> candidatesByIds(UUID batch,List<UUID> ids);
     KeyRefreshReport refreshAnswerKeys(UUID actor,UUID batch,List<ParsedSheet> parsed,String reason);
     PageResponse<ExcelCandidate> candidates(UUID id,UUID sheetId,int offset,int limit);

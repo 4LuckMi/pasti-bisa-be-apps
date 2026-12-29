@@ -137,6 +137,18 @@ class AdministrationIntegrationTests {
     @Test void taxonomyPriceAndBlueprintVersioningProtectOldSnapshots() throws Exception {
         var taxonomy=admin.send("GET","/api/v1/admin/taxonomy",null,200);
         assertThat(taxonomy.get("examTypes").toString()).doesNotContain("\"DEMO\"","Tes Numerik Contoh");
+        var productScopes=jdbc.queryForList("""
+            SELECT c.code||':'||e.code||':'||s.code
+            FROM exam_category c JOIN exam_type e ON e.category_id=c.id AND e.active
+            JOIN subtest s ON s.exam_type_id=e.id AND s.active
+            WHERE c.active AND e.code<>'DEMO'
+            """,String.class);
+        assertThat(productScopes).contains(
+            "UTBK:SNBT:PU","UTBK:SNBT:PPU","UTBK:SNBT:PBM","UTBK:SNBT:PK",
+            "UTBK:SNBT:LBI","UTBK:SNBT:LBE","UTBK:SNBT:PM",
+            "CPNS:SKD:TWK","CPNS:SKD:TIU","CPNS:SKD:TKP",
+            "KEDINASAN:SKD:TWK","KEDINASAN:SKD:TIU","KEDINASAN:SKD:TKP","KEDINASAN:SKD:BING",
+            "SEKOLAH:SMA_XII:MATEMATIKA");
         assertThat(admin.send("GET","/api/v1/admin/blueprints?search=DEMO_TRYOUT",null,200).get("total").asLong()).isZero();
         assertThat(admin.send("GET","/api/v1/admin/scoring-policies?search=DEMO_BINARY",null,200).get("total").asLong()).isZero();
         // Demo IDs are stable, avoiding dependence on list order.
@@ -224,6 +236,80 @@ class AdministrationIntegrationTests {
         assertThat(admin.send("GET","/api/v1/admin/blueprints?search=AUTO_"+automatic,null,200).get("total").asInt()).isZero();
         admin.send("GET","/api/v1/admin/blueprints/"+automatic,null,404);
         new Browser().register().send("GET","/api/v1/admin/blueprints/"+id+"/visibility",null,403);
+    }
+    @Test void adminQuestionSourceAvailabilityUsesRevisionAuditAndPreservesExistingAttempt() throws Exception {
+        UUID source=demo("UTBK:source"),blueprint=null;
+        jdbc.update("UPDATE question_set SET status='ACTIVE' WHERE id=? AND status<>'ACTIVE'",source);
+        try {
+            var initial=admin.send("GET","/api/v1/admin/question-sets/"+source+"/availability",null,200);
+            assertThat(initial.get("source").get("status").asString()).isEqualTo("ACTIVE");
+            assertThat(initial.get("source").get("publishedCount").asLong()).isPositive();
+            assertThat(initial.get("visibleInPracticeCatalog").asBoolean()).isTrue();
+            assertThat(initial.get("warnings").toString()).contains("AFFECTS_PRACTICE_CATALOG");
+
+            String code="SOURCE_AVAIL_"+UUID.randomUUID().toString().replace("-","").toUpperCase(Locale.ROOT);
+            var master=admin.send("POST","/api/v1/admin/blueprints",body(Map.of(
+                    "examTypeId",demo("UTBK:type"),"code",code,"title","Source availability fixture","reason","Create source availability fixture")),201);
+            blueprint=UUID.fromString(master.get("id").asString());
+            var version=admin.send("POST","/api/v1/admin/blueprints/"+blueprint+"/versions",body(Map.of(
+                    "durationSeconds",600,"scoringPolicyId",demo("policy"),"sections",List.of(Map.of(
+                            "subtestId",demo("UTBK:subtest"),"questionCount",2,"questionSetIds",List.of(source))),
+                    "reason","Reference source from active tryout")),201);
+            admin.send("POST","/api/v1/admin/blueprints/"+blueprint+"/versions/"+version.get("id").asString()+"/publish",reason(),200);
+
+            Browser student=new Browser().register();
+            var attempt=student.send("POST","/api/v1/attempts",body(Map.of("tryoutId",blueprint)),200,UUID.randomUUID().toString());
+            var impact=admin.send("GET","/api/v1/admin/question-sets/"+source+"/availability",null,200);
+            assertThat(impact.get("referencingActiveTryoutCount").asLong()).isEqualTo(1);
+            assertThat(impact.get("warnings").toString()).contains("AFFECTS_ACTIVE_TRYOUTS");
+            long baseline=impact.get("source").get("revision").asLong();
+            String mutation=body(Map.of("status","ARCHIVED","expectedRevision",baseline,"reason","Concurrent source availability verification"));
+            java.util.function.Supplier<HttpResponse<String>> archive=()->{
+                try {
+                    var request=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1/admin/question-sets/"+source+"/status"))
+                            .header("X-CSRF-TOKEN",admin.csrf).header("Content-Type","application/json")
+                            .method("PATCH",HttpRequest.BodyPublishers.ofString(mutation)).build();
+                    return admin.client.send(request,HttpResponse.BodyHandlers.ofString());
+                } catch(Exception exception) { throw new RuntimeException(exception); }
+            };
+            var first=java.util.concurrent.CompletableFuture.supplyAsync(archive);
+            var second=java.util.concurrent.CompletableFuture.supplyAsync(archive);
+            var responses=List.of(first.get(),second.get());
+            assertThat(responses.stream().map(HttpResponse::statusCode).toList()).containsExactlyInAnyOrder(200,409);
+            var stale=responses.stream().filter(response->response.statusCode()==409).findFirst().orElseThrow();
+            assertThat(json.readTree(stale.body()).get("code").asString()).isEqualTo("SOURCE_STATUS_STALE");
+
+            var archived=admin.send("GET","/api/v1/admin/question-sets/"+source+"/availability",null,200);
+            assertThat(archived.get("source").get("status").asString()).isEqualTo("ARCHIVED");
+            assertThat(archived.get("source").get("revision").asLong()).isEqualTo(baseline+1);
+            assertThat(archived.get("visibleInPracticeCatalog").asBoolean()).isFalse();
+            assertThat(student.send("GET","/api/v1/catalog/question-sets?mode=PRACTICE&search="+URLEncoder.encode("Sumber Contoh UTBK",java.nio.charset.StandardCharsets.UTF_8),null,200).get("items")).isEmpty();
+            assertThat(admin.send("GET","/api/v1/admin/blueprints/"+blueprint+"/visibility",null,200).get("globalPoolReady").asBoolean()).isFalse();
+            assertThat(student.send("GET","/api/v1/users/current/attempts/"+attempt.get("attemptId").asString(),null,200).get("questions")).hasSize(2);
+
+            Browser staff=new Browser().register();jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'QUESTION_STAFF')",staff.id);staff.login();
+            staff.send("GET","/api/v1/admin/question-sets/"+source+"/availability",null,403);
+            student.send("PATCH","/api/v1/admin/question-sets/"+source+"/status",body(Map.of(
+                    "status","ACTIVE","expectedRevision",archived.get("source").get("revision").asLong(),"reason","Unauthorized restoration")),403);
+
+            admin.send("PATCH","/api/v1/admin/question-sets/"+source+"/status",body(Map.of(
+                    "status","ACTIVE","expectedRevision",archived.get("source").get("revision").asLong(),"reason","Restore source after availability verification")),200);
+            // Mengaktifkan kembali sumber tidak menerbitkannya lagi ke siswa.
+            assertThat(admin.send("GET","/api/v1/admin/question-sets/"+source+"/availability",null,200)
+                    .get("source").get("publishedToStudents").asBoolean()).isFalse();
+            var audit=jdbc.queryForMap("""
+                SELECT reason,request_id,before_redacted::text AS before_state,after_redacted::text AS after_state
+                FROM audit_event WHERE entity_id=? AND entity_type='QUESTION_SET' AND action='QUESTION_SOURCE_STATUS_CHANGED'
+                ORDER BY occurred_at DESC LIMIT 1
+                """,source);
+            assertThat(audit.get("reason")).isEqualTo("Restore source after availability verification");
+            assertThat(audit.get("request_id")).isNotNull();
+            assertThat(audit.get("before_state").toString()).contains("ARCHIVED");
+            assertThat(audit.get("after_state").toString()).contains("ACTIVE");
+        } finally {
+            jdbc.update("UPDATE question_set SET status='ACTIVE',student_published_at=now() WHERE id=?",source);
+            if(blueprint!=null)jdbc.update("UPDATE blueprint SET status='ARCHIVED' WHERE id=?",blueprint);
+        }
     }
     @Test void financeReadAndRefundRequestsNeverFakeGatewaySuccess() throws Exception {
         Browser buyer=new Browser().register();UUID planId=UUID.randomUUID(),order=UUID.randomUUID();

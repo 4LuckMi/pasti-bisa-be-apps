@@ -28,7 +28,10 @@ public class JdbcAttemptQuestionRepository implements AttemptQuestionRepository 
                        answer.selected_option_id, answer.flagged, answer.revision,answer.response_payload,version.answer_type,
                        ARRAY(SELECT option_id FROM answer_selection WHERE attempt_item_id=item.id ORDER BY option_id) AS selected_ids,
                        q.subtest_id,s.name AS subtest_name,q.topic_id,t.name AS topic_name,
-                       EXISTS (SELECT 1 FROM score_run WHERE attempt_id = attempt.id) AS finalized
+                       EXISTS (SELECT 1 FROM score_run WHERE attempt_id = attempt.id)
+                         AND
+                """ + CompetitionEmbargoSql.resultReleased("attempt.id") + """
+                         AS finalized
                 FROM attempt
                 JOIN app_user account ON account.id = attempt.user_id
                 JOIN attempt_item item ON item.attempt_id = attempt.id
@@ -58,15 +61,18 @@ public class JdbcAttemptQuestionRepository implements AttemptQuestionRepository 
     @Override
     public Optional<AssetFile> findAsset(QuestionQuery query, UUID assetId) {
         return jdbc.query("""
-                SELECT file.relative_path, file.mime_type FROM attempt
+                SELECT file.storage_provider, file.relative_path, file.mime_type FROM attempt
                 JOIN app_user account ON account.id = attempt.user_id
                 JOIN attempt_item item ON item.attempt_id = attempt.id AND item.position = :position
                 JOIN question_asset asset ON asset.question_version_id = item.question_version_id AND asset.id = :assetId
                 JOIN stored_file file ON file.id = asset.file_id
                 WHERE attempt.id = :attemptId AND account.email_canonical = :email AND file.visibility = 'PRIVATE'
-                  AND file.purpose = 'QUESTION_ASSET' AND (asset.target<>'EXPLANATION' OR EXISTS(SELECT 1 FROM score_run WHERE attempt_id=attempt.id))
+                  AND file.purpose = 'QUESTION_ASSET' AND (asset.target<>'EXPLANATION' OR (EXISTS(SELECT 1 FROM score_run WHERE attempt_id=attempt.id)
+                    AND
+                """ + CompetitionEmbargoSql.resultReleased("attempt.id") + """
+                  ))
                 """, params(query).addValue("assetId", assetId),
-                (rs, row) -> new AssetFile(rs.getString("relative_path"), rs.getString("mime_type"))).stream().findFirst();
+                (rs, row) -> new AssetFile(com.pasti_bisa.backend.modules.content.application.StorageProvider.parse(rs.getString("storage_provider")),rs.getString("relative_path"), rs.getString("mime_type"))).stream().findFirst();
     }
 
     private MapSqlParameterSource params(QuestionQuery query) {

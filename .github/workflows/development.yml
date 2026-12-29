@@ -45,3 +45,25 @@ jobs:
           digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/image.json")
           [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
           printf 'Published image: %s@%s\n' "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          printf 'IMAGE_REFERENCE=%s@%s\n' "$IMAGE" "$digest" >> "$GITHUB_ENV"
+      - name: Scan deployment image
+        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8
+        with:
+          image-ref: ${{ env.IMAGE_REFERENCE }}
+          format: table
+          scanners: vuln
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Generate CycloneDX SBOM
+        uses: aquasecurity/trivy-action@b6643a29fecd7f34b3597bc6acb0a98b03d33ff8
+        with:
+          image-ref: ${{ env.IMAGE_REFERENCE }}
+          format: cyclonedx
+          output: backend-sbom.cdx.json
+      - name: Upload SBOM
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: backend-sbom-${{ github.sha }}
+          path: backend-sbom.cdx.json
+          if-no-files-found: error

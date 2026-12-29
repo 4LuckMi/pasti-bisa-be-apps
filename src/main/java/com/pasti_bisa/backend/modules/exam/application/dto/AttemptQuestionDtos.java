@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 import io.swagger.v3.oas.annotations.media.Schema;
 import tools.jackson.databind.JsonNode;
+import com.pasti_bisa.backend.modules.content.application.StorageProvider;
 
 public final class AttemptQuestionDtos {
     private AttemptQuestionDtos() {}
@@ -46,5 +47,5 @@ public final class AttemptQuestionDtos {
     public record OptionRow(UUID id, String code, JsonNode content, boolean correct) {}
     public record QuestionImageResponse(UUID assetId,String target,String optionCode,int position,String url){}
     public record ImageRow(UUID id,String target,String optionCode,int position){}
-    public record AssetFile(String relativePath, String mimeType) {}
+    public record AssetFile(StorageProvider provider, String relativePath, String mimeType) {}
 }

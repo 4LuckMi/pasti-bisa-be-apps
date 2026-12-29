@@ -807,6 +807,291 @@
           }
         }
       }
+    },
+    "/question-sets/{id}/availability": {
+      "get": {
+        "description": "Impact snapshot for Admin confirmation. Counts are informational and calculated in one repeatable-read transaction.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSourceAvailability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Concurrency, eligibility or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/question-sets/{id}/status": {
+      "patch": {
+        "description": "Archive or reactivate a learning source for new sessions. Stale expectedRevision returns 409 SOURCE_STATUS_STALE; successful changes are audited with before/after state.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionSourceStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSourceAvailability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Concurrency, eligibility or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/question-sets/{id}/publication": {
+      "patch": {
+        "description": "Publish or withdraw an approved learning source for students. Approving a release never publishes it. practiceSections sets the most questions per practice session (1-50 in total); omit it to keep the saved mapping. Returns 409 SOURCE_NOT_APPROVED, SOURCE_ARCHIVED or SOURCE_STATUS_STALE.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionSourcePublicationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSourceAvailability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Request or access error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Concurrency, eligibility or idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -869,6 +1154,17 @@
             "type": "integer",
             "format": "int64",
             "minimum": 0
+          },
+          "packageNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "editionYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": "string"
           }
         }
       },
@@ -1119,6 +1415,12 @@
           },
           "status": {
             "type": "string"
+          },
+          "deletable": {
+            "type": "boolean"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/PolicyUsage"
           }
         }
       },
@@ -1139,6 +1441,31 @@
             "type": "number",
             "maximum": 1000,
             "minimum": -1000
+          }
+        }
+      },
+      "PolicyUsage": {
+        "type": "object",
+        "properties": {
+          "blueprintVersions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "assessmentVersions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scoreRuns": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "leaderboardCohorts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -1407,9 +1734,9 @@
           }
         },
         "required": [
+          "expectedRevision",
           "reason",
-          "status",
-          "expectedRevision"
+          "status"
         ]
       },
       "PublishRequest": {
@@ -1426,6 +1753,201 @@
           }
         },
         "required": [
+          "reason"
+        ]
+      },
+      "QuestionSourceAvailability": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/QuestionSourceAvailabilitySource"
+          },
+          "visibleInPracticeCatalog": {
+            "type": "boolean"
+          },
+          "referencingActiveTryoutCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AFFECTS_PRACTICE_CATALOG",
+                "AFFECTS_ACTIVE_TRYOUTS"
+              ]
+            }
+          },
+          "calculatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "source",
+          "visibleInPracticeCatalog",
+          "referencingActiveTryoutCount",
+          "warnings",
+          "calculatedAt"
+        ]
+      },
+      "QuestionSourceAvailabilitySource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ARCHIVED"
+            ]
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "usageScope": {
+            "type": "string",
+            "enum": [
+              "PRACTICE",
+              "TRYOUT",
+              "BOTH"
+            ]
+          },
+          "publishedCount": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "publishedToStudents": {
+            "type": "boolean"
+          },
+          "practiceConfigured": {
+            "type": "boolean"
+          },
+          "practiceSections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "subtestId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "availableCount": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "questionCount": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "subtestId",
+                "code",
+                "name",
+                "availableCount",
+                "questionCount"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "revision",
+          "usageScope",
+          "publishedCount",
+          "publishedToStudents",
+          "practiceConfigured",
+          "practiceSections"
+        ]
+      },
+      "QuestionSourceStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "ARCHIVED"
+            ]
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "status",
+          "expectedRevision",
+          "reason"
+        ]
+      },
+      "QuestionSourcePublicationRequest": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "boolean"
+          },
+          "practiceSections": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "subtestId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "questionCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                }
+              },
+              "required": [
+                "subtestId",
+                "questionCount"
+              ]
+            }
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "published",
+          "expectedRevision",
           "reason"
         ]
       }

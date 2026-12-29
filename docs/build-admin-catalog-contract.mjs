@@ -6,6 +6,7 @@ const ref=n=>({$ref:'#/components/schemas/'+n}),uuid={type:'string',format:'uuid
 const array=n=>({type:'array',items:ref(n)});
 function object(properties,required=Object.keys(properties)){return {type:'object',properties,required};}
 all.BlueprintResponse.properties.revision=count;
+all.QuestionSource.properties.revision=count;
 all.SourceMetadata=object({id:uuid,code:str,title:str,sourceYear:{type:'integer',minimum:1900,maximum:2200},status:str,usageScope:{type:'string',enum:['PRACTICE','TRYOUT','BOTH']}});
 all.BlueprintSection.properties.sources=array('SourceMetadata');
 all.BlueprintVersion.properties.scoringPolicy=ref('PolicyResponse');
@@ -15,6 +16,11 @@ all.PreviewRequest=object(Object.fromEntries(['durationSeconds','scoringPolicyId
 all.SectionReadiness=object({subtestId:uuid,subtestName:str,questionCount:{type:'integer',minimum:1},available:count,shortage:count,reasons:{type:'array',items:str},sources:array('SourceMetadata')});
 all.CompositionPreview=object({blueprintId:uuid,durationSeconds:{type:'integer'},scoringPolicy:ref('PolicyResponse'),ready:bool,sections:array('SectionReadiness')});
 all.BlueprintVisibility=object({blueprintId:uuid,activeVersionId:{anyOf:[uuid,{type:'null'}]},revision:count,visibleInCatalog:bool,globalPoolReady:bool,personallyChecked:{type:'boolean',const:false},reasons:{type:'array',items:str},sections:array('SectionReadiness')});
+all.QuestionSourceAvailabilitySource=object({id:uuid,status:{type:'string',enum:['ACTIVE','ARCHIVED']},revision:count,usageScope:{type:'string',enum:['PRACTICE','TRYOUT','BOTH']},publishedCount:count,publishedToStudents:bool,practiceConfigured:bool,practiceSections:{type:'array',items:object({subtestId:uuid,code:{type:'string'},name:{type:'string'},availableCount:count,questionCount:count})}});
+all.QuestionSourceAvailability=object({source:ref('QuestionSourceAvailabilitySource'),visibleInPracticeCatalog:bool,referencingActiveTryoutCount:count,warnings:{type:'array',items:{type:'string',enum:['AFFECTS_PRACTICE_CATALOG','AFFECTS_ACTIVE_TRYOUTS']}},calculatedAt:{type:'string',format:'date-time'}});
+all.QuestionSourceStatusRequest=object({status:{type:'string',enum:['ACTIVE','ARCHIVED']},expectedRevision:count,reason:{type:'string',minLength:1,maxLength:500}});
+all.QuestionSourcePublicationRequest=object({published:bool,practiceSections:{type:'array',minItems:1,maxItems:100,items:object({subtestId:uuid,questionCount:{type:'integer',minimum:0,maximum:50}})},expectedRevision:count,reason:{type:'string',minLength:1,maxLength:500}});
+all.QuestionSourcePublicationRequest.required=['published','expectedRevision','reason'];
 all.ApiError=object({code:str,message:str,requestId:str,fieldErrors:{type:'object',additionalProperties:str}});
 const paths={};
 function add(method,path,response,{request,status=200,description,key=false}={}){
@@ -36,6 +42,9 @@ add('post','/blueprints/{id}/preview-readiness','CompositionPreview',{request:'P
 add('get','/blueprints/{id}/visibility','BlueprintVisibility',{description:'Base catalog visibility and global pool readiness are distinct. personallyChecked=false; user quota, exposure and active attempt not checked.'});
 add('patch','/blueprints/{id}/status','BlueprintDetail',{request:'BlueprintStatusRequest',description:'expectedRevision is required, including zero. Stale token returns 409 REVISION_CONFLICT; successful update advances revision.'});
 add('post','/blueprints/{id}/versions/{versionId}/publish','BlueprintDetail',{request:'PublishRequest',description:'Retains expectedActiveVersionId CAS and rechecks global stock. Publication advances package revision.'});
+add('get','/question-sets/{id}/availability','QuestionSourceAvailability',{description:'Impact snapshot for Admin confirmation. Counts are informational and calculated in one repeatable-read transaction.'});
+add('patch','/question-sets/{id}/status','QuestionSourceAvailability',{request:'QuestionSourceStatusRequest',description:'Archive or reactivate a learning source for new sessions. Stale expectedRevision returns 409 SOURCE_STATUS_STALE; successful changes are audited with before/after state.'});
+add('patch','/question-sets/{id}/publication','QuestionSourceAvailability',{request:'QuestionSourcePublicationRequest',description:'Publish or withdraw an approved learning source for students. Approving a release never publishes it. practiceSections sets the most questions per practice session (1-50 in total); omit it to keep the saved mapping. Returns 409 SOURCE_NOT_APPROVED, SOURCE_ARCHIVED or SOURCE_STATUS_STALE.'});
 const selected={};function collect(value){if(!value||typeof value!=='object')return;if(value.$ref){const name=value.$ref.split('/').at(-1);if(!all[name])throw Error('Missing schema '+name);if(!selected[name]){selected[name]=all[name];collect(all[name]);}}for(const v of Object.values(value))collect(v);}
 collect(paths);
 const spec={openapi:'3.1.0',info:{title:'PastiSiap admin catalog V18 — source-reviewed supplement',version:'2026-11-23',description:'Contract for the implemented V18 source, not a claim about deployment or a refreshed runtime snapshot. See docs/admin/admin-catalog-adjustments.md.'},servers:[{url:'http://localhost:8080/api/v1/admin'}],paths,components:{securitySchemes:{SessionCookie:{type:'apiKey',in:'cookie',name:'JSESSIONID'}},schemas:selected}};

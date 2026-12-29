@@ -2,7 +2,6 @@ package com.pasti_bisa.backend.modules.content.application;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -36,7 +35,11 @@ public class ContentImportService {
                 if(old.isPresent()) { reused[0]=true;return old.get(); }
                 return repository.createImport(actor,file,metadata);
             });
-        } catch(RuntimeException exception) { storage.deleteUncommitted(file);throw exception; }
+        } catch(RuntimeException exception) {
+            try { storage.deleteUncommitted(file); }
+            catch(IOException cleanup) { exception.addSuppressed(cleanup); }
+            throw exception;
+        }
         if(reused[0]) storage.deleteUncommitted(file);
         return repository.importById(batch);
     }
@@ -44,9 +47,11 @@ public class ContentImportService {
         UUID id=UUID.fromString(job.payload().get("batchId").asString());
         ImportWork work=repository.work(id);
         try {
-            var pages=extractor.extract(storage.resolve(work.path()));
-            var parsed=TemplateQuestionParser.parse(pages);
-            transactions.executeWithoutResult(status->{jobs.requireLease(job);repository.extracted(id,pages,parsed);});
+            try(var materialized=storage.materialize(new StoredFileLocation(work.provider(),work.path()))) {
+                var pages=extractor.extract(materialized.path());
+                var parsed=TemplateQuestionParser.parse(pages);
+                transactions.executeWithoutResult(status->{jobs.requireLease(job);repository.extracted(id,pages,parsed);});
+            }
         } catch(IOException|RuntimeException exception) {
             transactions.executeWithoutResult(status->{jobs.requireLease(job);repository.extractionFailed(id);});
             throw exception;
@@ -73,5 +78,8 @@ public class ContentImportService {
     }
     @Transactional public QuestionResponse publish(String email,UUID id) { return repository.publish(repository.actor(email),id); }
     @Transactional public void archive(String email,UUID id) { repository.archive(repository.actor(email),id); }
-    public Path source(UUID batchId) throws IOException { return storage.resolve(repository.sourcePath(batchId)); }
+    public StoredFileLocation source(UUID batchId) {
+        var work=repository.work(batchId);
+        return new StoredFileLocation(work.provider(),work.path());
+    }
 }

@@ -16,11 +16,11 @@ tersedia di [rencana arsitektur](docs/learning/learning-architecture-plan.md). E
 | Area | Status di repo saat ini |
 |---|---|
 | Runtime Java 25, Spring MVC, validasi, PostgreSQL | Setup tersedia |
-| Migrasi Flyway dan schema PRD | V1–V32, termasuk pemulihan checkout, rekonsiliasi, pemilihan metode, dan presentation Core API Midtrans |
+| Migrasi Flyway dan schema PRD | V1–V43, termasuk taxonomy produk, object storage, revision sumber soal, dan rate-limit publik berbasis PostgreSQL |
 | Clean architecture | `modules/<domain>/{domain,application,adapter}` dan `shared` |
 | Health | `GET /api/v1/health` dan Actuator health |
 | CSRF | `GET /api/v1/csrf` mengeluarkan token session untuk mutasi |
-| Identity | Register/login password dan Google OAuth2/OIDC, profil dan target siswa, session logout dan CSRF; provisioning akun internal oleh admin tersedia; reset password dan rate limit belum tersedia |
+| Identity | Register/login password dan Google OAuth2/OIDC, profil dan target siswa, session logout dan CSRF; provisioning akun internal tersedia; login/register dilindungi rate-limit bersama; reset password belum tersedia |
 | Katalog, tryout, practice | Detail dan kesiapan pool, start/resume idempoten, autosave revision, deadline, finalize, hasil/review |
 | Bank soal dan PDF/OCR | Upload privat, worker PDFBox/Tesseract, review kandidat, draft, publish, versi baru, arsip |
 | Excel per sheet | XLSX satu sumber/jenis/tahun; mapping subtes, staging, koreksi, versi stale guard, simpan draft dan publish terpisah |
@@ -43,10 +43,11 @@ Endpoint bisnis baru sebaiknya mengikuti kontrak prefix `/api/v1` dalam bagian �
 - Tesseract OCR dengan model bahasa Indonesia dan Inggris dipasang pada image backend. PDFBox membaca teks/render; worker menjalankan OCR pada halaman dengan teks minim, di luar thread request.
 - springdoc-openapi 3.2.x dipakai untuk Spring Boot 4.1.x; PDFBox 3.0.8 dipakai untuk ekstraksi/render PDF.
 - Apache POI 6.0.0 membaca XLSX dan membuat template; workbook dibatasi sebelum dimuat, tanpa evaluasi formula/macro/link eksternal.
+- Upload source dan asset mendukung dual-provider `LOCAL`/RustFS S3-compatible. Konfigurasi, policy prefix, staged cutover, dan rollback dijelaskan pada [runbook RustFS](docs/backend/rustfs-object-storage.md).
 - Spring Security memakai sesi server dan proteksi CSRF. Email/password dan Google OAuth tersedia. Registrasi publik selalu membuat user type `SISWA` dengan role `CUSTOMER`; admin dapat membuat akun internal SSO atau mengganti role akun existing. Bootstrap admin pertama dijelaskan pada [panduan operasional](docs/backend/05-operations.md#bootstrap-admin-pertama).
 - CORS mengizinkan origin frontend eksplisit dari `CORS_ALLOWED_ORIGINS` (dipisahkan koma) dan mendukung session cookie. Client browser wajib memakai `credentials: "include"`; wildcard origin sengaja ditolak.
 - Google OAuth2/OIDC tersedia sebagai pilihan selain email/password. Untuk frontend Next.js lokal, daftarkan `http://localhost:3000/api/google/callback` sebagai Authorized redirect URI dan gunakan nilai yang sama pada `OAUTH_REDIRECT_URI`. Callback frontend meneruskan code/state dan session cookie ke backend, lalu mengarahkan user ke `/dashboard`. `OAUTH_SUCCESS_REDIRECT` backend tetap `/` karena redirect akhir ditentukan callback frontend.
-- Springdoc menyediakan Swagger UI pada `/swagger-ui.html` dan dokumen OpenAPI pada `/api-docs`.
+- Springdoc menyediakan Swagger UI pada `/swagger-ui.html` dan OpenAPI pada `/api-docs` untuk local. Di luar local aksesnya memerlukan PLATFORM_ADMIN; deployment mematikannya secara default dan production wajib mematikannya.
 
 ## Menjalankan dengan Docker Compose (cara termudah)
 
@@ -74,7 +75,7 @@ Endpoint bisnis baru sebaiknya mengikuti kontrak prefix `/api/v1` dalam bagian �
    docker compose down
    ```
 
-Data PostgreSQL tersimpan di named volume `postgres_data`; file yang diunggah disimpan di folder `storage`. `docker compose down` mempertahankan data tersebut.
+Data PostgreSQL tersimpan di named volume `postgres_data`. Secara default file yang diunggah disimpan di folder `storage`; deployment dapat mengalihkan write baru ke RustFS sambil tetap membaca file lokal lama. `docker compose down` mempertahankan data tersebut.
 
 Nilai `.env.example` hanya untuk development lokal. Jangan gunakan password contoh atau `COOKIE_SECURE=false` pada deployment HTTPS.
 
@@ -337,6 +338,28 @@ Gambar disimpan di storage/assets dan direferensikan oleh ID, bukan base64 di da
 Contoh asli pengguna diuji terpisah: 160 baris, 52 penempatan gambar dan 23 file gambar unik. 94 baris memakai format kunci multi-jawaban/benar-salah yang belum didukung; 44 di antaranya juga belum mempunyai opsi terstruktur. Baris tersebut ditahan untuk review, tidak otomatis dipublish.
 
 
+### Template V3 CPNS SKD dan UTBK SNBT
+
+Template terbaru untuk CPNS SKD (sejak V44) dan UTBK SNBT (sejak V46) berisi PETUNJUK, INFO_PAKET, CONTOH, BACAAN, dan sheet soal. CPNS memakai TWK, TIU, TKP dengan 300 soal per sheet. SNBT memakai PU, PPU, PBM, PK, LBI, LBE, PM dengan 200 soal per sheet. Kolom **Cek Otomatis** menandai kesalahan sebelum file diunggah, dan server memeriksa ulang semuanya.
+
+1. Petugas mengunduh template, mengisi soal, lalu mengunggahnya.
+2. Jika ada baris ditolak, `GET /api/v1/staff/workbook-imports/{id}/correction-file` memberi Excel dengan sel merah dan kolom **Catatan Sistem**.
+3. Jika semua baris valid, `POST /api/v1/staff/workbook-imports/{id}/submit` menyimpan, menerbitkan, dan mengirim paket ke antrean admin.
+4. Admin menyetujui atau menolak release.
+
+Nomor yang sama pada paket yang sama dianggap revisi soal lama. Pilihan jawaban tidak diacak karena pembahasan menyebut hurufnya. File V2 tetap diterima selama template V2 yang dipilih.
+
+Di SNBT, kolom **Tipe Soal** menentukan cara menulis kunci:
+
+| Tipe Soal | Isi kolom Pilihan | Contoh kunci |
+| --- | --- | --- |
+| Pilihan Ganda | A sampai E | `D` |
+| Pilihan Ganda Kompleks | 4 atau 5 pilihan | `A,C` |
+| Benar/Salah | 2 sampai 5 pernyataan | `Benar,Salah,Benar` |
+| Isian Angka | kosong | `37,5` |
+
+Angka memakai koma desimal. Titik ditolak karena bisa berarti ribuan. Semua tipe dinilai benar hanya jika seluruh jawabannya tepat.
+
 ### Standar SNBT tujuh sheet
 
 Pilih jenis ujian **UTBK-SNBT (7 Subtes)** pada halaman upload. Migration V12 menyediakan template terbit yang dibekukan:
@@ -344,12 +367,12 @@ PU → PPU → PBM → PK → LBI → LBE → PM. Demo NUMERIK tetap merupakan j
 Nama subtes mengikuti [Kerangka UTBK SNPMB](https://snpmb.id/fr/). Template untuk bank soal tidak memaksakan jumlah baris per sheet.
 File contoh TO9 dibagi mengikuti blok materi sumber: 1–30 PU, 31–50 PPU, 51–70 PBM, 71–90 PK, 91–120 LBI, 121–140 LBE, 141–160 PM.
 Nomor global dipertahankan sebagai question_code. Kolom legacy_score opsional mempertahankan NILAI asli; bobot jawaban tunggal juga dipetakan ke weight_a..weight_e.
-Kunci multi-jawaban/benar-salah tetap literal dan ditandai review; pembagian sheet tidak mengubah scorer menjadi multi-answer.
+Pada template V1, kunci multi-jawaban/benar-salah tetap literal dan ditandai review.
 File keluaran pengguna berada di outputs yang diabaikan Git. Tidak ada soal pengguna yang dimasukkan ke migration atau fixture publik.
 
 ### Kunci Excel lebih dari satu
 
-Isi `correct_answer` dengan `B, C, D` untuk multi-jawaban; satu huruf untuk pilihan tunggal. Review menandai seluruh kunci. Siswa memakai checkbox dan `selectedOptionIds`; BINARY hanya memberi nilai benar jika pilihan tepat sama dengan seluruh kunci. Matriks benar-salah belum didukung. Untuk impor lama gunakan **Baca ulang kunci Excel** sebelum menyimpan draft; koreksi manual dan kandidat tersimpan dilewati.
+Isi `correct_answer` dengan `B, C, D` untuk multi-jawaban; satu huruf untuk pilihan tunggal. Review menandai seluruh kunci. Siswa memakai checkbox dan `selectedOptionIds`; BINARY hanya memberi nilai benar jika pilihan tepat sama dengan seluruh kunci. Untuk Benar/Salah, pakai template V2 atau V3. Untuk impor lama gunakan **Baca ulang kunci Excel** sebelum menyimpan draft; koreksi manual dan kandidat tersimpan dilewati.
 
 ### Hapus riwayat unggahan
 
@@ -373,6 +396,24 @@ The API and worker share a persistent volume. Back it up with PostgreSQL.
 Configure NPM to forward the API hostname to `http://<API_PROXY_ALIAS>:8080`
 with TLS. The server account needs Docker Compose, Docker Buildx, jq, curl,
 and GHCR read access for private images.
+
+New security settings required by the current staging image:
+
+```dotenv
+DEPLOYMENT_ENV=staging
+API_DOCS_ENABLED=false
+PUBLIC_RATE_LIMIT_ENABLED=true
+RATE_LIMIT_SALT=<random value, minimum 32 characters>
+VISITOR_ANALYTICS_SALT=<different random value, minimum 32 characters>
+VISITOR_RETENTION_DAYS=395
+RETENTION_DELETE_BATCH_SIZE=5000
+RETENTION_INTERVAL=PT6H
+```
+
+For the first staging startup only, set `INTERNAL_ACCESS_BOOTSTRAP_ENABLED=true`
+and provide the four admin/staff email/password variables from `.env.example`.
+After both accounts are verified, set it back to `false`. This bootstrap is
+rejected in production and removes privileged roles from other accounts.
 
 The unit files in `deploy/systemd/` run the staging pull every minute.
 After validating this command and GHCR access, install them in

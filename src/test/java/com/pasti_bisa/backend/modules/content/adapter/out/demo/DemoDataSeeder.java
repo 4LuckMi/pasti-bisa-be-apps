@@ -92,8 +92,8 @@ public class DemoDataSeeder implements ApplicationRunner {
             jdbc.update("UPDATE question_version SET status='PUBLISHED' WHERE id=:version",item);
         }
         jdbc.update("""
-                INSERT INTO question_set(id,exam_type_id,code,source_year,title,usage_scope)
-                VALUES(:source,:type,'DEMO_SOURCE_'||:code,2026,'Sumber Contoh '||:code,'BOTH')
+                INSERT INTO question_set(id,exam_type_id,code,source_year,title,usage_scope,student_published_at)
+                VALUES(:source,:type,'DEMO_SOURCE_'||:code,2026,'Sumber Contoh '||:code,'BOTH',now())
                 ON CONFLICT(id) DO NOTHING
                 """,p);
         jdbc.update("""

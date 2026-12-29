@@ -13,7 +13,7 @@ public final class AnswerKeyParser {
   String value=raw==null?"":raw.trim().toUpperCase(Locale.ROOT);
   String kind=requestedType==null||requestedType.isBlank()?null:requestedType.trim().toUpperCase(Locale.ROOT);
   if("NUMERIC_SHORT_ANSWER".equals(kind)){
-   try{var number=new BigDecimal(raw.trim());var tolerance=toleranceRaw==null||toleranceRaw.isBlank()?BigDecimal.ZERO:new BigDecimal(toleranceRaw.trim());
+   try{var number=decimal(raw);var tolerance=toleranceRaw==null||toleranceRaw.isBlank()?BigDecimal.ZERO:decimal(toleranceRaw);
     if(tolerance.signum()<0)return new Key(List.of(),kind,false,null);
     return new Key(List.of(),kind,true,JSON.createObjectNode().put("value",number).put("tolerance",tolerance));
    }catch(Exception invalid){return new Key(List.of(),kind,false,null);}
@@ -37,6 +37,11 @@ public final class AnswerKeyParser {
   if(kind!=null&&!List.of(inferred,"MULTIPLE_CHOICE").contains(kind))return new Key(List.of(),kind,false,null);
   if(kind==null&&codes.size()>1)inferred="MULTIPLE_CHOICE";
   return new Key(List.copyOf(codes),kind==null?inferred:kind,true,null);
+ }
+ /** Satu koma dibaca sebagai koma desimal, misalnya 37,5. */
+ private static BigDecimal decimal(String raw){
+  String value=raw.trim();
+  return new BigDecimal(value.matches("-?\\d+,\\d+")?value.replace(',','.'):value);
  }
  public static boolean isStatementTruthVector(String raw){
   String value=raw==null?"":raw.trim().toUpperCase(Locale.ROOT);

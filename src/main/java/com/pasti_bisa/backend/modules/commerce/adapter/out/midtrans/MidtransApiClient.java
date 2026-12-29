@@ -1,6 +1,7 @@
 package com.pasti_bisa.backend.modules.commerce.adapter.out.midtrans;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -27,6 +28,7 @@ import com.pasti_bisa.backend.shared.web.BusinessException;
 class MidtransApiClient {
     private static final Logger log = LoggerFactory.getLogger(MidtransApiClient.class);
     private static final int MAX_QR_BYTES = 1024 * 1024;
+    private static final int MAX_JSON_BYTES = 256 * 1024;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     private final JsonMapper json;
     private final boolean enabled;
@@ -63,7 +65,7 @@ class MidtransApiClient {
     }
 
     JsonNode createSnap(Map<String, Object> payload) {
-        HttpResponse<String> response;
+        ProviderResponse<String> response;
         try {
             response = sendJson(snapUrl, payload);
         } catch (TransportFailure e) {
@@ -76,7 +78,7 @@ class MidtransApiClient {
     }
 
     JsonNode createCharge(Map<String, Object> payload, UUID orderId) {
-        HttpResponse<String> response;
+        ProviderResponse<String> response;
         try {
             response = sendJson(apiUrl + "/charge", payload);
         } catch (TransportFailure e) {
@@ -96,9 +98,9 @@ class MidtransApiClient {
         throw providerError("Midtrans rejected charge creation");
     }
 
-    HttpResponse<String> statusResponse(UUID orderId) {
+    ProviderResponse<String> statusResponse(UUID orderId) {
         try {
-            return send(request(apiUrl + "/" + orderId + "/status").GET().build(), HttpResponse.BodyHandlers.ofString());
+            return sendText(request(apiUrl + "/" + orderId + "/status").GET().build());
         } catch (TransportFailure e) {
             throw providerError(e.getMessage());
         }
@@ -106,9 +108,9 @@ class MidtransApiClient {
 
     QrCodeAsset qrCode(String providerUrl) {
         URI uri = actionUrlPolicy.requireAllowed(providerUrl);
-        HttpResponse<byte[]> response;
+        ProviderResponse<byte[]> response;
         try {
-            response = send(request(uri.toString()).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+            response = sendBytes(request(uri.toString()).GET().build(), MAX_QR_BYTES);
         } catch (TransportFailure e) {
             throw providerError(e.getMessage());
         }
@@ -148,13 +150,12 @@ class MidtransApiClient {
         return actionUrlPolicy.requireAllowed(value);
     }
 
-    private HttpResponse<String> sendJson(String url, Map<String, Object> payload) {
+    private ProviderResponse<String> sendJson(String url, Map<String, Object> payload) {
         var builder = request(url).header("Content-Type", "application/json");
         if (!notificationUrl.isBlank()) {
             builder.header("X-Override-Notification", notificationUrl);
         }
-        return send(builder.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build(),
-            HttpResponse.BodyHandlers.ofString());
+        return sendText(builder.POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build());
     }
 
     private HttpRequest.Builder request(String url) {
@@ -174,11 +175,31 @@ class MidtransApiClient {
         }
     }
 
+    private ProviderResponse<String> sendText(HttpRequest request) {
+        var response = send(request, HttpResponse.BodyHandlers.ofInputStream());
+        return new ProviderResponse<>(response.statusCode(), response.headers(),
+                new String(readBounded(response.body(), MAX_JSON_BYTES), StandardCharsets.UTF_8));
+    }
+
+    private ProviderResponse<byte[]> sendBytes(HttpRequest request, int maximumBytes) {
+        var response = send(request, HttpResponse.BodyHandlers.ofInputStream());
+        return new ProviderResponse<>(response.statusCode(), response.headers(), readBounded(response.body(), maximumBytes));
+    }
+
+    private byte[] readBounded(InputStream input, int maximumBytes) {
+        try (input) {
+            byte[] body = input.readNBytes(maximumBytes + 1);
+            if (body.length > maximumBytes) throw new TransportFailure("Midtrans response exceeded the allowed size");
+            return body;
+        } catch (IOException exception) {
+            throw new TransportFailure("Midtrans response could not be read");
+        }
+    }
+
     private JsonNode recoverCharge(UUID orderId, BusinessException original, String category) {
-        HttpResponse<String> recovered;
+        ProviderResponse<String> recovered;
         try {
-            recovered = send(request(apiUrl + "/" + orderId + "/status").GET().build(),
-                HttpResponse.BodyHandlers.ofString());
+            recovered = sendText(request(apiUrl + "/" + orderId + "/status").GET().build());
         } catch (TransportFailure e) {
             log.warn("Midtrans charge recovery failed orderId={} category={} reason=STATUS_UNAVAILABLE", orderId, category);
             throw original;
@@ -205,7 +226,7 @@ class MidtransApiClient {
         return providerCode != null && providerCode.matches("[0-9]{3}") ? providerCode : "UNKNOWN";
     }
 
-    JsonNode readBody(HttpResponse<String> response) {
+    JsonNode readBody(ProviderResponse<String> response) {
         try {
             return json.readTree(response.body());
         } catch (tools.jackson.core.JacksonException e) {
@@ -224,6 +245,8 @@ class MidtransApiClient {
     static BusinessException providerError(String message) {
         return new BusinessException(502, "PAYMENT_PROVIDER_ERROR", message);
     }
+
+    record ProviderResponse<T>(int statusCode, java.net.http.HttpHeaders headers, T body) {}
 
     private static final class TransportFailure extends RuntimeException {
         private TransportFailure(String message) {

@@ -9,6 +9,15 @@ import {extendStaffRevisionReference} from './staff-revision-reference.mjs';
 import {extendTemplateImageReference} from './template-image-reference.mjs';
 import {extendMultipleAnswerReference} from './multiple-answer-reference.mjs';
 import {extendUploadTrashReference} from './upload-trash-reference.mjs';
+import {extendSourceLearningReference} from './source-learning-reference.mjs';
+import {extendCatalogAvailabilityReference} from './catalog-availability-reference.mjs';
+import {extendStaffReviewReference} from './staff-review-reference.mjs';
+import {extendWorkbookV3Reference} from './workbook-v3-reference.mjs';
+import {refreshExistingReference} from './existing-dto-reference.mjs';
+import {extendEngagementAnalyticsReference} from './engagement-analytics-reference.mjs';
+import {extendCommerceReference} from './commerce-reference.mjs';
+import {extendAssessmentReleaseReference} from './assessment-release-reference.mjs';
+import {addedTablePurposes} from './table-purposes.mjs';
 const dir=path.dirname(fileURLToPath(import.meta.url));
 const read=name=>JSON.parse(fs.readFileSync(path.join(dir,name),'utf8').replace(/^\uFEFF/,''));
 const write=(name,value)=>fs.writeFileSync(path.join(dir,name),value+'\n');
@@ -72,7 +81,7 @@ function add(method,url,title,group,auth,response,description,extra={}) {
 }
 add('GET','/api/v1/health','Health aplikasi','Publik dan identity','public','ServiceStatus','Memeriksa proses API dan waktu UTC. Ini bukan pemeriksaan lengkap semua dependency.');
 add('GET','/api/v1/csrf','Ambil token CSRF','Publik dan identity','public','CsrfResponse','Membuat/menggunakan session dan memberikan headerName serta token untuk mutasi.',{notes:['Simpan cookie dari respons; kirim token dengan cookie session yang sama. Token contoh dalam dokumen tidak dapat dipakai.']});
-add('POST','/api/v1/auth/register','Registrasi password','Publik dan identity','public','AuthResponse','Membuat SISWA dengan role CUSTOMER dan login otomatis.',{status:201,request:'RegisterRequest',errors:['409 EMAIL_ALREADY_REGISTERED'],notes:['Password 12–72 karakter, displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.','Respons membuat/merotasi cookie session. Tidak ada accessToken atau refreshToken.']});
+add('POST','/api/v1/auth/register','Registrasi password','Publik dan identity','public','AuthResponse','Membuat SISWA dengan role CUSTOMER dan login otomatis.',{status:201,request:'RegisterRequest',errors:['409 EMAIL_ALREADY_REGISTERED'],notes:['Password 7–72 karakter, displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.','Respons membuat/merotasi cookie session. Tidak ada accessToken atau refreshToken.']});
 add('POST','/api/v1/auth/login','Login password','Publik dan identity','public','AuthResponse','Memverifikasi email/password lalu membentuk session.',{request:'LoginRequest',errors:['401 INVALID_CREDENTIALS'],notes:['Login password untuk akun SSO tanpa password tidak tersedia. Email dinormalisasi oleh service.']});
 add('POST','/api/v1/auth/logout','Logout','Publik dan identity','csrf',null,'Ditangani filter Spring Security; menghapus session saat ini.',{status:204,manual:true,notes:['Body respons kosong; jangan memanggil response.json(). Logout juga bisa mengembalikan 204 jika tidak ada autentikasi aktif, selama CSRF valid.']});
 add('GET','/api/v1/users/current','Ringkasan akun aktif','Profil dan read API siswa','session','UserProfileResponse','Membaca akun dari principal session, tanpa user ID dari client.');
@@ -82,9 +91,9 @@ add('GET','/api/v1/tryouts','Katalog tryout','Profil dan read API siswa','sessio
 add('GET','/api/v1/tryouts/{id}','Detail dan kesiapan katalog','Profil dan read API siswa','customer','TryoutDetail','Menampilkan durasi, metode/skala dan kapasitas pool section.',{notes:['ready mengukur stok global, bukan ketersediaan personal setelah exposure harian. Start dapat tetap menolak POOL_NOT_READY.','id adalah blueprint/package ID, bukan blueprint_version_id.']});
 add('GET','/api/v1/practice/topics','Topik practice','Profil dan read API siswa','session','PracticeTopicResponse','Daftar topik aktif dan hitungan soal terbit yang tidak diarsipkan.',{array:true,category:true,notes:['Topik dengan question_count=0 dapat muncul. Ketersediaan final diverifikasi pada start.']});
 add('GET','/api/v1/practice/topics/{id}','Detail topik dan batas latihan','Profil dan read API siswa','session','PracticeTopicDetail','Membaca satu topik dengan scope, stok terbit dan pilihan jumlah/durasi latihan.',{notes:['questionCount adalah stok global. maxQuestionCount=min(stok,50); defaultQuestionCount=min(stok,10). Jika stok nol keduanya 0 dan ready=false.','secondsPerQuestion saat ini 120. UI memilih bilangan bulat 1..maxQuestionCount lalu mengirimnya ke StartPracticeRequest.','id adalah topic ID, bukan ID blueprint practice internal.']});
-add('GET','/api/v1/users/current/tryout-quota','Kuota harian WIB','Profil dan read API siswa','session','QuotaResponse','Menghitung pemakaian dan sisa dua start tryout per tanggal Asia/Jakarta.',{notes:['Practice tidak memakai kuota ini. Gratis dan Premium memakai batas teknis yang sama pada implementasi saat ini.']});
+add('GET','/api/v1/users/current/tryout-quota','Kuota harian WIB','Profil dan read API siswa','session','QuotaResponse','Menghitung pemakaian dan sisa start tryout per tanggal Asia/Jakarta.',{notes:['Practice tidak memakai kuota ini. Batas dibaca dari quota_configuration; isi awalnya 2 untuk FREE dan 5 untuk PREMIUM.']});
 add('GET','/api/v1/users/current/attempts','Riwayat sesi sendiri','Profil dan read API siswa','session','AttemptHistoryResponse','Riwayat milik akun, dengan filter mode/paket/topik dan pagination offset/limit.',{array:true,page:true,errors:['400 INVALID_HISTORY_FILTER'],notes:['Query opsional: mode=TRYOUT/PRACTICE, tryoutId atau topicId, offset>=0, limit=1..100 (default 100). Array response lama tetap dipertahankan.','Untuk riwayat latihan kirim mode=PRACTICE&topicId=<uuid>; jangan membandingkan tryout_id internal dengan ID topik. Paket tryout difilter memakai tryoutId dan mencakup seluruh versi.','tryoutId dan topicId tidak boleh dikirim bersamaan; mode harus cocok dengan filter. Filter selalu diterapkan sesudah pembatasan akun sehingga data pengguna lain tidak terbuka.','terminal_reason membedakan SUBMITTED, ABANDONED dan TIMED_OUT walaupun status telah COMPLETED. details tetap string JSON/null.','total_score dan finalized_at dapat null untuk sesi yang belum selesai.']});
-add('GET','/api/v1/users/current/subscription','Daftar subscription sendiri','Profil dan read API siswa','session','SubscriptionResponse','Mengembalikan periode langganan dan active berdasarkan entitlement grant yang masih berlaku.',{array:true,notes:['Tanpa langganan mengembalikan []. Contoh item aktif bersifat ilustrasi; belum ada API pembelian/grant.','Bukan satu objek boolean premium; active dibaca server dari interval grant yang tidak dicabut.']});
+add('GET','/api/v1/users/current/subscription','Daftar subscription sendiri','Profil dan read API siswa','session','SubscriptionResponse','Mengembalikan periode langganan dan active berdasarkan entitlement grant yang masih berlaku.',{array:true,notes:['Tanpa langganan mengembalikan []. Langganan dibuat setelah pembayaran checkout diterima.','Bukan satu objek boolean premium; active dibaca server dari interval grant yang tidak dicabut.']});
 add('GET','/api/v1/leaderboard','Baca leaderboard','Profil dan read API siswa','session','LeaderboardResponse','Maksimal 100 entry dari cohort aktif yang belum berakhir dan user masih opt-in.',{array:true,category:true,notes:['Array kosong adalah respons normal tanpa cohort/entry yang diprovisikan. Contoh item hanya ilustrasi kontrak.','Sesi acak tidak otomatis ditambahkan ke leaderboard.']});
 add('POST','/api/v1/attempts','Mulai tryout','Lifecycle tryout dan practice','customer','SessionResponse','Membuat attempt TRYOUT dari blueprint aktif, atau mengembalikan replay/sesi aktif.',{request:'StartTryoutRequest',idempotency:true,errors:['400 IDEMPOTENCY_KEY_REQUIRED','409 IDEMPOTENCY_CONFLICT','409 DAILY_QUOTA_EXHAUSTED','409 POOL_NOT_READY','409 OVERLAPPING_SECTIONS','409 UNSUPPORTED_SCORING_POLICY','409 UNSUPPORTED_BLUEPRINT_FILTER'],notes:['Key 8–128 karakter dari huruf, angka, titik, underscore, colon atau hyphen. Key sama + body berbeda ditolak.','Jika sesi aktif ada, response bisa berupa sesi berbeda dari paket yang diminta. Selalu baca attemptId/mode/status response.','Pool kurang rollback seluruh start dan tidak memakai kuota; start berhasil memakai satu kuota.']});
 add('POST','/api/v1/practice/attempts','Mulai practice','Lifecycle tryout dan practice','customer','SessionResponse','Memulai latihan dalam satu topik, memakai blueprint internal dan pool yang sama.',{request:'StartPracticeRequest',idempotency:true,example:{...e.SessionResponse,tryoutId:uuid(70),mode:'PRACTICE',deadlineAt:'2026-11-19T07:06:00Z',context:{...e.CourseContext,title:'Latihan Aritmetika Dasar Contoh',topicId:id.topic,topicName:'Aritmetika Dasar Contoh'}},errors:['400 IDEMPOTENCY_KEY_REQUIRED','409 IDEMPOTENCY_CONFLICT','409 POOL_NOT_READY'],notes:['questionCount wajib dikirim 1–50. Durasi saat ini questionCount × 120 detik; tidak mengambil quota tryout.','Satu sesi aktif dibagi dengan tryout. tryoutId response tetap ID blueprint internal demi kompatibilitas; link kembali ke detail latihan menggunakan context.topicId.']});
@@ -121,7 +130,7 @@ add('GET','/api-docs','OpenAPI runtime','OAuth dan infrastruktur','public',null,
 
 const raw=read('openapi-runtime.json');
 const spec=clone(raw);
-spec.info={title:'PastiSiap Backend - documented implementation',version:'2026-11-22',description:'Kontrak berdasarkan source dan runtime V14; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan.'};
+spec.info={title:'PastiSiap Backend - documented implementation',version:'2026-12-29',description:'Kontrak berdasarkan source dan runtime V48; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan.'};
 spec.servers=[{url:'http://localhost:8080',description:'Docker development'}];
 spec.components??={};spec.components.schemas??={};
 const schemas=spec.components.schemas;
@@ -152,6 +161,15 @@ extendStaffRevisionReference({schemas,examples:e,add,existing:endpoints});
 extendTemplateImageReference({schemas,examples:e,add,existing:endpoints});
 extendMultipleAnswerReference({schemas,examples:e,add,existing:endpoints});
 extendUploadTrashReference({schemas,examples:e,add,existing:endpoints});
+extendSourceLearningReference({schemas,examples:e,add});
+extendCatalogAvailabilityReference({schemas,examples:e,add});
+extendStaffReviewReference({schemas,examples:e,add});
+extendWorkbookV3Reference({schemas,examples:e,add,existing:endpoints});
+extendEngagementAnalyticsReference({schemas,examples:e,add});
+extendCommerceReference({schemas,examples:e,add});
+extendAssessmentReleaseReference({schemas,examples:e,add});
+refreshExistingReference({schemas,examples:e,existing:endpoints});
+const needsCsrf=ep=>['post','put','patch','delete'].includes(ep.method)&&!ep.csrfExempt;
 const authNames={public:'Publik',session:'Session login',customer:'Session + role CUSTOMER',staffAdmin:'Session + role QUESTION_STAFF atau PLATFORM_ADMIN',staff:'Session + role QUESTION_STAFF',admin:'Session + role PLATFORM_ADMIN',csrf:'Session CSRF; tidak memerlukan autentikasi aktif untuk menghapus session'};
 function opKey(ep){return ep.method.toUpperCase()+' '+ep.path;}
 const expected=new Set();
@@ -167,7 +185,7 @@ for(const ep of endpoints) {
  op.parameters=(op.parameters??[]).filter(p=>p.name!=='query');
  if(ep.category)op.parameters.push({name:'category',in:'query',required:false,schema:{type:'string'},description:'Kode kategori; contoh UTBK. Opsional, bukan object query.'});
  if(ep.page)for(const p of op.parameters)if(p.in==='query'&&p.name==='limit'){p.schema.minimum=1;p.schema.maximum=100;}
- if(['post','put','patch','delete'].includes(ep.method))op.parameters.push({name:'X-CSRF-TOKEN',in:'header',required:true,schema:{type:'string'},description:'Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register.'});
+ if(needsCsrf(ep))op.parameters.push({name:'X-CSRF-TOKEN',in:'header',required:true,schema:{type:'string'},description:'Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register.'});
  if(ep.idempotency){const p=op.parameters.find(p=>p.name==='Idempotency-Key');p.schema={type:'string',pattern:'^[A-Za-z0-9._:-]{8,128}$',minLength:8,maxLength:128};}
  if(ep.request){op.requestBody??={content:{'application/json':{schema:ref(ep.request)}},required:true};op.requestBody.content['application/json'].example=e[ep.request];}
  if(ep.multipart)op.requestBody.content['multipart/form-data'].encoding={metadata:{contentType:'application/json'}};
@@ -181,7 +199,7 @@ for(const ep of endpoints) {
  const statuses=new Set(ep.path.startsWith('/api/')?[500]:[]);
  if(ep.request||ep.multipart)statuses.add(400);
  if(['session','customer','staff','staffAdmin','admin'].includes(ep.auth)&&ep.path.startsWith('/api/'))statuses.add(401);
- if(['customer','staff','staffAdmin','admin'].includes(ep.auth)||['post','put','patch','delete'].includes(ep.method))statuses.add(403);
+ if(['customer','staff','staffAdmin','admin'].includes(ep.auth)||needsCsrf(ep))statuses.add(403);
  if(op.parameters.some(p=>p.in==='path')&&!ep.redirect)statuses.add(404);
  for(const error of ep.errors??[])statuses.add(Number(error.slice(0,3)));
  for(const status of statuses)if(status!==ep.status)op.responses[status]={description:'Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda',content:{'application/json':{schema:ref('ApiError')}}};
@@ -238,13 +256,14 @@ function constraints(s={}) {
 }
 const pipe=value=>String(value??'—').replaceAll('|','\\|').replaceAll('\n',' ');
 const fence=(lang,value)=>'```'+lang+'\n'+(typeof value==='string'?value:JSON.stringify(value,null,2))+'\n```';
-function sampleUrl(ep){let url=ep.path.replace(/\{([^}]+)\}/g,(_,key)=>key==='position'?'1':key==='candidateId'?id.candidate:key==='assetId'?uuid(30):key==='attemptId'?id.attempt:ep.path.includes('/staff/imports')?id.batch:ep.path.includes('/staff/questions')?id.question:ep.path.includes('/tryouts/')?id.tryout:id.attempt);if(ep.category)url+='?category=UTBK';if(ep.page)url+='?offset=0&limit=20';return url;}
+const samplePathIds={examTypeId:id.type,questionSetId:uuid(100),releaseId:uuid(130),cohortId:uuid(61),userId:id.user,blueprintId:id.tryout,versionId:id.blueprintVersion};
+function sampleUrl(ep){let url=ep.path.replace(/\{([^}]+)\}/g,(_,key)=>key==='versionId'&&ep.path.includes('/staff/questions')?id.version:samplePathIds[key]?samplePathIds[key]:key==='position'?'1':key==='candidateId'?id.candidate:key==='assetId'?uuid(30):key==='attemptId'?id.attempt:ep.path.includes('/staff/imports')?id.batch:ep.path.includes('/staff/questions')?id.question:ep.path.includes('/tryouts/')?id.tryout:id.attempt);if(ep.category)url+='?category=UTBK';if(ep.page)url+='?offset=0&limit=20';if(ep.sampleQuery)url+='?'+ep.sampleQuery;return url;}
 const api=['# Referensi endpoint backend','', '[Indeks](README.md) · [Kamus semua DTO](data-contracts.md) · [OpenAPI lengkap](openapi.json)','',
- `Snapshot 21 November 2026. **${expected.size} operasi controller** dicocokkan dengan runtime; **${endpoints.length} operasi total** mencakup logout/OAuth/Actuator/Swagger. Resource statis internal library tidak didaftar satu per satu.`, '',
+ `Snapshot 28 Desember 2026. **${expected.size} operasi controller** dicocokkan dengan runtime; **${endpoints.length} operasi total** mencakup logout/OAuth/Actuator/Swagger. Resource statis internal library tidak didaftar satu per satu.`, '',
  '## Konvensi request dan response','',
  '- Base URL lokal: `http://localhost:8080`. Semua contoh memakai ID/data sintetis; ganti dengan ID response nyata.',
  '- Cookie `JSESSIONID` adalah session aplikasi. Tidak ada bearer access/refresh JWT untuk API ini.',
- '- POST/PUT/PATCH/DELETE mengirim CSRF dari `GET /api/v1/csrf` dan cookie yang sama, termasuk login/register.',
+ '- POST/PUT/PATCH/DELETE mengirim CSRF dari `GET /api/v1/csrf` dan cookie yang sama, termasuk login/register. Pengecualian hanya webhook pembayaran.',
  '- Header Content-Type JSON untuk body JSON; upload memakai multipart dengan part metadata application/json.',
  '- GET tidak mempunyai body kecuali dinyatakan lain. Path ID memakai UUID; position nomor mulai 1.',
  '- Sukses dapat berupa object, array, 200 kosong, 204 kosong, redirect atau binary. Jangan selalu memanggil response.json().',
@@ -271,8 +290,8 @@ for(const [index,ep] of endpoints.entries()) {
  if(params.length){api.push('#### Parameter dan header','', '| Nama | Letak | Wajib | Tipe / batas |','|---|---|---|---|');for(const p of params)api.push(`| ${p.name} | ${p.in} | ${p.required?'Ya':'Tidak'} | ${pipe(typeOf(p.schema))}; ${pipe(constraints(p.schema))} |`);api.push('');}
  api.push('#### Contoh request','');
  let http=ep.method.toUpperCase()+' '+sampleUrl(ep)+' HTTP/1.1\nHost: localhost:8080';
- if(ep.auth!=='public'||['post','put','patch'].includes(ep.method))http+='\nCookie: JSESSIONID=example-session';
- if(['post','put','patch','delete'].includes(ep.method))http+='\nX-CSRF-TOKEN: example-csrf-token';
+ if(ep.auth!=='public'||needsCsrf(ep))http+='\nCookie: JSESSIONID=example-session';
+ if(needsCsrf(ep))http+='\nX-CSRF-TOKEN: example-csrf-token';
  if(ep.idempotency)http+='\nIdempotency-Key: example-start-001';
  if(ep.request)http+='\nContent-Type: application/json';
  if(ep.multipart)http+='\nContent-Type: multipart/form-data; boundary=example-boundary\n\n--example-boundary\nContent-Disposition: form-data; name="metadata"\nContent-Type: application/json\n\n'+JSON.stringify(e[ep.metadataSchema??'ImportMetadata'],null,2)+'\n--example-boundary\nContent-Disposition: form-data; name="file"; filename="'+(ep.uploadName??'sample-questions.pdf')+'"\nContent-Type: '+(ep.uploadMime??'application/pdf')+'\n\n[binary file]\n--example-boundary--';
@@ -291,7 +310,7 @@ for(const [index,ep] of endpoints.entries()) {
  api.push('#### Error/kondisi yang perlu ditangani','');
  if(['session','customer','staff','staffAdmin','admin'].includes(ep.auth)&&ep.path.startsWith('/api/'))api.push('- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.');
  if(params.some(p=>p.in==='path')&&!ep.redirect)api.push('- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.');
- if(ep.request||ep.multipart)api.push('- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.');
+ if(ep.request||ep.multipart)api.push('- 400 pada validasi/deserialisasi'+(needsCsrf(ep)?', 403 CSRF_INVALID bila token/cookie tidak cocok.':'.'));
  for(const error of ep.errors??[])api.push('- '+error+'.');
  if(ep.path==='/api/v1/users/current/attempts/active')api.push('- Tidak ada sesi aktif adalah sukses 200 kosong, bukan error.');
  if(ep.path.startsWith('/api/')&&!ep.redirect)api.push('- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.');
@@ -332,12 +351,14 @@ Object.assign(purposes,{
  workbook_template_sheet:['Aktif','Pemetaan tetap nama/urutan sheet ke subtes dengan guard lingkup jenis ujian.'],
  import_candidate_asset:['Aktif','Referensi gambar file privat ke kandidat, bagian soal/opsi/pembahasan dan urutannya.'],
  question_set:['Aktif','Identitas sumber jenis ujian/tahun immutable, status ACTIVE atau ARCHIVED.'],
+ question_set_practice_section:['Aktif','Jumlah soal terbanyak per sesi latihan untuk tiap subtes, diatur admin saat publish.'],
  question_set_item:['Aktif','Keanggotaan N:M master soal, kode sumber per subtes dan composite FK lingkup.'],
  import_sheet:['Aktif','Pemetaan sheet XLSX ke subtes, urutan dan status staging.'],
  blueprint_section_source:['Aktif','Sumber yang diizinkan per section; immutable setelah versi blueprint diterbitkan.']
 });
+Object.assign(purposes,addedTablePurposes);
 const dictionary=['# Kamus tabel PostgreSQL','', '[Indeks](README.md) · [ERD dan model data](02-database.md) · [Metadata JSON](database-schema.json)','',
- `Snapshot schema public V14, 22 November 2026: **${tables.length} tabel**, **${db.columns.length} kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.`, '',
+ `Snapshot schema public V48, 29 Desember 2026: **${tables.length} tabel**, **${db.columns.length} kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.`, '',
  'Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadang juga mempunyai index; keduanya ditampilkan untuk audit. Foreign key composite jangan disederhanakan menjadi FK tunggal saat mengubah schema.', '',
  '## Inventaris','', '| Tabel | Status implementasi | Tanggung jawab |','|---|---|---|'];
 for(const table of tables){if(!purposes[table])throw Error('Missing table description '+table);dictionary.push(`| [${table}](#${table.replaceAll('_','-')}) | ${purposes[table][0]} | ${purposes[table][1]} |`);}

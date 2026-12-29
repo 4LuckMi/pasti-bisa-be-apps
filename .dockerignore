@@ -1,8 +1,5 @@
-.git
-.idea
-.vscode
-target
-.maven-cache
-/storage
-.env
-.env.*
+# Allowlist: the images only need the build descriptor and sources.
+# Everything else (.env, dumps, storage, docs) stays out of the build context.
+*
+!pom.xml
+!src

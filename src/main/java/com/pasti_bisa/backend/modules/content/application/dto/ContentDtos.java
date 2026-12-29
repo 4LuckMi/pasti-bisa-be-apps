@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import io.swagger.v3.oas.annotations.media.Schema;
 import tools.jackson.databind.JsonNode;
+import com.pasti_bisa.backend.modules.content.application.StorageProvider;
 
 public final class ContentDtos {
     private ContentDtos() {}
@@ -23,7 +24,16 @@ public final class ContentDtos {
             @Size(max=20000) String explanation,boolean shuffleAllowed,@Size(max=20) List<@NotNull @Valid QuestionImage> images,
             @Pattern(regexp="SINGLE_CHOICE|MULTIPLE_CHOICE|MULTIPLE_CHOICE_EXACT|TRUE_FALSE_MATRIX|NUMERIC_SHORT_ANSWER") String answerType,
             JsonNode answerPayload) {
-        public QuestionContent{options=options==null?List.of():List.copyOf(options);images=images==null?List.of():List.copyOf(images);if(answerType==null)answerType=options.stream().filter(OptionDraft::correct).count()>1?"MULTIPLE_CHOICE_EXACT":"SINGLE_CHOICE";}
+        public QuestionContent{options=options==null?List.of():List.copyOf(options);images=images==null?List.of():List.copyOf(images);if(answerType==null)answerType=options.stream().filter(OptionDraft::correct).count()>1?"MULTIPLE_CHOICE_EXACT":"SINGLE_CHOICE";
+            if(answerType.equals("TRUE_FALSE_MATRIX"))options=withStatementKeys(options,answerPayload);}
+        /** Kunci Benar/Salah diisi lewat answerPayload, jadi tanda correct di tiap pernyataan selalu mengikutinya. */
+        private static List<OptionDraft> withStatementKeys(List<OptionDraft> options,JsonNode payload){
+            if(payload==null||!payload.isObject())return options;
+            return options.stream()
+                    .map(option->option!=null&&option.code()!=null&&payload.path(option.code()).isBoolean()
+                            ?new OptionDraft(option.code(),option.text(),payload.get(option.code()).asBoolean(),option.weight()):option)
+                    .toList();
+        }
         public QuestionContent(String stemText,List<OptionDraft> options,String explanation,boolean shuffleAllowed,List<QuestionImage> images,String answerType){this(stemText,options,explanation,shuffleAllowed,images,answerType,null);}
         public QuestionContent(String stemText,List<OptionDraft> options,String explanation,boolean shuffleAllowed,List<QuestionImage> images){this(stemText,options,explanation,shuffleAllowed,images,null,null);}
         public QuestionContent(String stemText,List<OptionDraft> options,String explanation,boolean shuffleAllowed){this(stemText,options,explanation,shuffleAllowed,List.of(),null,null);}
@@ -47,6 +57,6 @@ public final class ContentDtos {
     @Schema(name = "StaffQuestionResponse")
     public record QuestionResponse(UUID id,UUID versionId,String code,int version,String status,UUID subtestId,
             UUID topicId,Integer sourceYear,String sourceTitle,Integer sourcePage,QuestionContent content) {}
-    public record StoredUpload(UUID id,String path,String originalName,String sha256,long size) {}
-    public record ImportWork(UUID id,String path,UUID subtestId,UUID topicId) {}
+    public record StoredUpload(UUID id,StorageProvider provider,String path,String originalName,String sha256,long size) {}
+    public record ImportWork(UUID id,StorageProvider provider,String path,UUID subtestId,UUID topicId) {}
 }

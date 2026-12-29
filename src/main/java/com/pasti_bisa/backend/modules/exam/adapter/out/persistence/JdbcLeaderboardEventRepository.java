@@ -3,6 +3,7 @@ package com.pasti_bisa.backend.modules.exam.adapter.out.persistence;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.*;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.stereotype.Repository;
@@ -19,6 +20,13 @@ public class JdbcLeaderboardEventRepository implements LeaderboardEventRepositor
     private static Instant time(ResultSet r,String key)throws SQLException{var value=r.getObject(key,OffsetDateTime.class);return value==null?null:value.toInstant();}
     private UUID user(String email){return jdbc.queryForObject("SELECT id FROM app_user WHERE email_canonical=:email AND status='ACTIVE' AND EXISTS(SELECT 1 FROM user_role WHERE user_id=app_user.id AND role_code='CUSTOMER')",p("email",email),UUID.class);}
     private Registration registration(UUID cohort,UUID user){return jdbc.query("SELECT * FROM leaderboard_participant WHERE cohort_id=:cohort AND user_id=:user",p("cohort",cohort).addValue("user",user),(r,n)->new Registration(cohort,user,r.getString("status"),r.getObject("attempt_id",UUID.class),time(r,"registered_at"))).stream().findFirst().orElse(null);}
+    @Override
+    public Optional<RankingBuild> lock(UUID cohortId) {
+        return jdbc.query("SELECT id FROM leaderboard_cohort WHERE id=:id FOR UPDATE", p("id", cohortId),
+                (r, n) -> r.getObject("id", UUID.class))
+            .stream().findFirst().map(this::build);
+    }
+
     @Override public RankingBuild create(CreateEventRequest request,Instant now){
         UUID id=UUID.randomUUID();var p=p("id",id).addValue("code",request.code().trim()).addValue("title",request.title().trim())
             .addValue("form",request.formId()).addValue("policy",request.scoringPolicyId())
@@ -199,7 +207,19 @@ public class JdbcLeaderboardEventRepository implements LeaderboardEventRepositor
         if(changed==0)throw new BusinessException(409,"EVENT_NOT_READY_TO_PUBLISH","Calculate the ranking before publication");
         jdbc.update("UPDATE leaderboard_entry SET published_at=:now WHERE cohort_id=:id",p);return build(cohortId);
     }
-    @Override public UUID reviewer(String email){return jdbc.queryForObject("SELECT id FROM app_user WHERE email_canonical=:email AND status='ACTIVE' AND EXISTS(SELECT 1 FROM user_role WHERE user_id=app_user.id AND role_code='PLATFORM_ADMIN')",p("email",email),UUID.class);}
+    @Override
+    public Optional<IntegrityDecision> integrityDecision(UUID cohortId, UUID userId) {
+        return jdbc.query("""
+            SELECT review.user_id, review.decision, participant.status
+            FROM leaderboard_integrity_review review
+            JOIN leaderboard_participant participant
+              ON participant.cohort_id=review.cohort_id AND participant.user_id=review.user_id
+            WHERE review.cohort_id=:cohort AND review.user_id=:user
+            """, p("cohort", cohortId).addValue("user", userId),
+                (r, n) -> new IntegrityDecision(r.getObject("user_id", UUID.class), r.getString("decision"), r.getString("status")))
+            .stream().findFirst();
+    }
+
     @Override public RankingBuild decide(UUID cohortId,UUID userId,boolean disqualify,String reason,UUID reviewer,Instant now){
         var p=p("cohort",cohortId).addValue("user",userId).addValue("reviewer",reviewer).addValue("reason",reason).addValue("now",now.atOffset(ZoneOffset.UTC));
         int changed=jdbc.update("UPDATE leaderboard_integrity_review SET decision=:decision,reason=:reason,reviewed_by=:reviewer,reviewed_at=:now WHERE cohort_id=:cohort AND user_id=:user",p.addValue("decision",disqualify?"DISQUALIFIED":"APPROVED"));

@@ -40,7 +40,7 @@
       "409 EMAIL_ALREADY_REGISTERED"
     ],
     "notes": [
-      "Password 12–72 karakter, displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.",
+      "Password 7–72 karakter, displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.",
       "Respons membuat/merotasi cookie session. Tidak ada accessToken atau refreshToken."
     ],
     "index": 3,
@@ -142,8 +142,10 @@
     "category": true,
     "notes": [
       "Array kosong valid. attempt_count dan latest_score tetap mencakup sesi versi blueprint sebelumnya; blueprint_version_id menunjuk versi aktif.",
-      "Beberapa key sengaja snake_case, sesuai DTO legacy."
+      "Beberapa key sengaja snake_case, sesuai DTO legacy.",
+      "Skor sesi EVENT dan WEEKLY_CHALLENGE belum dihitung di sini sampai peringkat diumumkan."
     ],
+    "errors": [],
     "index": 9,
     "runtimeController": true
   },
@@ -204,10 +206,10 @@
     "group": "Profil dan read API siswa",
     "auth": "session",
     "response": "QuotaResponse",
-    "description": "Menghitung pemakaian dan sisa dua start tryout per tanggal Asia/Jakarta.",
+    "description": "Menghitung pemakaian dan sisa start tryout per tanggal Asia/Jakarta.",
     "status": 200,
     "notes": [
-      "Practice tidak memakai kuota ini. Gratis dan Premium memakai batas teknis yang sama pada implementasi saat ini."
+      "Practice tidak memakai kuota ini. Batas dibaca dari quota_configuration; isi awalnya 2 untuk FREE dan 5 untuk PREMIUM."
     ],
     "index": 13,
     "runtimeController": true
@@ -231,7 +233,8 @@
       "Untuk riwayat latihan kirim mode=PRACTICE&topicId=<uuid>; jangan membandingkan tryout_id internal dengan ID topik. Paket tryout difilter memakai tryoutId dan mencakup seluruh versi.",
       "tryoutId dan topicId tidak boleh dikirim bersamaan; mode harus cocok dengan filter. Filter selalu diterapkan sesudah pembatasan akun sehingga data pengguna lain tidak terbuka.",
       "terminal_reason membedakan SUBMITTED, ABANDONED dan TIMED_OUT walaupun status telah COMPLETED. details tetap string JSON/null.",
-      "total_score dan finalized_at dapat null untuk sesi yang belum selesai."
+      "total_score dan finalized_at dapat null untuk sesi yang belum selesai.",
+      "Skor sesi EVENT dan WEEKLY_CHALLENGE bernilai null sampai peringkat diumumkan, walaupun status sesi sudah COMPLETED."
     ],
     "index": 14,
     "runtimeController": true
@@ -247,7 +250,7 @@
     "status": 200,
     "array": true,
     "notes": [
-      "Tanpa langganan mengembalikan []. Contoh item aktif bersifat ilustrasi; belum ada API pembelian/grant.",
+      "Tanpa langganan mengembalikan []. Langganan dibuat setelah pembayaran checkout diterima.",
       "Bukan satu objek boolean premium; active dibaca server dari interval grant yang tidak dicabut."
     ],
     "index": 15,
@@ -351,6 +354,10 @@
             "questionCount": 3
           }
         ]
+      },
+      "integrity": {
+        "violationCount": 0,
+        "maximumViolations": 3
       }
     },
     "errors": [
@@ -409,8 +416,10 @@
     "notes": [
       "position dimulai dari 1. selectedOptionId adalah UUID opsi, bukan huruf display.",
       "Sebelum score tersedia, options[].correct, correct dan explanation bernilai null. Tidak mengirim score_weight.",
-      "Setelah scoring, correct null juga dapat berarti soal belum dijawab. Response siswa tidak berisi sumber PDF/kunci file."
+      "Setelah scoring, correct null juga dapat berarti soal belum dijawab. Response siswa tidak berisi sumber PDF/kunci file.",
+      "Kunci dan pembahasan sesi EVENT atau WEEKLY_CHALLENGE tetap null sampai peringkat diumumkan."
     ],
+    "errors": [],
     "index": 21,
     "runtimeController": true
   },
@@ -511,6 +520,10 @@
             "questionCount": 3
           }
         ]
+      },
+      "integrity": {
+        "violationCount": 0,
+        "maximumViolations": 3
       }
     },
     "notes": [
@@ -533,6 +546,9 @@
     "notes": [
       "totalScore/method/policyVersion/details null sebelum siap; jangan dianggap nol. processing.state=NOT_STARTED/QUEUED/PROCESSING/RETRY_WAIT/FAILED/READY.",
       "Poll hanya ketika processing.poll=true, dengan jeda minimal retryAfterSeconds. FAILED menghentikan polling; tampilkan pesan dukungan dan requestId. Admin dapat retry job FAILED. Attempt tetap FINALIZING agar snapshot dan satu sesi aktif aman; belum ada cancel/regrade siswa."
+    ],
+    "errors": [
+      "409 RESULT_EMBARGOED untuk sesi EVENT dan WEEKLY_CHALLENGE sebelum admin mengumumkan peringkat"
     ],
     "index": 25,
     "runtimeController": true
@@ -585,11 +601,14 @@
         "answerType": "SINGLE_CHOICE",
         "selectedOptionIds": [
           "00000000-0000-4000-8000-000000000012"
-        ]
+        ],
+        "response": null,
+        "images": []
       }
     ],
     "errors": [
-      "409 RESULT_PROCESSING"
+      "409 RESULT_PROCESSING",
+      "409 RESULT_EMBARGOED untuk sesi EVENT dan WEEKLY_CHALLENGE sebelum admin mengumumkan peringkat"
     ],
     "notes": [
       "Array ini bukan master soal terbaru. Jumlah contoh dipersingkat menjadi satu item untuk keterbacaan."
@@ -814,7 +833,8 @@
         "explanation": "Dua ditambah tiga sama dengan lima.",
         "shuffleAllowed": false,
         "images": [],
-        "answerType": "SINGLE_CHOICE"
+        "answerType": "SINGLE_CHOICE",
+        "answerPayload": null
       }
     },
     "errors": [
@@ -899,7 +919,8 @@
         "explanation": "Dua ditambah tiga sama dengan lima.",
         "shuffleAllowed": false,
         "images": [],
-        "answerType": "SINGLE_CHOICE"
+        "answerType": "SINGLE_CHOICE",
+        "answerPayload": null
       }
     },
     "notes": [
@@ -948,16 +969,21 @@
         "explanation": "Dua ditambah tiga sama dengan lima.",
         "shuffleAllowed": false,
         "images": [],
-        "answerType": "SINGLE_CHOICE"
+        "answerType": "SINGLE_CHOICE",
+        "answerPayload": null
       }
     },
     "errors": [
-      "409 QUESTION_INCOMPLETE"
+      "409 QUESTION_INCOMPLETE",
+      "400 PUBLICATION_TOKEN_REQUIRED",
+      "409 REVISION_CONFLICT"
     ],
     "notes": [
       "SINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.",
-      "Tidak menerbitkan draft secara otomatis."
+      "Tidak menerbitkan draft secara otomatis.",
+      "Body opsional. Jika dikirim, expectedVersionId, expectedRevision, dan reason harus lengkap."
     ],
+    "request": "PublishOptions",
     "index": 39,
     "runtimeController": true
   },
@@ -1144,6 +1170,9 @@
     "errors": [
       "400 INVALID_FILTER"
     ],
+    "notes": [
+      "Skor sesi EVENT dan WEEKLY_CHALLENGE belum dihitung di sini sampai peringkat diumumkan."
+    ],
     "index": 48,
     "runtimeController": true
   },
@@ -1158,6 +1187,9 @@
     "status": 200,
     "errors": [
       "400 INVALID_FILTER"
+    ],
+    "notes": [
+      "Skor sesi EVENT dan WEEKLY_CHALLENGE bernilai null sampai peringkat diumumkan, walaupun status sesi sudah COMPLETED."
     ],
     "index": 49,
     "runtimeController": true
@@ -1219,6 +1251,9 @@
     "errors": [
       "400 INVALID_FILTER"
     ],
+    "notes": [
+      "Skor sesi EVENT dan WEEKLY_CHALLENGE belum dihitung di sini sampai peringkat diumumkan."
+    ],
     "index": 53,
     "runtimeController": true
   },
@@ -1262,7 +1297,13 @@
     "description": "Preview gratis maksimal tiga baris pertama; offset tidak dapat melewati batas itu. ownRank tersedia terpisah bila pengguna sudah masuk entry dan menyetujui publikasi. Hak fullLeaderboard membuka pagination dan filter targetKind/targetInstitution/targetProgram (persamaan persis). Filter target tanpa hak mendapat 403 PREMIUM_REQUIRED. Rank tetap peringkat cohort ketika difilter, bukan dihitung ulang. totalParticipants mengikuti filter; accessibleTotal dibatasi 3 pada preview. Akun suspended/opt-out dan hasil abandon tidak tampil. Tidak membocorkan email/ID akun.",
     "status": 200,
     "errors": [
-      "400 INVALID_FILTER"
+      "400 INVALID_FILTER",
+      "409 LEADERBOARD_NOT_PUBLISHED untuk EVENT dan WEEKLY_CHALLENGE yang belum diumumkan"
+    ],
+    "notes": [
+      "rankMovement: NEW, UP, DOWN, atau SAME, dihitung dari snapshot pembanding.",
+      "WEEKLY_PERFORMANCE tidak memakai tahap publish, jadi peringkatnya selalu bisa dibaca.",
+      "rankingPolicy.scorePolicy: FIXED_EVENT_FORM untuk EVENT, BALANCED_VARIANT_FORMS untuk WEEKLY_CHALLENGE, dan COHORT_SCORE untuk WEEKLY_PERFORMANCE."
     ],
     "index": 56,
     "runtimeController": true
@@ -1725,8 +1766,7 @@
     "request": "PublishRequest",
     "array": false,
     "notes": [
-      "SINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.",
-      "Tidak menerbitkan draft secara otomatis."
+      "Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
     ],
     "index": 83,
     "runtimeController": true
@@ -2295,13 +2335,14 @@
     "group": "Sumber soal dan Excel",
     "auth": "staff",
     "response": "WorkbookImport",
-    "description": "Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Kunci A atau daftar eksplisit B, C, D dibaca sebagai SINGLE_CHOICE atau MULTIPLE_CHOICE. Matriks benar-salah belum didukung dan tetap invalid.",
+    "description": "Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Kunci A atau daftar eksplisit B, C, D dibaca sebagai SINGLE_CHOICE atau MULTIPLE_CHOICE. Matriks benar-salah belum didukung dan tetap invalid. Untuk template V3, Nama Paket, Tahun, dan Dipakai Untuk di sheet INFO_PAKET harus sama dengan metadata.",
     "status": 202,
     "errors": [
       "400 INVALID_UPLOAD_METADATA / AMBIGUOUS_UPLOAD / SOURCE_METADATA_MISMATCH",
       "400 IMAGE_FORMAT / INVALID_IMAGE / IMAGE_ANCHOR_INVALID / ORPHAN_IMAGE",
       "409 INVALID_CONTENT_SCOPE",
-      "413 FILE_TOO_LARGE"
+      "413 FILE_TOO_LARGE",
+      "400 TEMPLATE_METADATA_MISMATCH / TEMPLATE_SCOPE_REQUIRED / TEMPLATE_SCOPE_MISMATCH"
     ],
     "multipart": true,
     "metadataSchema": "WorkbookMetadata",
@@ -2333,7 +2374,7 @@
     "group": "Sumber soal dan Excel",
     "auth": "staff",
     "response": "WorkbookImport",
-    "description": "Status batch/job, hitungan valid-invalid, dan status tiap sheet. READY berarti siap direview/disimpan, bukan otomatis published.",
+    "description": "Status batch/job, hitungan valid-invalid, dan status tiap sheet. READY berarti siap direview/disimpan, bukan otomatis published. errorDetail menjelaskan sheet atau sel penyebab file gagal dibaca. submittedReleaseId terisi setelah paket dikirim ke admin.",
     "status": 200,
     "errors": [
       "400 VALIDATION_FAILED",
@@ -2350,7 +2391,7 @@
     "group": "Sumber soal dan Excel",
     "auth": "staff",
     "response": "CandidatePage",
-    "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400.",
+    "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400. validationIssues berisi penjelasan berbahasa Indonesia untuk setiap kode di validationErrors.",
     "status": 200,
     "errors": [
       "400 VALIDATION_FAILED",
@@ -2607,7 +2648,7 @@
     "group": "Tempat sampah unggahan",
     "auth": "staffAdmin",
     "response": "UploadHistoryItem",
-    "description": "Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.",
+    "description": "Soft delete riwayat dan tutup akses kandidat/file sumber. V16 mengeluarkan semua master terkait dari pool sesi baru (tryout, latihan dan katalog). Master, provenance, gambar, sumber koleksi dan snapshot sesi lama tetap tersimpan. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.",
     "status": 200,
     "request": "UploadMutation",
     "example": {
@@ -2633,7 +2674,13 @@
         "deleteBlockedReason": "ALREADY_TRASHED",
         "canRestore": true,
         "restoreBlockedReason": null
-      }
+      },
+      "invalidUnsavedCount": 44,
+      "validUnsavedCount": 104,
+      "draftCount": 2,
+      "publishedCount": 10,
+      "poolEligibleCount": 10,
+      "snapshotToken": "example-snapshot-token"
     },
     "errors": [
       "403 NOT_UPLOAD_OWNER",
@@ -2655,7 +2702,7 @@
     "group": "Tempat sampah unggahan",
     "auth": "staffAdmin",
     "response": "UploadHistoryItem",
-    "description": "Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.",
+    "description": "Pulihkan unggahan dan kandidat; soal terbit kembali layak untuk sesi baru jika tidak diarsipkan/ditarik dan tidak terkait unggahan lain di trash. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.",
     "status": 200,
     "request": "UploadMutation",
     "example": {
@@ -2681,7 +2728,13 @@
         "deleteBlockedReason": null,
         "canRestore": false,
         "restoreBlockedReason": "NOT_IN_TRASH"
-      }
+      },
+      "invalidUnsavedCount": 44,
+      "validUnsavedCount": 104,
+      "draftCount": 2,
+      "publishedCount": 10,
+      "poolEligibleCount": 10,
+      "snapshotToken": "example-snapshot-token"
     },
     "errors": [
       "403 NOT_UPLOAD_OWNER",
@@ -2703,7 +2756,7 @@
     "group": "Tempat sampah unggahan",
     "auth": "staffAdmin",
     "response": "UploadHistoryItem",
-    "description": "Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.",
+    "description": "Soft delete riwayat dan tutup akses kandidat/file sumber. V16 mengeluarkan semua master terkait dari pool sesi baru (tryout, latihan dan katalog). Master, provenance, gambar, sumber koleksi dan snapshot sesi lama tetap tersimpan. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.",
     "status": 200,
     "request": "UploadMutation",
     "example": {
@@ -2729,7 +2782,13 @@
         "deleteBlockedReason": "ALREADY_TRASHED",
         "canRestore": true,
         "restoreBlockedReason": null
-      }
+      },
+      "invalidUnsavedCount": 44,
+      "validUnsavedCount": 104,
+      "draftCount": 2,
+      "publishedCount": 10,
+      "poolEligibleCount": 10,
+      "snapshotToken": "example-snapshot-token"
     },
     "errors": [
       "403 NOT_UPLOAD_OWNER",
@@ -2751,7 +2810,7 @@
     "group": "Tempat sampah unggahan",
     "auth": "staffAdmin",
     "response": "UploadHistoryItem",
-    "description": "Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.",
+    "description": "Pulihkan unggahan dan kandidat; soal terbit kembali layak untuk sesi baru jika tidak diarsipkan/ditarik dan tidak terkait unggahan lain di trash. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.",
     "status": 200,
     "request": "UploadMutation",
     "example": {
@@ -2777,7 +2836,13 @@
         "deleteBlockedReason": null,
         "canRestore": false,
         "restoreBlockedReason": "NOT_IN_TRASH"
-      }
+      },
+      "invalidUnsavedCount": 44,
+      "validUnsavedCount": 104,
+      "draftCount": 2,
+      "publishedCount": 10,
+      "poolEligibleCount": 10,
+      "snapshotToken": "example-snapshot-token"
     },
     "errors": [
       "403 NOT_UPLOAD_OWNER",
@@ -2790,6 +2855,1980 @@
       "Tidak ada purge fisik atau batas restore otomatis pada implementasi ini. Worker/lease dikunci tanpa menunggu; transaksi bersamaan ditolak IMPORT_BUSY."
     ],
     "index": 140,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/catalog/question-sets",
+    "title": "Katalog sumber soal terbit",
+    "group": "Belajar berdasarkan sumber soal",
+    "auth": "customer",
+    "response": "PageResponseSourceCard",
+    "description": "Menampilkan sumber soal aktif yang mempunyai soal terbit untuk mode TRYOUT atau PRACTICE. Filter opsional: category, examTypeId, sourceYear dan search; offset default 0, limit default 12 maksimal 100.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "notes": [
+      "items kosong adalah hasil valid; backend tidak membuat data dummy.",
+      "TRYOUT menerima sumber berscope TRYOUT/BOTH, sedangkan PRACTICE menerima PRACTICE/BOTH. questionCount hanya menghitung soal terbit yang masih layak dipakai."
+    ],
+    "index": 141,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/catalog/question-sets/{id}",
+    "title": "Detail sumber dan subtes",
+    "group": "Belajar berdasarkan sumber soal",
+    "auth": "customer",
+    "response": "SourceDetail",
+    "description": "Membaca stok soal terbit per subtes untuk satu sumber dan mode. Response tidak berisi kunci jawaban, konten soal atau file workbook sumber.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER",
+      "404 SOURCE_NOT_FOUND"
+    ],
+    "notes": [
+      "secondsPerQuestion saat ini 120. maxPracticeQuestionCount dibatasi 50 dan stok sumber.",
+      "Mode harus sesuai usageScope sumber; sumber arsip atau tanpa stok terbit tidak tersedia untuk sesi baru."
+    ],
+    "index": 142,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/question-sets/{id}/attempts",
+    "title": "Mulai sesi dari sumber soal",
+    "group": "Belajar berdasarkan sumber soal",
+    "auth": "customer",
+    "response": "SessionResponse",
+    "description": "Membuat sesi TRYOUT dari seluruh soal terbit pada sumber atau PRACTICE dari satu subtes, dengan idempotency dan aturan sesi aktif yang sama seperti flow belajar lain.",
+    "status": 200,
+    "request": "StartSourceRequest",
+    "idempotency": true,
+    "errors": [
+      "400 INVALID_SOURCE_REQUEST",
+      "409 IDEMPOTENCY_CONFLICT",
+      "409 DAILY_QUOTA_EXHAUSTED",
+      "409 POOL_NOT_READY"
+    ],
+    "notes": [
+      "TRYOUT tidak menerima subtestId/questionCount. PRACTICE memerlukan subtestId; questionCount opsional 1–50 dan default min(10, stok).",
+      "TRYOUT memakai 120 detik per soal dan kuota harian. PRACTICE tidak memakai kuota tryout dan memakai RECYCLE_OLDEST.",
+      "Sumber parsial merupakan latihan berbentuk tryout, bukan simulasi ujian resmi lengkap."
+    ],
+    "index": 143,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/blueprints/{id}/preview-readiness",
+    "title": "Preview kesiapan komposisi",
+    "group": "Kesiapan katalog admin",
+    "auth": "admin",
+    "response": "CompositionPreview",
+    "description": "Memvalidasi komposisi blueprint yang belum disimpan dan menghitung stok global, kekurangan, alasan, metadata policy serta sumber per subtes. Operasi read-only dan tidak membuat versi blueprint.",
+    "status": 200,
+    "request": "PreviewRequest",
+    "errors": [
+      "400 INVALID_DIFFICULTY_ALLOCATION",
+      "404 BLUEPRINT_NOT_FOUND"
+    ],
+    "notes": [
+      "ready hanya menggambarkan konfigurasi dan stok global; repeat policy, exposure personal dan kuota pengguna tetap diperiksa saat start.",
+      "difficultyQuotas kosong memakai pool tanpa pembagian difficulty. Jika diisi, jumlah alokasi harus sama dengan questionCount."
+    ],
+    "index": 144,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/blueprints/{id}/visibility",
+    "title": "Diagnosa visibilitas blueprint",
+    "group": "Kesiapan katalog admin",
+    "auth": "admin",
+    "response": "BlueprintVisibility",
+    "description": "Menjelaskan apakah blueprint tampil di katalog dan apakah pool global siap, disertai alasan root serta shortage/reason per section.",
+    "status": 200,
+    "errors": [
+      "404 BLUEPRINT_NOT_FOUND"
+    ],
+    "notes": [
+      "visibleInCatalog mengikuti status blueprint, versi aktif dan taxonomy aktif. globalPoolReady dilaporkan terpisah.",
+      "personallyChecked selalu false karena endpoint admin tidak mengevaluasi exposure atau kuota satu siswa."
+    ],
+    "index": 145,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/question-sets/{id}/availability",
+    "title": "Preview dampak sumber soal",
+    "group": "Kesiapan katalog admin",
+    "auth": "admin",
+    "response": "QuestionSourceAvailability",
+    "description": "Menampilkan status/revision sumber, jumlah soal terbit, visibilitas practice, jumlah tryout aktif yang mereferensikan sumber, warning stabil dan waktu kalkulasi.",
+    "status": 200,
+    "errors": [
+      "404 SOURCE_NOT_FOUND"
+    ],
+    "notes": [
+      "Response ini adalah token baca sebelum perubahan status. Gunakan source.revision sebagai expectedRevision pada mutasi.",
+      "Tidak membuka file workbook, isi soal atau kunci jawaban kepada admin."
+    ],
+    "index": 146,
+    "runtimeController": true
+  },
+  {
+    "method": "patch",
+    "path": "/api/v1/admin/question-sets/{id}/status",
+    "title": "Ubah status sumber dengan revision check",
+    "group": "Kesiapan katalog admin",
+    "auth": "admin",
+    "response": "QuestionSourceAvailability",
+    "description": "Mengaktifkan atau mengarsipkan sumber secara atomik dengan optimistic revision dan audit alasan. Perubahan hanya memengaruhi sesi baru.",
+    "status": 200,
+    "request": "QuestionSourceStatusRequest",
+    "errors": [
+      "409 SOURCE_STATUS_STALE"
+    ],
+    "notes": [
+      "Reload availability setelah konflik revision sebelum mencoba kembali.",
+      "Attempt yang sudah dibuat mempertahankan snapshot soal dan tetap dapat diselesaikan. Arsip menghentikan pemilihan baru dari katalog practice dan blueprint yang mereferensikan sumber.",
+      "Arsip juga mencabut publikasi ke siswa. Setelah diaktifkan kembali, sumber harus diterbitkan ulang lewat endpoint publication."
+    ],
+    "index": 147,
+    "runtimeController": true
+  },
+  {
+    "method": "patch",
+    "path": "/api/v1/admin/question-sets/{id}/publication",
+    "title": "Terbitkan atau tarik sumber dari siswa",
+    "group": "Kesiapan katalog admin",
+    "auth": "admin",
+    "response": "QuestionSourceAvailability",
+    "description": "Menentukan apakah sumber tampil di katalog latihan dan pool latihan topik siswa. Menyetujui release tidak menerbitkan sumber; sumber baru selalu mulai sebagai belum terbit.",
+    "status": 200,
+    "request": "QuestionSourcePublicationRequest",
+    "errors": [
+      "400 INVALID_PRACTICE_SECTIONS",
+      "409 SOURCE_STATUS_STALE",
+      "409 SOURCE_NOT_APPROVED",
+      "409 SOURCE_ARCHIVED",
+      "409 PRACTICE_STOCK_CHANGED"
+    ],
+    "notes": [
+      "practiceSections mengatur jumlah soal terbanyak per sesi latihan untuk tiap subtes, total 1–50. Angka 0 atau subtes yang tidak dikirim berarti tidak ikut.",
+      "practiceSections boleh dikosongkan: pengaturan tersimpan dipakai lagi, atau dibagi rata maksimal 50 jika belum pernah diatur. Kirim lagi dengan published=true untuk mengubah jumlah pada sumber yang sudah terbit.",
+      "Gunakan source.revision dari availability sebagai expectedRevision. Perubahan dicatat di audit.",
+      "Tidak memengaruhi paket tryout: soal yang disetujui tetap bisa disusun admin menjadi paket, dan paket tampil setelah diterbitkan.",
+      "Release baru pada sumber yang sudah terbit langsung dipakai siswa setelah admin menyetujuinya.",
+      "Sesi yang sudah berjalan tetap bisa diselesaikan setelah sumber ditarik."
+    ],
+    "index": 148,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/uploads/{id}/summary",
+    "title": "Ringkasan tahap koleksi unggahan",
+    "group": "Review dan publikasi staff",
+    "auth": "staff",
+    "response": "CollectionSummary",
+    "description": "Mengembalikan satu snapshot konsisten jumlah kandidat invalid/valid yang belum disimpan, draft, published dan soal yang layak masuk pool.",
+    "status": 200,
+    "errors": [
+      "404 UPLOAD_NOT_FOUND",
+      "410 IMPORT_TRASHED"
+    ],
+    "notes": [
+      "revision adalah revision import untuk aksi trash/restore, bukan revision satu soal. snapshotToken mengidentifikasi snapshot ringkasan yang dibaca.",
+      "Endpoint hanya untuk QUESTION_STAFF; PLATFORM_ADMIN tidak memperoleh akses isi workflow review melalui role admin saja."
+    ],
+    "index": 149,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/questions/{id}/publish-reviewed",
+    "title": "Publikasi setelah review ketat",
+    "group": "Review dan publikasi staff",
+    "auth": "staff",
+    "response": "StaffQuestionResponse",
+    "description": "Menerbitkan versi draft yang sudah diperiksa dengan expectedVersionId, expectedRevision dan alasan wajib dalam satu operasi atomik.",
+    "status": 200,
+    "request": "PublishReviewedRequest",
+    "errors": [
+      "409 REVISION_CONFLICT",
+      "409 VERSION_MISMATCH",
+      "409 INVALID_PUBLICATION"
+    ],
+    "notes": [
+      "Replay persis tidak menggandakan audit review. Token berbeda atau draft yang berubah ditolak agar pemeriksaan lama tidak menerbitkan konten baru.",
+      "Validasi publish tetap memeriksa struktur soal, kunci, pembahasan dan aturan tipe jawaban."
+    ],
+    "index": 150,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/workbook-imports/{id}/correction-file",
+    "title": "Unduh file perbaikan",
+    "group": "Template soal V3",
+    "auth": "staff",
+    "response": null,
+    "description": "Salinan file Excel yang diunggah. Sel bermasalah berwarna merah dan alasannya ada di kolom Catatan Sistem. File ini bisa diperbaiki lalu diunggah lagi.",
+    "status": 200,
+    "binary": true,
+    "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "errors": [
+      "404 NOT_FOUND",
+      "409 NO_INVALID_ROWS",
+      "409 TEMPLATE_V3_REQUIRED",
+      "410 IMPORT_TRASHED"
+    ],
+    "notes": [
+      "File XLSM dikembalikan sebagai XLSM.",
+      "Koreksi yang dibuat lewat web tidak ikut ditulis ke file ini."
+    ],
+    "index": 151,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/workbook-imports/{id}/submit",
+    "title": "Kirim paket ke admin",
+    "group": "Template soal V3",
+    "auth": "staff",
+    "response": "ReleaseSummary",
+    "description": "Menyimpan, menerbitkan, dan mengirim semua soal ke antrean persetujuan admin dalam satu transaksi. Hanya untuk unggahan V3 yang semua barisnya valid.",
+    "status": 200,
+    "request": "MutationReason",
+    "errors": [
+      "404 NOT_FOUND",
+      "409 WORKBOOK_NOT_READY",
+      "409 TEMPLATE_V3_REQUIRED",
+      "409 CANDIDATE_STALE",
+      "409 QUESTION_WITHDRAWN",
+      "409 SOURCE_ARCHIVED",
+      "410 IMPORT_TRASHED"
+    ],
+    "notes": [
+      "Permintaan ulang mengembalikan release yang sama. Release baru hanya dibuat jika release sebelumnya ditolak admin.",
+      "Release memuat semua soal terbit pada sumber yang sama, karena persetujuan menggantikan release sebelumnya.",
+      "Admin memutuskan lewat /api/v1/admin/question-set-releases/{id}/approve atau /reject."
+    ],
+    "index": 152,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/users/current/points",
+    "title": "Saldo dan riwayat poin",
+    "group": "Poin dan kuota",
+    "auth": "customer",
+    "response": "PointsAccount",
+    "description": "Membaca saldo poin dan 20 mutasi terakhir milik akun.",
+    "status": 200,
+    "notes": [
+      "Akun yang belum punya poin mendapat balance 0, updatedAt null, dan daftar kosong."
+    ],
+    "index": 153,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/quota-products",
+    "title": "Produk penukaran poin",
+    "group": "Poin dan kuota",
+    "auth": "customer",
+    "response": "QuotaProduct",
+    "description": "Daftar tambahan kuota yang bisa ditukar dengan poin, dari harga termurah.",
+    "status": 200,
+    "array": true,
+    "index": 154,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/points/redemptions",
+    "title": "Tukar poin dengan kuota",
+    "group": "Poin dan kuota",
+    "auth": "customer",
+    "response": "RedemptionResponse",
+    "description": "Memotong poin dan memberikan tambahan kuota dalam satu transaksi.",
+    "status": 200,
+    "request": "RedemptionRequest",
+    "idempotency": true,
+    "errors": [
+      "400 IDEMPOTENCY_KEY_REQUIRED",
+      "404 QUOTA_PRODUCT_NOT_FOUND",
+      "409 INSUFFICIENT_POINTS"
+    ],
+    "notes": [
+      "Pakai key baru untuk setiap penukaran. Key yang pernah dipakai mengembalikan penukaran lama, walaupun productCode berbeda."
+    ],
+    "index": 155,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/engagement/goals",
+    "title": "Riwayat target belajar",
+    "group": "Poin dan kuota",
+    "auth": "admin",
+    "response": "GoalConfiguration",
+    "description": "Semua versi target belajar per tingkat keanggotaan.",
+    "status": 200,
+    "array": true,
+    "index": 156,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/engagement/goals",
+    "title": "Atur target belajar",
+    "group": "Poin dan kuota",
+    "auth": "admin",
+    "response": "GoalConfiguration",
+    "description": "Membuat versi target baru dan menonaktifkan versi aktif pada tingkat yang sama.",
+    "status": 200,
+    "request": "GoalConfigurationRequest",
+    "notes": [
+      "dailyTargetMinutes null memakai 20 menit."
+    ],
+    "index": 157,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/engagement/points/adjustments",
+    "title": "Koreksi saldo poin",
+    "group": "Poin dan kuota",
+    "auth": "admin",
+    "response": "PointsAccount",
+    "description": "Menambah atau mengurangi poin satu siswa.",
+    "status": 200,
+    "request": "PointsAdjustmentRequest",
+    "idempotency": true,
+    "errors": [
+      "400 IDEMPOTENCY_KEY_REQUIRED",
+      "400 INVALID_POINTS_DELTA",
+      "409 INSUFFICIENT_POINTS"
+    ],
+    "notes": [
+      "delta tidak boleh 0 dan saldo akhir tidak boleh negatif.",
+      "Key yang pernah dipakai untuk siswa yang sama tidak mengubah saldo lagi."
+    ],
+    "index": 158,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/leaderboards/cohorts/{cohortId}/registrations",
+    "title": "Daftar event",
+    "group": "Event leaderboard",
+    "auth": "customer",
+    "response": "Registration",
+    "description": "Mendaftarkan akun ke event atau tantangan mingguan yang sedang dibuka.",
+    "status": 200,
+    "errors": [
+      "409 EVENT_REGISTRATION_CLOSED"
+    ],
+    "notes": [
+      "Mendaftar otomatis menyalakan persetujuan tampil di leaderboard. Beri tahu siswa sebelum mengirim.",
+      "Pengulangan mengembalikan pendaftaran yang sama."
+    ],
+    "index": 159,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/leaderboards/cohorts/{cohortId}/registration",
+    "title": "Status pendaftaran event",
+    "group": "Event leaderboard",
+    "auth": "customer",
+    "response": "Registration",
+    "description": "Membaca pendaftaran milik akun.",
+    "status": 200,
+    "errors": [
+      "404 EVENT_REGISTRATION_NOT_FOUND"
+    ],
+    "index": 160,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/leaderboards/cohorts/{cohortId}/attempts",
+    "title": "Mulai sesi event",
+    "group": "Event leaderboard",
+    "auth": "customer",
+    "response": "EventAttempt",
+    "description": "Memulai satu-satunya sesi event dengan form yang sudah ditentukan.",
+    "status": 200,
+    "idempotency": true,
+    "errors": [
+      "400 IDEMPOTENCY_KEY_REQUIRED",
+      "409 EVENT_ATTEMPT_CLOSED",
+      "409 EVENT_REGISTRATION_REQUIRED",
+      "409 ACTIVE_ATTEMPT_EXISTS",
+      "409 EVENT_FORM_EMPTY"
+    ],
+    "notes": [
+      "Jika sesi sudah ada, sesi itu dikembalikan. Jawaban dan penyelesaian memakai endpoint attempt biasa.",
+      "deadlineAt tidak melewati akhir event. Hasil ditahan dengan 409 RESULT_EMBARGOED sampai admin mengumumkan peringkat."
+    ],
+    "index": 161,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/leaderboards",
+    "title": "Buat event",
+    "group": "Event leaderboard",
+    "auth": "admin",
+    "response": "RankingBuild",
+    "description": "Membuat event DRAFT dengan satu form tetap untuk semua peserta.",
+    "status": 200,
+    "request": "CreateEventRequest",
+    "example": {
+      "cohortId": "00000000-0000-4000-8000-000000000061",
+      "status": "DRAFT",
+      "participantCount": 0,
+      "rankedCount": 0,
+      "publicationAt": "2027-01-08T00:00:00Z"
+    },
+    "errors": [
+      "400 INVALID_EVENT_WINDOWS",
+      "409 EVENT_FORM_POLICY_MISMATCH",
+      "409 DATA_CONFLICT"
+    ],
+    "notes": [
+      "Aturan waktu: registrationStart < registrationEnd <= attemptEnd <= publicationAt, dan attemptStart < attemptEnd."
+    ],
+    "index": 162,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/leaderboards/weekly-challenges",
+    "title": "Buat tantangan mingguan",
+    "group": "Event leaderboard",
+    "auth": "admin",
+    "response": "RankingBuild",
+    "description": "Membuat tantangan DRAFT dari form set BALANCED_VARIANTS. Setiap peserta mendapat satu varian tetap.",
+    "status": 200,
+    "request": "CreateWeeklyChallengeRequest",
+    "example": {
+      "cohortId": "00000000-0000-4000-8000-000000000061",
+      "status": "DRAFT",
+      "participantCount": 0,
+      "rankedCount": 0,
+      "publicationAt": "2027-01-08T00:00:00Z"
+    },
+    "errors": [
+      "400 INVALID_EVENT_WINDOWS",
+      "409 CHALLENGE_FORM_SET_INVALID",
+      "409 DATA_CONFLICT"
+    ],
+    "notes": [
+      "Aturan waktu: registrationStart < registrationEnd <= attemptEnd <= publicationAt, dan attemptStart < attemptEnd."
+    ],
+    "index": 163,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/leaderboards/{cohortId}/open",
+    "title": "Buka event",
+    "group": "Event leaderboard",
+    "auth": "admin",
+    "response": "RankingBuild",
+    "description": "Mengubah event DRAFT menjadi OPEN selama pendaftaran belum berakhir.",
+    "status": 200,
+    "example": {
+      "cohortId": "00000000-0000-4000-8000-000000000061",
+      "status": "OPEN",
+      "participantCount": 0,
+      "rankedCount": 0,
+      "publicationAt": "2027-01-08T00:00:00Z"
+    },
+    "errors": [
+      "409 EVENT_CANNOT_OPEN"
+    ],
+    "index": 164,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/leaderboards/{cohortId}/close",
+    "title": "Tutup event",
+    "group": "Event leaderboard",
+    "auth": "admin",
+    "response": "RankingBuild",
+    "description": "Menutup event setelah attemptEnd lewat.",
+    "status": 200,
+    "example": {
+      "cohortId": "00000000-0000-4000-8000-000000000061",
+      "status": "CLOSED",
+      "participantCount": 50,
+      "rankedCount": 0,
+      "publicationAt": "2027-01-08T00:00:00Z"
+    },
+    "errors": [
+      "409 EVENT_CANNOT_CLOSE"
+    ],
+    "index": 165,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/leaderboards/{cohortId}/recalculate",
+    "title": "Hitung peringkat",
+    "group": "Event leaderboard",
+    "auth": "admin",
+    "response": "RankingBuild",
+    "description": "Menghitung ulang peringkat event CLOSED atau REVIEWING dan menyiapkan pemeriksaan integritas.",
+    "status": 200,
+    "example": {
+      "cohortId": "00000000-0000-4000-8000-000000000061",
+      "status": "REVIEWING",
+      "participantCount": 50,
+      "rankedCount": 48,
+      "publicationAt": "2027-01-08T00:00:00Z"
+    },
+    "errors": [
+      "409 EVENT_NOT_READY_FOR_RANKING"
+    ],
+    "notes": [
+      "Urutan: skor, jumlah benar, durasi tersingkat, lalu waktu selesai paling awal.",
+      "Sesi yang ditutup karena pelanggaran masuk pemeriksaan PENDING dan tidak ikut peringkat."
+    ],
+    "index": 166,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/leaderboards/{cohortId}/participants/{userId}/approve",
+    "title": "Loloskan peserta",
+    "group": "Event leaderboard",
+    "auth": "admin",
+    "response": "RankingBuild",
+    "description": "Menyetujui hasil pemeriksaan integritas peserta.",
+    "status": 200,
+    "request": "AdminDecision",
+    "example": {
+      "cohortId": "00000000-0000-4000-8000-000000000061",
+      "status": "REVIEWING",
+      "participantCount": 50,
+      "rankedCount": 48,
+      "publicationAt": "2027-01-08T00:00:00Z"
+    },
+    "errors": [
+      "404 INTEGRITY_REVIEW_NOT_FOUND"
+    ],
+    "notes": [
+      "Jalankan recalculate setelah keputusan agar peringkat ikut berubah.",
+      "Sesi dengan terminalReason INTEGRITY_VIOLATION tetap tidak masuk peringkat."
+    ],
+    "index": 167,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/leaderboards/{cohortId}/participants/{userId}/disqualify",
+    "title": "Diskualifikasi peserta",
+    "group": "Event leaderboard",
+    "auth": "admin",
+    "response": "RankingBuild",
+    "description": "Mendiskualifikasi peserta dengan alasan.",
+    "status": 200,
+    "request": "AdminDecision",
+    "example": {
+      "cohortId": "00000000-0000-4000-8000-000000000061",
+      "status": "REVIEWING",
+      "participantCount": 50,
+      "rankedCount": 48,
+      "publicationAt": "2027-01-08T00:00:00Z"
+    },
+    "errors": [
+      "404 INTEGRITY_REVIEW_NOT_FOUND"
+    ],
+    "notes": [
+      "Jalankan recalculate setelah keputusan agar peringkat ikut berubah."
+    ],
+    "index": 168,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/leaderboards/{cohortId}/publish",
+    "title": "Umumkan peringkat",
+    "group": "Event leaderboard",
+    "auth": "admin",
+    "response": "RankingBuild",
+    "description": "Mengumumkan peringkat REVIEWING setelah publicationAt lewat.",
+    "status": 200,
+    "example": {
+      "cohortId": "00000000-0000-4000-8000-000000000061",
+      "status": "PUBLISHED",
+      "participantCount": 50,
+      "rankedCount": 48,
+      "publicationAt": "2027-01-08T00:00:00Z"
+    },
+    "errors": [
+      "409 INTEGRITY_REVIEW_PENDING",
+      "409 EVENT_NOT_READY_TO_PUBLISH"
+    ],
+    "index": 169,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/engagement/leaderboards/{cohortId}/snapshots",
+    "title": "Simpan pembanding peringkat",
+    "group": "Event leaderboard",
+    "auth": "admin",
+    "response": "SnapshotResponse",
+    "description": "Menyimpan peringkat hari ini (WIB) sebagai pembanding naik atau turunnya peringkat.",
+    "status": 200,
+    "notes": [
+      "Satu snapshot per kelompok per hari. Pengulangan mengembalikan snapshot yang sama."
+    ],
+    "index": 170,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/visitor-events",
+    "title": "Catat kunjungan",
+    "group": "Analitik",
+    "auth": "public",
+    "response": "VisitorEventAccepted",
+    "description": "Mencatat satu kejadian pengunjung untuk analitik. Bisa dipanggil sebelum login.",
+    "status": 202,
+    "request": "VisitorEventRequest",
+    "errors": [
+      "400 INVALID_EVENT_TIME",
+      "400 INVALID_ORDER_REFERENCE",
+      "413 PAYLOAD_TOO_LARGE",
+      "429 RATE_LIMITED"
+    ],
+    "notes": [
+      "clientEventId yang sama tidak dicatat dua kali. visitorId disimpan sebagai hash.",
+      "occurredAt boleh dari 7 hari lalu sampai 5 menit ke depan. Jika null, waktu server yang dipakai.",
+      "orderId harus milik akun yang sedang login.",
+      "Batasnya 120 permintaan per menit per IP dan body 16 KB."
+    ],
+    "index": 171,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/analytics/overview",
+    "title": "Ringkasan bisnis",
+    "group": "Analitik",
+    "auth": "admin",
+    "response": "AnalyticsOverview",
+    "description": "Pendaftaran, order, dan pendapatan per hari atau minggu, dari from sampai sebelum to.",
+    "status": 200,
+    "sampleQuery": "from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z",
+    "errors": [
+      "400 INVALID_PERIOD",
+      "400 PERIOD_TOO_LARGE",
+      "400 INVALID_TIMEZONE"
+    ],
+    "notes": [
+      "Rentang maksimal 400 hari. granularity: DAY atau WEEK. Periode tanpa data tidak dikirim.",
+      "Order lunas dan pendapatan dihitung dari updated_at order berstatus PAID."
+    ],
+    "index": 172,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/visitor-analytics/summary",
+    "title": "Ringkasan pengunjung",
+    "group": "Analitik",
+    "auth": "admin",
+    "response": "VisitorSummary",
+    "description": "Jumlah kunjungan dan konversi, total serta per sumber.",
+    "status": 200,
+    "sampleQuery": "from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z",
+    "errors": [
+      "400 INVALID_PERIOD",
+      "400 PERIOD_TOO_LARGE",
+      "400 INVALID_TIMEZONE"
+    ],
+    "index": 173,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/visitor-analytics/events",
+    "title": "Daftar kejadian pengunjung",
+    "group": "Analitik",
+    "auth": "admin",
+    "response": "PageResponseVisitorEventItem",
+    "description": "Kejadian terbaru dengan filter sumber, jenis, dan pencarian.",
+    "status": 200,
+    "sampleQuery": "from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z",
+    "errors": [
+      "400 INVALID_PERIOD",
+      "400 PERIOD_TOO_LARGE"
+    ],
+    "notes": [
+      "visitorId pada respons adalah 16 karakter awal hash, bukan ID asli dari browser."
+    ],
+    "index": 174,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/user-analysis",
+    "title": "Analisis pengguna",
+    "group": "Analitik",
+    "auth": "admin",
+    "response": "PageResponseUserAnalysisItem",
+    "description": "Daftar pengguna dengan ringkasan langganan, belajar, aktivitas terakhir, dan order.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_PERIOD",
+      "400 PERIOD_TOO_LARGE"
+    ],
+    "notes": [
+      "from dan to opsional, memfilter tanggal pembuatan akun. Respons berisi data pribadi, jadi jangan disalin ke log.",
+      "orders.totalMinor menjumlahkan semua order, termasuk yang belum lunas."
+    ],
+    "index": 175,
+    "runtimeController": true
+  },
+  {
+    "method": "delete",
+    "path": "/api/v1/admin/scoring-policies/{id}",
+    "title": "Hapus skema penilaian",
+    "group": "Admin platform",
+    "auth": "admin",
+    "response": null,
+    "description": "Menghapus skema penilaian yang belum pernah dipakai.",
+    "status": 204,
+    "request": "PolicyDeleteRequest",
+    "errors": [
+      "400 VALIDATION_ERROR jika reason kosong",
+      "404 SCORING_POLICY_NOT_FOUND",
+      "409 SCORING_POLICY_IN_USE"
+    ],
+    "notes": [
+      "reason wajib walaupun body ditandai opsional di OpenAPI.",
+      "Periksa deletable dan usage pada daftar skema sebelum menghapus."
+    ],
+    "index": 176,
+    "runtimeController": true
+  },
+  {
+    "method": "patch",
+    "path": "/api/v1/admin/blueprints/{id}/metadata",
+    "title": "Ubah metadata paket",
+    "group": "Admin platform",
+    "auth": "admin",
+    "response": "BlueprintResponse",
+    "description": "Mengganti nomor paket, tahun edisi, dan deskripsi tanpa mengubah komposisi soal.",
+    "status": 200,
+    "request": "BlueprintMetadataRequest",
+    "errors": [
+      "409 REVISION_CONFLICT"
+    ],
+    "notes": [
+      "Ketiga field diganti sekaligus. Field yang tidak dikirim menjadi null."
+    ],
+    "index": 177,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/payment-methods",
+    "title": "Daftar metode pembayaran",
+    "group": "Checkout dan pembayaran",
+    "auth": "customer",
+    "response": "PaymentMethodsResponse",
+    "description": "Mengembalikan semua metode yang dikenal backend. enabled menunjukkan apakah metode itu diizinkan konfigurasi server.",
+    "status": 200,
+    "notes": [
+      "Jika selectionEnabled=false, siswa memilih metode di halaman Snap Midtrans dan paymentMethod pada checkout diabaikan.",
+      "paymentFlow=CORE_API berarti instruksi bayar tampil di aplikasi. SNAP_REDIRECT berarti siswa diarahkan ke redirectUrl."
+    ],
+    "index": 178,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/checkout-sessions",
+    "title": "Buat checkout paket",
+    "group": "Checkout dan pembayaran",
+    "auth": "customer",
+    "response": "CheckoutSession",
+    "description": "Membuat order dari harga paket di server lalu meminta transaksi ke Midtrans. Voucher opsional memotong harga dan memesan kuotanya.",
+    "status": 201,
+    "request": "CheckoutRequest",
+    "idempotency": true,
+    "errors": [
+      "400 IDEMPOTENCY_KEY_REQUIRED",
+      "400 PAYMENT_METHOD_REQUIRED",
+      "400 INVALID_VOUCHER_CODE",
+      "404 PLAN_NOT_FOUND",
+      "409 IDEMPOTENCY_CONFLICT",
+      "409 CHECKOUT_IN_PROGRESS",
+      "409 VOUCHER_QUOTA_EXHAUSTED",
+      "409 VOUCHER_ACCOUNT_LIMIT_REACHED",
+      "422 PAYMENT_METHOD_NOT_AVAILABLE",
+      "422 PLAN_NOT_PAYABLE",
+      "422 VOUCHER_NOT_AVAILABLE",
+      "422 VOUCHER_DISCOUNT_INVALID",
+      "502 PAYMENT_PROVIDER_ERROR",
+      "503 PAYMENT_PROVIDER_NOT_CONFIGURED"
+    ],
+    "notes": [
+      "Untuk mencoba ulang setelah timeout atau CHECKOUT_IN_PROGRESS, kirim Idempotency-Key dan body yang sama agar order tidak ganda.",
+      "Order dibuat dengan batas 24 jam. Setelah transaksi dibuat, expiresAt mengikuti hasil dari penyedia pembayaran.",
+      "presentation hanya terisi pada CORE_API. snapToken dan redirectUrl hanya terisi pada SNAP_REDIRECT."
+    ],
+    "index": 179,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/checkout-sessions/{id}",
+    "title": "Baca checkout sendiri",
+    "group": "Checkout dan pembayaran",
+    "auth": "customer",
+    "response": "CheckoutSession",
+    "description": "Membaca order milik akun beserta instruksi bayar yang tersimpan.",
+    "status": 200,
+    "errors": [
+      "404 ORDER_NOT_FOUND"
+    ],
+    "notes": [
+      "Hanya membaca database, tidak menanyakan status ke Midtrans."
+    ],
+    "index": 180,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/checkout-sessions/{id}/qr",
+    "title": "Gambar QR pembayaran",
+    "group": "Checkout dan pembayaran",
+    "auth": "customer",
+    "response": null,
+    "description": "Meneruskan gambar QR dari Midtrans untuk order Core API yang masih PENDING dan belum kedaluwarsa.",
+    "status": 200,
+    "binary": true,
+    "mime": "image/png",
+    "errors": [
+      "404 ORDER_NOT_FOUND",
+      "502 PAYMENT_PROVIDER_ERROR"
+    ],
+    "notes": [
+      "Tambahkan ?download=true agar browser menyimpannya sebagai payment-qr.png."
+    ],
+    "index": 181,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/payments/{id}",
+    "title": "Status pembayaran",
+    "group": "Checkout dan pembayaran",
+    "auth": "customer",
+    "response": "PaymentStatus",
+    "description": "Membaca status order milik akun. accessGrant berisi masa akses setelah pembayaran diterima.",
+    "status": 200,
+    "errors": [
+      "404 ORDER_NOT_FOUND"
+    ],
+    "notes": [
+      "id adalah ID order dari checkout.",
+      "Status dari alur checkout: PENDING, PAID, EXPIRED, CANCELLED, atau FAILED."
+    ],
+    "index": 182,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/payments/{id}/refresh",
+    "title": "Perbarui status pembayaran",
+    "group": "Checkout dan pembayaran",
+    "auth": "customer",
+    "response": "PaymentStatus",
+    "description": "Menanyakan status terbaru ke Midtrans untuk order PENDING, lalu mengembalikan status yang tersimpan.",
+    "status": 200,
+    "errors": [
+      "404 ORDER_NOT_FOUND",
+      "502 PAYMENT_PROVIDER_ERROR"
+    ],
+    "notes": [
+      "Dalam 5 detik setelah pengecekan terakhir, status tersimpan dikembalikan tanpa menghubungi Midtrans."
+    ],
+    "index": 183,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/payments/webhooks/midtrans",
+    "title": "Notifikasi Midtrans",
+    "group": "Checkout dan pembayaran",
+    "auth": "public",
+    "response": "WebhookResponse",
+    "description": "Dipanggil server Midtrans. Backend memeriksa signature, lalu mengambil status langsung dari Midtrans sebelum mengubah order.",
+    "status": 200,
+    "request": "MidtransNotification",
+    "csrfExempt": true,
+    "errors": [
+      "413 PAYLOAD_TOO_LARGE",
+      "429 RATE_LIMITED",
+      "502 PAYMENT_STATUS_UNAVAILABLE",
+      "502 PAYMENT_PROVIDER_ERROR"
+    ],
+    "notes": [
+      "Bukan untuk frontend. Tidak memakai session atau CSRF; keasliannya diperiksa dari signature_key.",
+      "Signature salah atau order tidak dikenal tetap dijawab 200 dengan accepted=false dan verified=false.",
+      "Notifikasi berulang tidak menggandakan akses. Batasnya 120 permintaan per menit per IP dan body 16 KB."
+    ],
+    "index": 184,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/vouchers",
+    "title": "Daftar voucher",
+    "group": "Admin voucher",
+    "auth": "admin",
+    "response": "PageResponseVoucherResponse",
+    "description": "Daftar voucher beserta kuota yang sedang dipesan, sudah dipakai, dan masih tersedia.",
+    "status": 200,
+    "notes": [
+      "Voucher arsip hanya tampil jika includeArchived=true."
+    ],
+    "index": 185,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/vouchers/{id}",
+    "title": "Detail voucher",
+    "group": "Admin voucher",
+    "auth": "admin",
+    "response": "VoucherResponse",
+    "description": "Membaca satu voucher, termasuk yang sudah diarsipkan.",
+    "status": 200,
+    "errors": [
+      "404 VOUCHER_NOT_FOUND"
+    ],
+    "index": 186,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/vouchers",
+    "title": "Buat voucher",
+    "group": "Admin voucher",
+    "auth": "admin",
+    "response": "VoucherResponse",
+    "description": "Membuat voucher potongan nominal untuk satu versi paket. Aksi dicatat di audit.",
+    "status": 201,
+    "request": "CreateVoucherRequest",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000141",
+      "code": "HEMAT10",
+      "planId": "00000000-0000-4000-8000-000000000060",
+      "discountMinor": 10000,
+      "startsAt": "2026-12-28T07:00:00Z",
+      "endsAt": "2027-01-31T16:59:59Z",
+      "totalQuota": 100,
+      "perAccountLimit": 1,
+      "active": true,
+      "archivedAt": null,
+      "reserved": 0,
+      "used": 0,
+      "available": 100
+    },
+    "errors": [
+      "400 INVALID_VOUCHER_CODE",
+      "409 VOUCHER_CODE_EXISTS",
+      "422 INVALID_VOUCHER_PERIOD",
+      "422 INVALID_VOUCHER_QUOTA",
+      "422 VOUCHER_PLAN_INVALID",
+      "422 VOUCHER_DISCOUNT_INVALID"
+    ],
+    "notes": [
+      "Kode disimpan huruf besar, 2-40 karakter: huruf, angka, tanda hubung, atau garis bawah.",
+      "Potongan harus menyisakan nominal yang tetap dibayar."
+    ],
+    "index": 187,
+    "runtimeController": true
+  },
+  {
+    "method": "patch",
+    "path": "/api/v1/admin/vouchers/{id}",
+    "title": "Ubah voucher",
+    "group": "Admin voucher",
+    "auth": "admin",
+    "response": "VoucherResponse",
+    "description": "Mengubah sebagian aturan voucher. Field yang tidak dikirim atau null tetap memakai nilai lama. Kode tidak bisa diubah.",
+    "status": 200,
+    "request": "UpdateVoucherRequest",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000141",
+      "code": "HEMAT10",
+      "planId": "00000000-0000-4000-8000-000000000060",
+      "discountMinor": 10000,
+      "startsAt": "2026-12-28T07:00:00Z",
+      "endsAt": "2027-01-31T16:59:59Z",
+      "totalQuota": 150,
+      "perAccountLimit": 1,
+      "active": false,
+      "archivedAt": null,
+      "reserved": 1,
+      "used": 4,
+      "available": 145
+    },
+    "errors": [
+      "404 VOUCHER_NOT_FOUND",
+      "409 VOUCHER_ARCHIVED",
+      "422 INVALID_VOUCHER_PERIOD",
+      "422 INVALID_VOUCHER_QUOTA",
+      "422 VOUCHER_PLAN_INVALID",
+      "422 VOUCHER_DISCOUNT_INVALID"
+    ],
+    "index": 188,
+    "runtimeController": true
+  },
+  {
+    "method": "delete",
+    "path": "/api/v1/admin/vouchers/{id}",
+    "title": "Arsipkan voucher",
+    "group": "Admin voucher",
+    "auth": "admin",
+    "response": null,
+    "description": "Mengarsipkan voucher tanpa menghapus riwayat pemakaiannya.",
+    "status": 204,
+    "errors": [
+      "404 VOUCHER_NOT_FOUND"
+    ],
+    "notes": [
+      "Pengulangan tetap menghasilkan 204."
+    ],
+    "index": 189,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/users/current/initial-assessment",
+    "title": "Status asesmen terakhir",
+    "group": "Asesmen awal siswa",
+    "auth": "customer",
+    "response": "AssessmentStatus",
+    "description": "Membaca asesmen terbaru milik akun dari semua jenis ujian.",
+    "status": 200,
+    "notes": [
+      "status: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.",
+      "strengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements."
+    ],
+    "index": 190,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/users/current/initial-assessments/{examTypeId}",
+    "title": "Status asesmen per jenis ujian",
+    "group": "Asesmen awal siswa",
+    "auth": "customer",
+    "response": "AssessmentStatus",
+    "description": "Membaca asesmen terbaru milik akun untuk satu jenis ujian.",
+    "status": 200,
+    "notes": [
+      "status: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.",
+      "Jenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404."
+    ],
+    "index": 191,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/initial-assessments/attempts",
+    "title": "Mulai asesmen tanpa memilih jenis ujian",
+    "group": "Asesmen awal siswa",
+    "auth": "customer",
+    "response": "SessionResponse",
+    "description": "Memulai asesmen aktif jika hanya ada satu jenis ujian yang tersedia.",
+    "status": 200,
+    "idempotency": true,
+    "example": {
+      "attemptId": "00000000-0000-4000-8000-000000000006",
+      "tryoutId": "00000000-0000-4000-8000-000000000002",
+      "mode": "ASSESSMENT",
+      "status": "IN_PROGRESS",
+      "terminalReason": null,
+      "serverNow": "2026-11-19T07:00:00Z",
+      "startedAt": "2026-11-19T07:00:00Z",
+      "deadlineAt": "2026-11-19T08:30:00Z",
+      "questions": [
+        {
+          "position": 1,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        },
+        {
+          "position": 2,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        },
+        {
+          "position": 3,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        }
+      ],
+      "finalizedAt": null,
+      "context": {
+        "title": "Tryout UTBK - Contoh",
+        "category": "UTBK",
+        "examType": "Tes Numerik Contoh",
+        "topicId": null,
+        "topicName": null,
+        "sections": [
+          {
+            "position": 1,
+            "subtestId": "00000000-0000-4000-8000-000000000004",
+            "name": "Penalaran Numerik Contoh",
+            "questionCount": 3
+          }
+        ]
+      },
+      "integrity": null
+    },
+    "errors": [
+      "400 ASSESSMENT_EXAM_TYPE_REQUIRED",
+      "400 IDEMPOTENCY_KEY_REQUIRED",
+      "409 IDEMPOTENCY_CONFLICT",
+      "409 ASSESSMENT_NOT_READY",
+      "409 ASSESSMENT_ALREADY_COMPLETED",
+      "409 ACTIVE_ATTEMPT_EXISTS",
+      "409 ACTIVE_ASSESSMENT_EXISTS",
+      "409 POOL_NOT_READY",
+      "409 UNSUPPORTED_SCORING_POLICY"
+    ],
+    "notes": [
+      "Jika tersedia lebih dari satu jenis ujian, pakai endpoint dengan examTypeId."
+    ],
+    "index": 192,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/initial-assessments/{examTypeId}/attempts",
+    "title": "Mulai asesmen per jenis ujian",
+    "group": "Asesmen awal siswa",
+    "auth": "customer",
+    "response": "SessionResponse",
+    "description": "Membuat sesi 12 soal tetap, atau melanjutkan sesi asesmen yang masih berjalan.",
+    "status": 200,
+    "idempotency": true,
+    "example": {
+      "attemptId": "00000000-0000-4000-8000-000000000006",
+      "tryoutId": "00000000-0000-4000-8000-000000000002",
+      "mode": "ASSESSMENT",
+      "status": "IN_PROGRESS",
+      "terminalReason": null,
+      "serverNow": "2026-11-19T07:00:00Z",
+      "startedAt": "2026-11-19T07:00:00Z",
+      "deadlineAt": "2026-11-19T08:30:00Z",
+      "questions": [
+        {
+          "position": 1,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        },
+        {
+          "position": 2,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        },
+        {
+          "position": 3,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        }
+      ],
+      "finalizedAt": null,
+      "context": {
+        "title": "Tryout UTBK - Contoh",
+        "category": "UTBK",
+        "examType": "Tes Numerik Contoh",
+        "topicId": null,
+        "topicName": null,
+        "sections": [
+          {
+            "position": 1,
+            "subtestId": "00000000-0000-4000-8000-000000000004",
+            "name": "Penalaran Numerik Contoh",
+            "questionCount": 3
+          }
+        ]
+      },
+      "integrity": null
+    },
+    "errors": [
+      "400 IDEMPOTENCY_KEY_REQUIRED",
+      "409 IDEMPOTENCY_CONFLICT",
+      "409 ASSESSMENT_NOT_READY",
+      "409 ASSESSMENT_ALREADY_COMPLETED",
+      "409 ACTIVE_ATTEMPT_EXISTS",
+      "409 ACTIVE_ASSESSMENT_EXISTS",
+      "409 POOL_NOT_READY",
+      "409 UNSUPPORTED_SCORING_POLICY"
+    ],
+    "notes": [
+      "Setiap jenis ujian hanya bisa diselesaikan sekali. Sesi belajar lain harus diselesaikan dahulu."
+    ],
+    "index": 193,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/initial-assessments/attempts/{id}",
+    "title": "Sesi asesmen",
+    "group": "Asesmen awal siswa",
+    "auth": "customer",
+    "response": "SessionResponse",
+    "description": "Membaca navigasi dan batas waktu sesi asesmen milik akun.",
+    "status": 200,
+    "example": {
+      "attemptId": "00000000-0000-4000-8000-000000000006",
+      "tryoutId": "00000000-0000-4000-8000-000000000002",
+      "mode": "ASSESSMENT",
+      "status": "IN_PROGRESS",
+      "terminalReason": null,
+      "serverNow": "2026-11-19T07:00:00Z",
+      "startedAt": "2026-11-19T07:00:00Z",
+      "deadlineAt": "2026-11-19T08:30:00Z",
+      "questions": [
+        {
+          "position": 1,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        },
+        {
+          "position": 2,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        },
+        {
+          "position": 3,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        }
+      ],
+      "finalizedAt": null,
+      "context": {
+        "title": "Tryout UTBK - Contoh",
+        "category": "UTBK",
+        "examType": "Tes Numerik Contoh",
+        "topicId": null,
+        "topicName": null,
+        "sections": [
+          {
+            "position": 1,
+            "subtestId": "00000000-0000-4000-8000-000000000004",
+            "name": "Penalaran Numerik Contoh",
+            "questionCount": 3
+          }
+        ]
+      },
+      "integrity": null
+    },
+    "errors": [
+      "404 ASSESSMENT_ATTEMPT_NOT_FOUND"
+    ],
+    "notes": [
+      "Isi soal dibaca lewat /api/v1/users/current/attempts/{attemptId}/questions/{position}."
+    ],
+    "index": 194,
+    "runtimeController": true
+  },
+  {
+    "method": "put",
+    "path": "/api/v1/initial-assessments/attempts/{id}/answers/{position}",
+    "title": "Simpan jawaban asesmen",
+    "group": "Asesmen awal siswa",
+    "auth": "customer",
+    "response": "AnswerResponse",
+    "description": "Menyimpan satu jawaban dengan pemeriksaan revisi.",
+    "status": 200,
+    "request": "AnswerRequest",
+    "errors": [
+      "400 INVALID_OPTION / INVALID_SELECTION / INVALID_RESPONSE / AMBIGUOUS_SELECTION",
+      "404 ASSESSMENT_ATTEMPT_NOT_FOUND",
+      "409 REVISION_CONFLICT",
+      "409 ATTEMPT_CLOSED"
+    ],
+    "index": 195,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/initial-assessments/attempts/{id}/finalize",
+    "title": "Selesaikan asesmen",
+    "group": "Asesmen awal siswa",
+    "auth": "customer",
+    "response": "SessionResponse",
+    "description": "Menutup sesi dan mengirimnya ke antrean penilaian.",
+    "status": 200,
+    "example": {
+      "attemptId": "00000000-0000-4000-8000-000000000006",
+      "tryoutId": "00000000-0000-4000-8000-000000000002",
+      "mode": "ASSESSMENT",
+      "status": "FINALIZING",
+      "terminalReason": "SUBMITTED",
+      "serverNow": "2026-11-19T07:00:00Z",
+      "startedAt": "2026-11-19T07:00:00Z",
+      "deadlineAt": "2026-11-19T08:30:00Z",
+      "questions": [
+        {
+          "position": 1,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        },
+        {
+          "position": 2,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        },
+        {
+          "position": 3,
+          "answered": false,
+          "flagged": false,
+          "revision": 0
+        }
+      ],
+      "finalizedAt": null,
+      "context": {
+        "title": "Tryout UTBK - Contoh",
+        "category": "UTBK",
+        "examType": "Tes Numerik Contoh",
+        "topicId": null,
+        "topicName": null,
+        "sections": [
+          {
+            "position": 1,
+            "subtestId": "00000000-0000-4000-8000-000000000004",
+            "name": "Penalaran Numerik Contoh",
+            "questionCount": 3
+          }
+        ]
+      },
+      "integrity": null
+    },
+    "errors": [
+      "404 ASSESSMENT_ATTEMPT_NOT_FOUND"
+    ],
+    "notes": [
+      "Tidak ada body dan tidak ada pilihan abandon."
+    ],
+    "index": 196,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/initial-assessments/attempts/{id}/result",
+    "title": "Hasil asesmen",
+    "group": "Asesmen awal siswa",
+    "auth": "customer",
+    "response": "ResultResponse",
+    "description": "Membaca status penilaian dan skor sesi asesmen.",
+    "status": 200,
+    "errors": [
+      "404 ASSESSMENT_ATTEMPT_NOT_FOUND"
+    ],
+    "notes": [
+      "Ulangi hanya selama processing.poll=true dan ikuti retryAfterSeconds."
+    ],
+    "index": 197,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/initial-assessments",
+    "title": "Daftar versi asesmen",
+    "group": "Pengelolaan asesmen awal",
+    "auth": "staff",
+    "response": "AssessmentVersion",
+    "description": "Semua versi asesmen beserta 12 soalnya, nomor versi terbesar dahulu.",
+    "status": 200,
+    "array": true,
+    "index": 198,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/initial-assessments/question-options",
+    "title": "Cari soal untuk asesmen",
+    "group": "Pengelolaan asesmen awal",
+    "auth": "staff",
+    "response": "PageResponseAssessmentQuestionCandidate",
+    "description": "Mencari soal dari rilis yang sudah disetujui berdasarkan kode, teks soal, jenis ujian, atau subtes.",
+    "status": 200,
+    "notes": [
+      "Kirim questionVersionId dari hasil ini saat membuat asesmen."
+    ],
+    "index": 199,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/initial-assessments/{id}",
+    "title": "Detail versi asesmen",
+    "group": "Pengelolaan asesmen awal",
+    "auth": "staff",
+    "response": "AssessmentVersion",
+    "description": "Membaca satu versi asesmen.",
+    "status": 200,
+    "index": 200,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/initial-assessments",
+    "title": "Buat draft asesmen",
+    "group": "Pengelolaan asesmen awal",
+    "auth": "staff",
+    "response": "AssessmentVersion",
+    "description": "Membuat versi DRAFT dari tepat 12 soal berbeda dalam satu jenis ujian.",
+    "status": 201,
+    "request": "AssessmentAdminRequest",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000151",
+      "trackId": "00000000-0000-4000-8000-000000000152",
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "examTypeCode": "SNBT",
+      "version": 1,
+      "title": "Asesmen awal SNBT",
+      "durationSeconds": 1800,
+      "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+      "status": "DRAFT",
+      "revision": 0,
+      "publishedAt": null,
+      "questions": [
+        {
+          "questionId": "00000000-0000-4000-8000-000000000220",
+          "questionVersionId": "00000000-0000-4000-8000-000000000200",
+          "position": 1,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        },
+        {
+          "questionId": "00000000-0000-4000-8000-000000000221",
+          "questionVersionId": "00000000-0000-4000-8000-000000000201",
+          "position": 2,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        },
+        {
+          "questionId": "00000000-0000-4000-8000-000000000222",
+          "questionVersionId": "00000000-0000-4000-8000-000000000202",
+          "position": 3,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        },
+        {
+          "questionId": "00000000-0000-4000-8000-000000000223",
+          "questionVersionId": "00000000-0000-4000-8000-000000000203",
+          "position": 4,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        },
+        {
+          "questionId": "00000000-0000-4000-8000-000000000224",
+          "questionVersionId": "00000000-0000-4000-8000-000000000204",
+          "position": 5,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        },
+        {
+          "questionId": "00000000-0000-4000-8000-000000000225",
+          "questionVersionId": "00000000-0000-4000-8000-000000000205",
+          "position": 6,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        },
+        {
+          "questionId": "00000000-0000-4000-8000-000000000226",
+          "questionVersionId": "00000000-0000-4000-8000-000000000206",
+          "position": 7,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        },
+        {
+          "questionId": "00000000-0000-4000-8000-000000000227",
+          "questionVersionId": "00000000-0000-4000-8000-000000000207",
+          "position": 8,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        },
+        {
+          "questionId": "00000000-0000-4000-8000-000000000228",
+          "questionVersionId": "00000000-0000-4000-8000-000000000208",
+          "position": 9,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        },
+        {
+          "questionId": "00000000-0000-4000-8000-000000000229",
+          "questionVersionId": "00000000-0000-4000-8000-000000000209",
+          "position": 10,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        },
+        {
+          "questionId": "00000000-0000-4000-8000-000000000230",
+          "questionVersionId": "00000000-0000-4000-8000-000000000210",
+          "position": 11,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        },
+        {
+          "questionId": "00000000-0000-4000-8000-000000000231",
+          "questionVersionId": "00000000-0000-4000-8000-000000000211",
+          "position": 12,
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "subtestName": "Penalaran Umum"
+        }
+      ]
+    },
+    "errors": [
+      "409 ASSESSMENT_QUESTIONS_INVALID",
+      "409 ASSESSMENT_SCOPE_INVALID",
+      "409 ASSESSMENT_POLICY_INVALID"
+    ],
+    "notes": [
+      "Urutan questionVersionIds menjadi urutan soal."
+    ],
+    "index": 201,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/initial-assessments/{id}/publish",
+    "title": "Terbitkan asesmen",
+    "group": "Pengelolaan asesmen awal",
+    "auth": "staff",
+    "response": "AssessmentVersion",
+    "description": "Mengaktifkan versi ini dan mengarsipkan versi aktif sebelumnya untuk jenis ujian yang sama.",
+    "status": 200,
+    "request": "AssessmentPublishRequest",
+    "errors": [
+      "409 REVISION_CONFLICT",
+      "409 ASSESSMENT_QUESTIONS_INVALID"
+    ],
+    "index": 202,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/initial-assessments",
+    "title": "Daftar versi asesmen untuk admin",
+    "group": "Pengelolaan asesmen awal",
+    "auth": "admin",
+    "response": "AssessmentVersion",
+    "description": "Daftar baca saja untuk admin.",
+    "status": 200,
+    "array": true,
+    "notes": [
+      "Pembuatan dan penerbitan dilakukan QUESTION_STAFF."
+    ],
+    "index": 203,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/initial-assessments/{id}",
+    "title": "Detail asesmen untuk admin",
+    "group": "Pengelolaan asesmen awal",
+    "auth": "admin",
+    "response": "AssessmentVersion",
+    "description": "Detail baca saja untuk admin.",
+    "status": 200,
+    "index": 204,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/question-sets/{questionSetId}/releases/preview",
+    "title": "Pratinjau isi rilis",
+    "group": "Rilis sumber soal",
+    "auth": "staff",
+    "response": "ReleasePreview",
+    "description": "Menghitung soal yang memenuhi syarat dan yang terlewat tanpa menyimpan rilis.",
+    "status": 200,
+    "request": "ReleaseSelectionRequest",
+    "errors": [
+      "400 DUPLICATE_QUESTION",
+      "409 SOURCE_ARCHIVED"
+    ],
+    "notes": [
+      "questionIds kosong berarti semua soal terbit pada sumber. Maksimal 2000 ID."
+    ],
+    "index": 205,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/question-sets/{questionSetId}/releases",
+    "title": "Buat draft rilis",
+    "group": "Rilis sumber soal",
+    "auth": "staff",
+    "response": "ReleaseSummary",
+    "description": "Membekukan daftar versi soal terbit menjadi rilis DRAFT dengan nomor berikutnya.",
+    "status": 201,
+    "request": "CreateReleaseRequest",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000130",
+      "questionSetId": "00000000-0000-4000-8000-000000000100",
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "sourceCode": "CPNS_2027_PAKET_A",
+      "sourceTitle": "CPNS Paket A",
+      "sourceYear": 2027,
+      "releaseNumber": 1,
+      "status": "DRAFT",
+      "usageScope": "BOTH",
+      "revision": 0,
+      "requestedCount": 110,
+      "itemCount": 110,
+      "excludedCount": 0,
+      "createdBy": "00000000-0000-4000-8000-000000000001",
+      "submittedBy": null,
+      "approvedBy": null,
+      "rejectedBy": null,
+      "supersededBy": null,
+      "decisionReason": null,
+      "createdAt": "2026-12-28T07:00:00Z",
+      "submittedAt": null,
+      "approvedAt": null,
+      "rejectedAt": null,
+      "updatedAt": "2026-12-28T07:00:00Z"
+    },
+    "errors": [
+      "400 DUPLICATE_QUESTION",
+      "409 SOURCE_ARCHIVED",
+      "409 RELEASE_EMPTY",
+      "409 RELEASE_SELECTION_INVALID"
+    ],
+    "notes": [
+      "questionIds kosong berarti semua soal terbit pada sumber. Maksimal 2000 ID.",
+      "Jika ID dipilih satu per satu, semuanya harus memenuhi syarat."
+    ],
+    "index": 206,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/question-sets/{questionSetId}/releases",
+    "title": "Daftar rilis satu sumber",
+    "group": "Rilis sumber soal",
+    "auth": "staff",
+    "response": "PageResponseReleaseSummary",
+    "description": "Riwayat rilis satu sumber, nomor terbaru dahulu. Bisa difilter dengan status.",
+    "status": 200,
+    "index": 207,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}",
+    "title": "Detail rilis",
+    "group": "Rilis sumber soal",
+    "auth": "staff",
+    "response": "ReleaseSummary",
+    "description": "Membaca status dan revisi rilis. Rilis dari sumber lain menghasilkan 404.",
+    "status": 200,
+    "index": 208,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}/items",
+    "title": "Isi rilis",
+    "group": "Rilis sumber soal",
+    "auth": "staff",
+    "response": "PageResponseReleaseItem",
+    "description": "Daftar versi soal yang dibekukan dalam rilis.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 209,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}/submit",
+    "title": "Kirim rilis ke admin",
+    "group": "Rilis sumber soal",
+    "auth": "staff",
+    "response": "ReleaseSummary",
+    "description": "Mengirim rilis DRAFT ke antrean persetujuan admin.",
+    "status": 200,
+    "request": "ReleaseDecisionRequest",
+    "errors": [
+      "409 RELEASE_SOURCE_MISMATCH",
+      "409 RELEASE_NOT_DRAFT",
+      "409 REVISION_CONFLICT",
+      "409 RELEASE_EMPTY"
+    ],
+    "notes": [
+      "Isi expectedRevision dengan revision terakhir yang dibaca."
+    ],
+    "index": 210,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/question-set-releases",
+    "title": "Antrean persetujuan rilis",
+    "group": "Rilis sumber soal",
+    "auth": "admin",
+    "response": "PageResponseReleaseSummary",
+    "description": "Daftar rilis dari semua sumber. Tanpa filter status, hanya SUBMITTED yang tampil.",
+    "status": 200,
+    "index": 211,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/question-set-releases/{id}",
+    "title": "Detail rilis untuk admin",
+    "group": "Rilis sumber soal",
+    "auth": "admin",
+    "response": "ReleaseSummary",
+    "description": "Membaca satu rilis dari sumber mana pun.",
+    "status": 200,
+    "index": 212,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/question-set-releases/{id}/items",
+    "title": "Isi rilis untuk admin",
+    "group": "Rilis sumber soal",
+    "auth": "admin",
+    "response": "PageResponseReleaseItem",
+    "description": "Daftar metadata soal dalam rilis, tanpa isi dan kunci.",
+    "status": 200,
+    "errors": [
+      "400 INVALID_FILTER"
+    ],
+    "index": 213,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/question-set-releases/{id}/approve",
+    "title": "Setujui rilis",
+    "group": "Rilis sumber soal",
+    "auth": "admin",
+    "response": "ReleaseSummary",
+    "description": "Menyetujui rilis SUBMITTED. Rilis APPROVED sebelumnya pada sumber dan usageScope yang sama menjadi SUPERSEDED.",
+    "status": 200,
+    "request": "ReleaseDecisionRequest",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000130",
+      "questionSetId": "00000000-0000-4000-8000-000000000100",
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "sourceCode": "CPNS_2027_PAKET_A",
+      "sourceTitle": "CPNS Paket A",
+      "sourceYear": 2027,
+      "releaseNumber": 1,
+      "status": "APPROVED",
+      "usageScope": "BOTH",
+      "revision": 2,
+      "requestedCount": 110,
+      "itemCount": 110,
+      "excludedCount": 0,
+      "createdBy": "00000000-0000-4000-8000-000000000001",
+      "submittedBy": "00000000-0000-4000-8000-000000000001",
+      "approvedBy": "00000000-0000-4000-8000-000000000001",
+      "rejectedBy": null,
+      "supersededBy": null,
+      "decisionReason": "Isi, kunci, dan komposisi sudah diperiksa",
+      "createdAt": "2026-12-28T07:00:00Z",
+      "submittedAt": "2026-12-28T07:00:00Z",
+      "approvedAt": "2026-12-28T07:00:00Z",
+      "rejectedAt": null,
+      "updatedAt": "2026-12-28T07:00:00Z"
+    },
+    "errors": [
+      "409 RELEASE_NOT_SUBMITTED",
+      "409 REVISION_CONFLICT",
+      "409 SOURCE_ARCHIVED"
+    ],
+    "notes": [
+      "Isi expectedRevision dengan revision terakhir yang dibaca."
+    ],
+    "index": 214,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/admin/question-set-releases/{id}/reject",
+    "title": "Tolak rilis",
+    "group": "Rilis sumber soal",
+    "auth": "admin",
+    "response": "ReleaseSummary",
+    "description": "Menolak rilis SUBMITTED dengan alasan.",
+    "status": 200,
+    "request": "ReleaseDecisionRequest",
+    "example": {
+      "id": "00000000-0000-4000-8000-000000000130",
+      "questionSetId": "00000000-0000-4000-8000-000000000100",
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "sourceCode": "CPNS_2027_PAKET_A",
+      "sourceTitle": "CPNS Paket A",
+      "sourceYear": 2027,
+      "releaseNumber": 1,
+      "status": "REJECTED",
+      "usageScope": "BOTH",
+      "revision": 2,
+      "requestedCount": 110,
+      "itemCount": 110,
+      "excludedCount": 0,
+      "createdBy": "00000000-0000-4000-8000-000000000001",
+      "submittedBy": "00000000-0000-4000-8000-000000000001",
+      "approvedBy": null,
+      "rejectedBy": "00000000-0000-4000-8000-000000000001",
+      "supersededBy": null,
+      "decisionReason": "Isi, kunci, dan komposisi sudah diperiksa",
+      "createdAt": "2026-12-28T07:00:00Z",
+      "submittedAt": "2026-12-28T07:00:00Z",
+      "approvedAt": null,
+      "rejectedAt": "2026-12-28T07:00:00Z",
+      "updatedAt": "2026-12-28T07:00:00Z"
+    },
+    "errors": [
+      "409 RELEASE_NOT_SUBMITTED",
+      "409 REVISION_CONFLICT"
+    ],
+    "notes": [
+      "Isi expectedRevision dengan revision terakhir yang dibaca."
+    ],
+    "index": 215,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/questions/bulk-publish",
+    "title": "Terbitkan banyak soal",
+    "group": "Rilis sumber soal",
+    "auth": "staff",
+    "response": "BulkPublishResponse",
+    "description": "Menerbitkan beberapa draft yang sudah diperiksa dalam satu transaksi. Satu item gagal membatalkan semuanya.",
+    "status": 200,
+    "request": "BulkPublishRequest",
+    "idempotency": true,
+    "errors": [
+      "400 IDEMPOTENCY_KEY_REQUIRED",
+      "400 DUPLICATE_QUESTION",
+      "409 IDEMPOTENCY_CONFLICT",
+      "409 REVISION_CONFLICT",
+      "409 QUESTION_INCOMPLETE"
+    ],
+    "notes": [
+      "Key dan body yang sama mengembalikan operasi lama dengan replayed=true."
+    ],
+    "index": 216,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/staff/blueprints/{blueprintId}/versions/{versionId}/form-sets",
+    "title": "Buat form set",
+    "group": "Form tryout",
+    "auth": "staff",
+    "response": "FormSetResponse",
+    "description": "Membuat dan langsung menerbitkan form berisi soal tetap dari rilis yang disetujui.",
+    "status": 201,
+    "request": "GenerateFormSetRequest",
+    "errors": [
+      "400 INVALID_VARIANT_COUNT",
+      "409 BLUEPRINT_NOT_GENERATABLE",
+      "409 FORM_SET_NOT_READY",
+      "409 VARIANTS_NOT_DISTINCT"
+    ],
+    "notes": [
+      "FIXED_FORM harus 1 varian. BALANCED_VARIANTS 2-20 varian.",
+      "generationSeed yang sama pada versi blueprint yang sama mengembalikan form set lama."
+    ],
+    "index": 217,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/blueprint-versions/{versionId}/form-sets",
+    "title": "Daftar form set",
+    "group": "Form tryout",
+    "auth": "staff",
+    "response": "FormSetResponse",
+    "description": "Form set milik satu versi blueprint.",
+    "status": 200,
+    "array": true,
+    "index": 218,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/staff/form-sets/{id}",
+    "title": "Detail form set",
+    "group": "Form tryout",
+    "auth": "staff",
+    "response": "FormSetResponse",
+    "description": "Membaca form set beserta susunan soal tiap varian.",
+    "status": 200,
+    "index": 219,
+    "runtimeController": true
+  },
+  {
+    "method": "post",
+    "path": "/api/v1/users/current/attempts/{id}/integrity-events",
+    "title": "Catat pelanggaran sesi tryout",
+    "group": "Pemantauan sesi tryout",
+    "auth": "customer",
+    "response": "IntegrityEventResponse",
+    "description": "Mencatat siswa keluar dari tab atau layar penuh. Sesi ditutup otomatis setelah pelanggaran melewati batas server.",
+    "status": 200,
+    "request": "IntegrityEventRequest",
+    "idempotency": true,
+    "errors": [
+      "400 IDEMPOTENCY_KEY_REQUIRED",
+      "409 IDEMPOTENCY_CONFLICT",
+      "409 INTEGRITY_NOT_APPLICABLE",
+      "409 ATTEMPT_CLOSED"
+    ],
+    "notes": [
+      "Hanya untuk sesi TRYOUT. Batas bawaan 3; pelanggaran berikutnya menutup sesi dengan terminalReason INTEGRITY_VIOLATION.",
+      "Kirim ulang dengan eventId, body, dan key yang sama agar tidak dihitung dua kali."
+    ],
+    "index": 220,
     "runtimeController": true
   }
 ]

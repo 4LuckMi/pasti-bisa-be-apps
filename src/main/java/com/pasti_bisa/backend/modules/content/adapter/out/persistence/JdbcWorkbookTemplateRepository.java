@@ -39,7 +39,8 @@ public class JdbcWorkbookTemplateRepository implements WorkbookTemplateRepositor
   }
   if(metadata.sheets()!=null)throw new BusinessException(400,"AMBIGUOUS_UPLOAD","Template uploads must not include manual sheet mapping");
   var v=get(metadata.templateVersionId());
-  if(v.schemaVersion()==1&&!v.headers().equals(WorkbookColumns.HEADERS)||v.schemaVersion()==2&&!v.headers().equals(WorkbookColumns.V2_HEADERS))throw new BusinessException(409,"UNSUPPORTED_TEMPLATE_VERSION","This server does not support this template format");
+  if(v.schemaVersion()==1&&!v.headers().equals(WorkbookColumns.HEADERS)||v.schemaVersion()==2&&!v.headers().equals(WorkbookColumns.V2_HEADERS)
+     ||v.schemaVersion()==WorkbookV3Format.SCHEMA_VERSION&&!WorkbookColumns.supportsV3(v.headers()))throw new BusinessException(409,"UNSUPPORTED_TEMPLATE_VERSION","This server does not support this template format");
   if(!v.examTypeId().equals(metadata.examTypeId())||metadata.sourceYear()==null||metadata.sourceTitle()==null||metadata.sourceTitle().isBlank()||metadata.usageScope()==null)
     throw new BusinessException(400,"INVALID_UPLOAD_METADATA","Exam type, year, source title, usage and matching template are required");
   // Serialize auto-source creation for the same source identity, including concurrent uploads.
@@ -65,7 +66,7 @@ public class JdbcWorkbookTemplateRepository implements WorkbookTemplateRepositor
     SELECT c.code AS category_code,e.code AS exam_type_code,e.name AS exam_type_name
     FROM workbook_template_version v JOIN workbook_template w ON w.id=v.template_id
     JOIN exam_type e ON e.id=w.exam_type_id JOIN exam_category c ON c.id=e.category_id
-    WHERE v.id=:id AND v.schema_version=2 AND v.status='PUBLISHED'
+    WHERE v.id=:id AND v.schema_version IN (2,3) AND v.status='PUBLISHED'
     """,p(version),(r,n)->new String[]{r.getString("category_code"),r.getString("exam_type_code"),r.getString("exam_type_name")});
   var v=get(version);var topics=jdbc.query("""
     SELECT t.code,t.name,t.subtest_id,s.code AS subtest_code FROM topic t JOIN subtest s ON s.id=t.subtest_id
@@ -78,7 +79,7 @@ public class JdbcWorkbookTemplateRepository implements WorkbookTemplateRepositor
   var ids=jdbc.query("""
     SELECT t.id FROM topic t JOIN subtest s ON s.id=t.subtest_id
     JOIN workbook_template_version v ON v.id=:version JOIN workbook_template w ON w.id=v.template_id
-    WHERE t.subtest_id=:subtest AND t.code=:code AND t.active AND s.exam_type_id=w.exam_type_id AND v.schema_version=2
+    WHERE t.subtest_id=:subtest AND t.code=:code AND t.active AND s.exam_type_id=w.exam_type_id AND v.schema_version IN (2,3)
     """,new MapSqlParameterSource("version",version).addValue("subtest",subtestId).addValue("code",code.trim().toUpperCase(Locale.ROOT)),(r,n)->r.getObject(1,UUID.class));
   if(ids.isEmpty())throw new BusinessException(400,"INVALID_TOPIC_CODE","Topic code is not active for this template sheet");
   return ids.getFirst();
