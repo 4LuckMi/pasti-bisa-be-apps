@@ -28,7 +28,7 @@ Diagram Mermaid disertakan di Markdown agar dapat dipelihara bersama kode; versi
 
 ## Ringkasan sistem
 
-Backend berbentuk modular monolith Spring Boot 4.1.2 / Java 25. Satu image menjalankan proses API dan proses worker
+Backend berbentuk modular monolith Spring Boot 4.1.4 / Java 25. Satu image menjalankan proses API dan proses worker
 terpisah. PostgreSQL 17 menyimpan akun, konten terversi, sesi, jawaban, hasil, metadata file dan job persisten.
 PDF berada di storage disk privat yang dibagi API/worker. Login menggunakan session cookie, baik melalui password
 maupun Google OAuth2/OIDC; mutasi memakai CSRF.

@@ -1,6 +1,6 @@
 # PastiSiap Backend
 
-Backend modular monolith berbasis Spring Boot 4.1.2 dan Java 25, mengikuti PRD PastiSiap v2.0. Kontrak API dan aturan domain yang menjadi acuan ada di [PRD PastiSiap](https://skorin-flow-lab.annualgnome.chatgpt.site/).
+Backend modular monolith berbasis Spring Boot 4.1.4 dan Java 25, mengikuti PRD PastiSiap v2.0. Kontrak API dan aturan domain yang menjadi acuan ada di [PRD PastiSiap](https://skorin-flow-lab.annualgnome.chatgpt.site/).
 
 Indeks seluruh dokumen tersedia di [docs/README.md](docs/README.md). Dokumentasi teknis utama tersedia di
 [dokumentasi backend](docs/backend/README.md): arsitektur/flowchart,
