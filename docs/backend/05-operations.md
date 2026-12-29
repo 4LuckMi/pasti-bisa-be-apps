@@ -96,6 +96,8 @@ scoring dan pemeriksaan expiry. Pemisahan antrean/kapasitas worker termasuk road
 | V46 | Template soal V3 UTBK SNBT, topik SNBT, dan penilaian Benar/Salah dari answer_key |
 | V47 | Publikasi sumber soal ke siswa oleh admin, terpisah dari persetujuan release |
 | V48 | Jumlah soal per sesi latihan untuk tiap subtes, diatur admin |
+| V49 | Template soal V3 Kedinasan SKD dan TKA SMA mapel wajib beserta topiknya; kategori Sekolah tampil sebagai TKA |
+| V50 | Jenis ujian, mapel, topik, dan template soal V3 untuk TKA SMP, TKA SD, TKA SMA Pilihan MIPA, dan TKA SMA Pilihan IPS |
 
 Migrasi berjalan otomatis saat startup aplikasi. File migration harus berada dalam JAR image terbaru.
 

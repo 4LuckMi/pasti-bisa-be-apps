@@ -148,7 +148,9 @@ class AdministrationIntegrationTests {
             "UTBK:SNBT:LBI","UTBK:SNBT:LBE","UTBK:SNBT:PM",
             "CPNS:SKD:TWK","CPNS:SKD:TIU","CPNS:SKD:TKP",
             "KEDINASAN:SKD:TWK","KEDINASAN:SKD:TIU","KEDINASAN:SKD:TKP","KEDINASAN:SKD:BING",
-            "SEKOLAH:SMA_XII:MATEMATIKA");
+            "SEKOLAH:TKA_SMA:BAHASA_INDONESIA","SEKOLAH:TKA_SMA:MATEMATIKA","SEKOLAH:TKA_SMA:BAHASA_INGGRIS",
+            "SEKOLAH:TKA_SMP:MATEMATIKA_SMP","SEKOLAH:TKA_SD:MATEMATIKA_SD","SEKOLAH:TKA_SMA_MIPA:FISIKA","SEKOLAH:TKA_SMA_IPS:EKONOMI")
+            .doesNotContain("SEKOLAH:SMA_XII:MATEMATIKA");
         assertThat(admin.send("GET","/api/v1/admin/blueprints?search=DEMO_TRYOUT",null,200).get("total").asLong()).isZero();
         assertThat(admin.send("GET","/api/v1/admin/scoring-policies?search=DEMO_BINARY",null,200).get("total").asLong()).isZero();
         // Demo IDs are stable, avoiding dependence on list order.

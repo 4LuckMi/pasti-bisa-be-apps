@@ -12,9 +12,8 @@ import java.util.stream.Collectors;
 import com.pasti_bisa.backend.modules.content.domain.ContentModels.Option;
 import com.pasti_bisa.backend.modules.content.domain.ContentModels.Question;
 
-/** Aturan isi soal UTBK SNBT pada template V3. Aturan yang sama tertulis sebagai rumus di file Excel-nya. */
+/** Aturan isi soal UTBK SNBT dan TKA pada template V3. Aturan yang sama tertulis sebagai rumus di file Excel-nya. */
 public final class SnbtContentRules {
-    public static final int MIN_MULTIPLE_OPTIONS = 4;
     public static final int MIN_STATEMENTS = 2;
     public static final int MAX_INTEGER_DIGITS = 12;
     public static final int MAX_DECIMAL_DIGITS = 6;
@@ -27,13 +26,13 @@ public final class SnbtContentRules {
 
     private SnbtContentRules() {}
 
-    public static List<String> errors(Question question, boolean hasTopic) {
+    public static List<String> errors(Question question, boolean hasTopic, OptionRules rules) {
         var errors = new LinkedHashSet<String>();
         if (!hasTopic) {
             errors.add("TOPIC_REQUIRED");
         }
         SkdContentRules.checkStem(question, errors);
-        checkOptions(question, errors);
+        checkOptions(question, rules, errors);
         boolean validKey = checkKey(question, errors);
         checkExplanation(question, validKey, errors);
         if (SkdContentRules.hasScanSymbol(question)) {
@@ -76,13 +75,13 @@ public final class SnbtContentRules {
         return NUMBER.matcher(value).matches() ? Optional.of(new BigDecimal(value.replace(',', '.'))) : Optional.empty();
     }
 
-    private static void checkOptions(Question question, Set<String> errors) {
+    private static void checkOptions(Question question, OptionRules rules, Set<String> errors) {
         var options = question.options();
         switch (question.answerType()) {
             case "TRUE_FALSE_MATRIX" -> require(options.size() >= MIN_STATEMENTS, "STATEMENTS_INCOMPLETE", errors);
             case "NUMERIC_SHORT_ANSWER" -> require(options.isEmpty(), "NUMERIC_OPTIONS_NOT_ALLOWED", errors);
-            case "SINGLE_CHOICE" -> require(options.size() == SkdContentRules.OPTION_COUNT, "OPTIONS_INCOMPLETE", errors);
-            default -> require(options.size() >= MIN_MULTIPLE_OPTIONS, "MULTIPLE_OPTIONS_INCOMPLETE", errors);
+            case "SINGLE_CHOICE" -> require(options.size() == rules.singleCount(), rules.singleError(), errors);
+            default -> require(options.size() >= rules.multipleMinimum(), rules.multipleError(), errors);
         }
         for (int index = 0; index < options.size(); index++) {
             require(options.get(index).code().equals(String.valueOf((char) ('A' + index))), "OPTIONS_GAP", errors);

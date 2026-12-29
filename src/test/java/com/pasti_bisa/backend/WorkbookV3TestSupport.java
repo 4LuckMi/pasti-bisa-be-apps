@@ -13,9 +13,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import javax.imageio.ImageIO;
 import org.apache.poi.ss.usermodel.Row.MissingCellPolicy;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -29,6 +32,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import com.pasti_bisa.backend.modules.content.application.WorkbookImportService;
+import com.pasti_bisa.backend.modules.exam.application.ExamService;
 import com.pasti_bisa.backend.modules.operations.application.JobQueue;
 import com.pasti_bisa.backend.shared.web.BusinessException;
 
@@ -44,12 +48,18 @@ abstract class WorkbookV3TestSupport {
     @Autowired JsonMapper json;
     @Autowired WorkbookImportService workbooks;
     @Autowired JobQueue jobs;
+    @Autowired ExamService exams;
 
     private final String category;
-    private final String examCode;
+    private String examCode;
 
     WorkbookV3TestSupport(String category, String examCode) {
         this.category = category;
+        this.examCode = examCode;
+    }
+
+    /** Untuk kelas test yang memeriksa beberapa jenis ujian. */
+    void useExam(String examCode) {
         this.examCode = examCode;
     }
 
@@ -193,6 +203,68 @@ abstract class WorkbookV3TestSupport {
                 jobs.failed(claim.get(), exception);
             }
         }
+    }
+
+    /** Mengirim paket ke admin, menyetujuinya, lalu menayangkannya ke siswa. */
+    void publish(Browser staff, JsonNode batch) throws Exception {
+        var release = staff.send("POST", "/staff/workbook-imports/" + batch.get("id").asString() + "/submit", Map.of("reason", REASON), 200);
+        var admin = new Browser().login("PLATFORM_ADMIN");
+        admin.send("POST", "/admin/question-set-releases/" + release.get("id").asString() + "/approve",
+                Map.of("expectedRevision", release.get("revision").asLong(), "reason", REASON), 200);
+        String source = release.get("questionSetId").asString();
+        long revision = jdbc.queryForObject("SELECT revision FROM question_set WHERE id=?", Long.class, UUID.fromString(source));
+        admin.send("PATCH", "/admin/question-sets/" + source + "/publication",
+                Map.of("published", true, "expectedRevision", revision, "reason", REASON), 200);
+    }
+
+    /** Mengerjakan latihan sebagai siswa baru, lalu mengembalikan nilainya. */
+    double practice(String topic, int count, Function<JsonNode, Map<String, Object>> answer) throws Exception {
+        var student = new Browser().login(null);
+        var attempt = student.send("POST", "/practice/attempts", Map.of("topicId", topic, "questionCount", count), 200, UUID.randomUUID().toString());
+        String path = "/users/current/attempts/" + attempt.get("attemptId").asString();
+        for (int position = 1; position <= count; position++) {
+            var question = student.send("GET", path + "/questions/" + position, null, 200);
+            var body = new HashMap<String, Object>(Map.of("expectedRevision", question.get("revision").asInt(), "flagged", false));
+            body.putAll(answer.apply(question));
+            student.send("PUT", path + "/answers/" + position, body, 200);
+        }
+        student.send("POST", path + "/finalize", Map.of(), 200);
+        for (var claim = jobs.claim(); claim.isPresent(); claim = jobs.claim()) {
+            exams.score(UUID.fromString(claim.get().payload().get("attemptId").asString()));
+            jobs.succeeded(claim.get());
+        }
+        return student.send("GET", path + "/result", null, 200).get("totalScore").asDouble();
+    }
+
+    static List<String> optionIds(JsonNode question, String... codes) {
+        var ids = new ArrayList<String>();
+        question.get("options").forEach(option -> {
+            if (List.of(codes).contains(option.get("code").asString())) {
+                ids.add(option.get("id").asString());
+            }
+        });
+        return ids;
+    }
+
+    /** Nomor sudah terisi di template, jadi kolom No dan Cek Otomatis dibiarkan. */
+    static void choice(Workbook workbook, String sheet, int row, String topic, String passage, String stem) {
+        put(workbook, sheet, row, null, null, topic, passage, stem, null, "Pilihan satu", "Pilihan dua", "Pilihan tiga", "Pilihan empat", "Pilihan lima",
+                "D", "Jawaban: D. Pembahasan ini menjelaskan alasan jawabannya.", null, "Sedang");
+    }
+
+    static void scored(Workbook workbook, int row, String stem) {
+        put(workbook, "TKP", row, null, null, "Pelayanan Publik", stem, null, "Sikap satu", "Sikap dua", "Sikap tiga", "Sikap empat", "Sikap lima",
+                "1", "2", "3", "4", "5", "Jawaban: E. Sikap kelima paling menunjukkan tanggung jawab.", "Mudah");
+    }
+
+    /** Baris sheet dengan Tipe Soal: No, Cek, Topik, Tipe, Bacaan, Soal, Gambar, A sampai E, Kunci, Pembahasan, Gambar, Kesulitan. */
+    static void typedQuestion(Workbook workbook, String sheet, int row, String topic, String type, String stem, List<String> options, String key) {
+        var values = new ArrayList<String>(Arrays.asList(null, null, topic, type, null, stem, null));
+        for (int index = 0; index < 5; index++) {
+            values.add(index < options.size() ? options.get(index) : null);
+        }
+        values.addAll(Arrays.asList(key, "Jawaban: " + key + ". Penjelasan ini cukup panjang untuk dibaca siswa.", null, "Sedang"));
+        put(workbook, sheet, row, values.toArray(String[]::new));
     }
 
     static List<String> codes(JsonNode candidate) {

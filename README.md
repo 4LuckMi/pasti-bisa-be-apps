@@ -338,9 +338,22 @@ Gambar disimpan di storage/assets dan direferensikan oleh ID, bukan base64 di da
 Contoh asli pengguna diuji terpisah: 160 baris, 52 penempatan gambar dan 23 file gambar unik. 94 baris memakai format kunci multi-jawaban/benar-salah yang belum didukung; 44 di antaranya juga belum mempunyai opsi terstruktur. Baris tersebut ditahan untuk review, tidak otomatis dipublish.
 
 
-### Template V3 CPNS SKD dan UTBK SNBT
+### Template V3
 
-Template terbaru untuk CPNS SKD (sejak V44) dan UTBK SNBT (sejak V46) berisi PETUNJUK, INFO_PAKET, CONTOH, BACAAN, dan sheet soal. CPNS memakai TWK, TIU, TKP dengan 300 soal per sheet. SNBT memakai PU, PPU, PBM, PK, LBI, LBE, PM dengan 200 soal per sheet. Kolom **Cek Otomatis** menandai kesalahan sebelum file diunggah, dan server memeriksa ulang semuanya.
+Template V3 berisi PETUNJUK, INFO_PAKET, CONTOH, BACAAN, dan sheet soal. Kolom **Cek Otomatis** menandai kesalahan sebelum file diunggah, dan server memeriksa ulang semuanya.
+
+| Jenis ujian | Sejak | Sheet soal | Soal per sheet |
+| --- | --- | --- | --- |
+| CPNS SKD | V44 | TWK, TIU, TKP | 300 |
+| UTBK SNBT | V46 | PU, PPU, PBM, PK, LBI, LBE, PM | 200 |
+| Kedinasan SKD | V49 | TWK, TIU, TKP | 300 |
+| TKA SMA mapel wajib | V49 | BAHASA_INDONESIA, MATEMATIKA, BAHASA_INGGRIS | 200 |
+| TKA SMA Pilihan MIPA | V50 | MATEMATIKA_LANJUT, FISIKA, KIMIA, BIOLOGI | 200 |
+| TKA SMA Pilihan IPS | V50 | EKONOMI, GEOGRAFI, SOSIOLOGI, SEJARAH, ANTROPOLOGI, PPKN | 200 |
+| TKA SMP | V50 | BAHASA_INDONESIA_SMP, MATEMATIKA_SMP | 200 |
+| TKA SD | V50 | BAHASA_INDONESIA_SD, MATEMATIKA_SD | 200 |
+
+Sheet yang belum ada soalnya boleh kosong. Sheet baru harus didaftarkan di `WorkbookSheetKind`, karena bentuk sheet menentukan kolom dan aturan isinya.
 
 1. Petugas mengunduh template, mengisi soal, lalu mengunggahnya.
 2. Jika ada baris ditolak, `GET /api/v1/staff/workbook-imports/{id}/correction-file` memberi Excel dengan sel merah dan kolom **Catatan Sistem**.
@@ -349,16 +362,25 @@ Template terbaru untuk CPNS SKD (sejak V44) dan UTBK SNBT (sejak V46) berisi PET
 
 Nomor yang sama pada paket yang sama dianggap revisi soal lama. Pilihan jawaban tidak diacak karena pembahasan menyebut hurufnya. File V2 tetap diterima selama template V2 yang dipilih.
 
-Di SNBT, kolom **Tipe Soal** menentukan cara menulis kunci:
+Di SNBT dan TKA, kolom **Tipe Soal** menentukan cara menulis kunci:
 
 | Tipe Soal | Isi kolom Pilihan | Contoh kunci |
 | --- | --- | --- |
 | Pilihan Ganda | A sampai E | `D` |
 | Pilihan Ganda Kompleks | 4 atau 5 pilihan | `A,C` |
 | Benar/Salah | 2 sampai 5 pernyataan | `Benar,Salah,Benar` |
-| Isian Angka | kosong | `37,5` |
+| Isian Angka (hanya SNBT) | kosong | `37,5` |
+
+TKA SMP dan TKA SD memakai jumlah pilihan yang berbeda (`OptionRules`):
+
+| Tipe Soal | SMP | SD |
+| --- | --- | --- |
+| Pilihan Ganda | tepat 4 (A sampai D) | tepat 4 (A sampai D) |
+| Pilihan Ganda Kompleks | 4 atau 5 | 3 sampai 5 |
 
 Angka memakai koma desimal. Titik ditolak karena bisa berarti ribuan. Semua tipe dinilai benar hanya jika seluruh jawabannya tepat.
+
+Topik dan bentuk soal TKA mengikuti kerangka asesmen Pusmendik untuk [SMA](https://pusmendik.kemendikdasmen.go.id/tka/kerangka/sma/), [SMP](https://pusmendik.kemendikdasmen.go.id/tka/kerangka/smp/), dan [SD](https://pusmendik.kemendikdasmen.go.id/tka/kerangka/sd/). Jumlah pilihan diambil dari contoh soalnya. Mapel pilihan bahasa dan SMK belum punya template. Soal kategori dengan label lain, seperti Tepat/Tidak Tepat, ditulis ulang sebagai Benar/Salah.
 
 ### Standar SNBT tujuh sheet
 

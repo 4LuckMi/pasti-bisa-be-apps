@@ -10,7 +10,7 @@ pada seluruh skenario produksi, seluruh format PDF atau seluruh provider ekstern
 | Area | Implementasi | Bukti/acuan |
 |---|---|---|
 | Runtime | Java 25, Spring Boot, PostgreSQL, Docker API/worker | Dockerfile, compose.yaml |
-| Migrasi | Flyway V1–V48, 79 tabel dan view pool; FK scope sumber/sheet/master serta snapshot immutable | Migration dan metadata dictionary |
+| Migrasi | Flyway V1–V50, 79 tabel dan view pool; FK scope sumber/sheet/master serta snapshot immutable | Migration dan metadata dictionary |
 | Identity password | Register/login, BCrypt, session, logout, profil | IdentityController dan service/repository |
 | Google SSO | OIDC provider, email verified, provisioning/linking | PastiSiapOidcUserService, OAuthAccountProvisioningService |
 | Tipe dan role | SISWA default, CUSTOMER/QUESTION_STAFF/PLATFORM_ADMIN | V4, user_role dan method security |
