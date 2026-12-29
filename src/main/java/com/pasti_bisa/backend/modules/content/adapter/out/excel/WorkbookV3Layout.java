@@ -75,8 +75,15 @@ final class WorkbookV3Layout {
         return switch (WorkbookSheetKind.of(sheetName)) {
             case SCORED -> SCORED_COLUMNS;
             case SINGLE_KEY -> CHOICE_COLUMNS;
-            case MIXED -> MIXED_COLUMNS;
+            case MIXED, TKA, TKA_SMP, TKA_SD -> MIXED_COLUMNS;
         };
+    }
+
+    /** Tipe soal yang boleh dipilih di sheet ini, dari nama di Excel ke kode sistem. */
+    static Map<String, String> questionTypes(WorkbookSheetKind kind) {
+        var types = new LinkedHashMap<>(QUESTION_TYPES);
+        types.values().removeIf(type -> !kind.accepts(type));
+        return types;
     }
 
     static List<String> expand(String columnGroup) {

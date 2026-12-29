@@ -6,7 +6,6 @@ import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.UUID;
-import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 
@@ -15,17 +14,6 @@ class SkdTemplateV3IntegrationTests extends WorkbookV3TestSupport {
 
     SkdTemplateV3IntegrationTests() {
         super("CPNS", "SKD");
-    }
-
-    /** Nomor sudah terisi di template, jadi kolom No dan Cek Otomatis dibiarkan. */
-    private static void choice(Workbook workbook, String sheet, int row, String topic, String passage, String stem) {
-        put(workbook, sheet, row, null, null, topic, passage, stem, null, "Pilihan satu", "Pilihan dua", "Pilihan tiga", "Pilihan empat", "Pilihan lima",
-                "D", "Jawaban: D. Pembahasan ini menjelaskan alasan jawabannya.", null, "Sedang");
-    }
-
-    private static void scored(Workbook workbook, int row, String stem) {
-        put(workbook, "TKP", row, null, null, "Pelayanan Publik", stem, null, "Sikap satu", "Sikap dua", "Sikap tiga", "Sikap empat", "Sikap lima",
-                "1", "2", "3", "4", "5", "Jawaban: E. Sikap kelima paling menunjukkan tanggung jawab.", "Mudah");
     }
 
     @Test

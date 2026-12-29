@@ -24,6 +24,7 @@ import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import com.pasti_bisa.backend.modules.content.application.WorkbookParser.TemplateWorkbookV2;
 import com.pasti_bisa.backend.modules.content.application.WorkbookV3Format;
+import com.pasti_bisa.backend.modules.content.domain.OptionRules;
 import com.pasti_bisa.backend.modules.content.domain.SkdContentRules;
 import com.pasti_bisa.backend.modules.content.domain.SnbtContentRules;
 import com.pasti_bisa.backend.modules.content.domain.WorkbookIssueCatalog;
@@ -32,7 +33,7 @@ import com.pasti_bisa.backend.modules.content.domain.WorkbookSheetKind;
 /** Menyusun file template V3. Rumus Cek Otomatis mengikuti aturan di {@link SkdContentRules} dan {@link SnbtContentRules}. */
 final class WorkbookV3Writer {
     private static final int LAST_QUESTION_ROW = 301;
-    /** SNBT punya tujuh sheet. Lebih dari ini, template kosongnya sudah melewati batas 2.000 baris per file. */
+    /** Untuk sheet dengan Tipe Soal. SNBT punya tujuh sheet: lebih dari ini, template kosongnya sudah melewati batas 2.000 baris per file. */
     private static final int LAST_MIXED_QUESTION_ROW = 201;
     private static final int LAST_PASSAGE_ROW = 101;
     private static final String NAVY = "1F4E79";
@@ -108,8 +109,8 @@ final class WorkbookV3Writer {
                     .map(topic -> topic.name())
                     .toList());
         }
-        if (mixed()) {
-            lists.put(TYPE, QUESTION_TYPES.keySet());
+        if (choosesType()) {
+            lists.put(TYPE, questionTypes(firstKind()).keySet());
         } else {
             lists.put(KEY, LETTERS);
             lists.put("Skor", List.of("1", "2", "3", "4", "5"));
@@ -171,7 +172,7 @@ final class WorkbookV3Writer {
             LETTERS.forEach(letter -> pick(sheet, columns.indexOf(SCORE + letter), choiceRanges.get("Skor"), "Pilih skor 1 sampai 5."));
         } else {
             pick(sheet, columns.indexOf(PASSAGE), PASSAGES + "!$A$2:$A$" + LAST_PASSAGE_ROW, "Tulis dulu bacaannya di sheet BACAAN.");
-            if (kind == WorkbookSheetKind.MIXED) {
+            if (kind.choosesType()) {
                 pick(sheet, columns.indexOf(TYPE), choiceRanges.get(TYPE), "Pilih tipe soal dari daftar.");
                 sheet.setColumnWidth(columns.indexOf(KEY), 24 * 256);
             } else {
@@ -180,13 +181,18 @@ final class WorkbookV3Writer {
         }
     }
 
-    private boolean mixed() {
-        return definition.sheets().stream().anyMatch(target -> WorkbookSheetKind.of(target.name()) == WorkbookSheetKind.MIXED);
+    private WorkbookSheetKind firstKind() {
+        return WorkbookSheetKind.of(definition.sheets().getFirst().name());
+    }
+
+    /** Satu template tidak mencampur sheet yang memakai Tipe Soal dengan yang tidak. */
+    private boolean choosesType() {
+        return firstKind().choosesType();
     }
 
     private String checkFormula(List<String> columns, WorkbookSheetKind kind, String topics) {
         boolean scored = kind == WorkbookSheetKind.SCORED;
-        boolean mixed = kind == WorkbookSheetKind.MIXED;
+        boolean mixed = kind.choosesType();
         String number = at(columns, NUMBER);
         String topic = at(columns, TOPIC);
         String stem = at(columns, STEM);
@@ -218,7 +224,7 @@ final class WorkbookV3Writer {
             rules.add(new Rule("AND(" + passage + "=\"\",LEN(" + stem + ")<" + SkdContentRules.INLINE_PASSAGE_LENGTH + "," + mentioned + ")", "PASSAGE_REQUIRED"));
         }
         if (mixed) {
-            addOptionCountRules(rules, columns);
+            addOptionCountRules(rules, columns, kind.optionRules());
         } else {
             rules.add(new Rule("SUMPRODUCT(--(LEN(TRIM(" + options + "))=0))>0", "OPTIONS_INCOMPLETE"));
         }
@@ -264,11 +270,11 @@ final class WorkbookV3Writer {
         return "IF(COUNTA(" + span(columns, TOPIC, DIFFICULTY) + ")=0,\"\"," + result + ")";
     }
 
-    private static void addOptionCountRules(List<Rule> rules, List<String> columns) {
+    private static void addOptionCountRules(List<Rule> rules, List<String> columns, OptionRules options) {
         String type = at(columns, TYPE);
         String filled = filledOptions(columns);
-        rules.add(new Rule("AND(" + type + "=\"" + SINGLE + "\"," + filled + "<>" + SkdContentRules.OPTION_COUNT + ")", "OPTIONS_INCOMPLETE"));
-        rules.add(new Rule("AND(" + type + "=\"" + MULTIPLE + "\"," + filled + "<" + SnbtContentRules.MIN_MULTIPLE_OPTIONS + ")", "MULTIPLE_OPTIONS_INCOMPLETE"));
+        rules.add(new Rule("AND(" + type + "=\"" + SINGLE + "\"," + filled + "<>" + options.singleCount() + ")", options.singleError()));
+        rules.add(new Rule("AND(" + type + "=\"" + MULTIPLE + "\"," + filled + "<" + options.multipleMinimum() + ")", options.multipleError()));
         rules.add(new Rule("AND(" + type + "=\"" + STATEMENTS + "\"," + filled + "<" + SnbtContentRules.MIN_STATEMENTS + ")", "STATEMENTS_INCOMPLETE"));
         rules.add(new Rule("AND(" + type + "=\"" + NUMERIC + "\"," + filled + ">0)", "NUMERIC_OPTIONS_NOT_ALLOWED"));
         rules.add(new Rule("SUMPRODUCT((LEN(TRIM(" + span(columns, OPTION + "A", OPTION + "D") + "))=0)*(LEN(TRIM("
@@ -283,7 +289,7 @@ final class WorkbookV3Writer {
         rules.add(new Rule("AND(" + type + "=\"" + SINGLE + "\",OR(LEN(" + key + ")<>1," + letters + "<>1))", "INVALID_ANSWER_KEY"));
         rules.add(new Rule("AND(" + type + "=\"" + MULTIPLE + "\",OR(" + letters + "<2,LEN(" + key + ")<>2*" + letters
                 + "-1,SUMPRODUCT(--(MID(" + key + ",{2,4,6,8},1)=\",\"))<>" + letters + "-1))", "MULTIPLE_KEY_INVALID"));
-        rules.add(new Rule("AND(" + type + "=\"" + MULTIPLE + "\",SUMPRODUCT(" + found + "*(LEN(TRIM("
+        rules.add(new Rule("AND(OR(" + type + "=\"" + SINGLE + "\"," + type + "=\"" + MULTIPLE + "\"),SUMPRODUCT(" + found + "*(LEN(TRIM("
                 + span(columns, OPTION + "A", OPTION + "E") + "))=0))>0)", "KEY_OPTION_EMPTY"));
         rules.add(new Rule("AND(" + type + "=\"" + STATEMENTS + "\",SUBSTITUTE(SUBSTITUTE(" + key + ",\"BENAR\",1),\"SALAH\",1)<>LEFT(\"1,1,1,1,1\",MAX(0,2*"
                 + filledOptions(columns) + "-1)))", "MATRIX_KEY_INVALID"));
@@ -402,14 +408,8 @@ final class WorkbookV3Writer {
                 "- Tulis pangkat dengan karakter seperti x\u00B2 atau x^2. Format superscript Excel tidak ikut terbaca.",
                 "- Nomor yang sama pada paket yang sama dianggap revisi soal lama. Untuk soal baru, lanjutkan nomornya.",
                 "- Jangan mengubah nama sheet atau judul kolom, dan jangan menggabungkan sel. Setiap subtes menampung " + (lastRow(WorkbookV3Layout.columns(definition.sheets().getFirst().name())) - 1) + " soal per file."));
-        lines.addAll(lines.indexOf("# Aturan penting"), mixed()
-                ? List.of("# Tipe soal dan cara menulis kunci",
-                        "- Pilihan Ganda: isi pilihan A sampai E. Kunci satu huruf, contoh: D",
-                        "- Pilihan Ganda Kompleks: isi 4 atau 5 pilihan. Kunci dua huruf atau lebih, dipisah koma tanpa spasi, contoh: A,C",
-                        "- Benar/Salah: tulis 2 sampai 5 pernyataan mulai dari kolom Pilihan A. Kunci ditulis berurutan, contoh: Benar,Salah,Benar",
-                        "- Isian Angka: kosongkan semua pilihan. Kunci berupa angka dengan koma desimal, contoh: 7 atau 37,5",
-                        "- Jawaban di awal pembahasan ditulis sama persis dengan kunci, contoh: \"Jawaban: A,C. Teks menyebut ...\"",
-                        "")
+        lines.addAll(lines.indexOf("# Aturan penting"), choosesType()
+                ? typeGuide()
                 : List.of("# Khusus TKP",
                         "- TKP tidak memakai kunci. Isi skor 1 sampai 5, masing-masing sekali. X pada pembahasan adalah pilihan dengan skor 5.",
                         ""));
@@ -421,9 +421,24 @@ final class WorkbookV3Writer {
         sheet.setDisplayGridlines(false);
     }
 
+    private List<String> typeGuide() {
+        var options = firstKind().optionRules();
+        String single = options.singleCount() == LETTERS.size() ? "A sampai E" : "A sampai D, kosongkan Pilihan E";
+        String multiple = options.multipleMinimum() == 3 ? "3 sampai 5" : "4 atau 5";
+        return List.of("# Tipe soal dan cara menulis kunci",
+                "- Pilihan Ganda: isi pilihan " + single + ". Kunci satu huruf, contoh: D",
+                "- Pilihan Ganda Kompleks: isi " + multiple + " pilihan. Kunci dua huruf atau lebih, dipisah koma tanpa spasi, contoh: A,C",
+                "- Benar/Salah: tulis 2 sampai 5 pernyataan mulai dari kolom Pilihan A. Kunci ditulis berurutan, contoh: Benar,Salah,Benar",
+                firstKind().isTka()
+                        ? "- Soal kategori dengan label lain, seperti Tepat/Tidak Tepat, ditulis ulang sebagai pernyataan Benar/Salah."
+                        : "- Isian Angka: kosongkan semua pilihan. Kunci berupa angka dengan koma desimal, contoh: 7 atau 37,5",
+                "- Jawaban di awal pembahasan ditulis sama persis dengan kunci, contoh: \"Jawaban: A,C. Teks menyebut ...\"",
+                "");
+    }
+
     private void writeExamples(XSSFSheet sheet) {
         cell(sheet, 0, 0, "Contoh pengisian. Sheet ini tidak dibaca sistem.", headingStyle);
-        if (mixed()) {
+        if (choosesType()) {
             writeMixedExamples(sheet);
             return;
         }
@@ -449,23 +464,10 @@ final class WorkbookV3Writer {
 
     private void writeMixedExamples(XSSFSheet sheet) {
         header(sheet, 2, MIXED_COLUMNS);
-        example(sheet, 3, List.of("1", "OK", "Penalaran Deduktif", SINGLE, "",
-                "Semua peserta seminar memperoleh sertifikat. Sebagian mahasiswa adalah peserta seminar. Simpulan yang pasti benar adalah ....", "",
-                "Semua mahasiswa memperoleh sertifikat.", "Sebagian mahasiswa memperoleh sertifikat.", "Semua penerima sertifikat adalah mahasiswa.",
-                "Tidak ada mahasiswa yang memperoleh sertifikat.", "Semua peserta seminar adalah mahasiswa.", "B",
-                "Jawaban: B. Mahasiswa yang menjadi peserta seminar pasti memperoleh sertifikat.", "", "Sedang"));
-        example(sheet, 4, List.of("2", "OK", "Isi Bacaan", MULTIPLE, "BC-01",
-                "Pernyataan yang sesuai dengan teks tersebut adalah .... (Jawaban benar lebih dari satu.)", "",
-                "Taman saku berada di sela permukiman padat.", "Taman saku memerlukan lahan yang sangat luas.", "Taman saku membantu menyerap air hujan.",
-                "Taman saku menggantikan semua taman kota.", "", "A,C",
-                "Jawaban: A,C. Teks menyebut taman saku berada di sela permukiman padat dan membantu menyerap air hujan.", "", "Sedang"));
-        example(sheet, 5, List.of("3", "OK", "Penalaran Kuantitatif", STATEMENTS, "",
-                "Sebuah toko menjual 40 buku pada Senin, 50 buku pada Selasa, dan 35 buku pada Rabu. Tentukan Benar atau Salah untuk setiap pernyataan.", "",
-                "Penjualan tertinggi terjadi pada Selasa.", "Penjualan Rabu lebih tinggi daripada Senin.", "Total penjualan tiga hari adalah 125 buku.", "", "",
-                "Benar,Salah,Benar", "Jawaban: Benar,Salah,Benar. Penjualan Selasa 50 buku, Rabu lebih rendah daripada Senin, dan totalnya 125 buku.", "", "Mudah"));
-        example(sheet, 6, List.of("4", "OK", "Bilangan", NUMERIC, "",
-                "Sebuah mobil menempuh jarak 150 km dalam 4 jam dengan kecepatan tetap. Kecepatan mobil itu adalah ... km/jam.", "",
-                "", "", "", "", "", "37,5", "Jawaban: 37,5. Kecepatan = jarak : waktu = 150 : 4 = 37,5 km/jam.", "", "Mudah"));
+        int row = 3;
+        for (var values : WorkbookV3Examples.of(definition.sheets().getFirst().name())) {
+            example(sheet, row++, values);
+        }
         sheet.setColumnWidth(0, 8 * 256);
         sheet.setColumnWidth(MIXED_COLUMNS.indexOf(KEY), 24 * 256);
     }
