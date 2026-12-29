@@ -353,10 +353,10 @@ final class WorkbookV3Reader {
 
     private static Answer answer(RowText content, List<QuestionImage> images, WorkbookSheetKind kind, Set<String> errors) {
         String key = content.get(KEY);
-        if (kind != WorkbookSheetKind.MIXED) {
+        if (!kind.choosesType()) {
             return new Answer("SINGLE_CHOICE", Set.of(key.toUpperCase(Locale.ROOT)), null);
         }
-        String type = fromLabel(QUESTION_TYPES, content.get(TYPE));
+        String type = fromLabel(questionTypes(kind), content.get(TYPE));
         if (type.isEmpty()) {
             errors.add("QUESTION_TYPE_REQUIRED");
             type = "SINGLE_CHOICE";

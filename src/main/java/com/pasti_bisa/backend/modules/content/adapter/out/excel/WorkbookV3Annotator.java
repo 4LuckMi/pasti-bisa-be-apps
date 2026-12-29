@@ -30,7 +30,8 @@ final class WorkbookV3Annotator {
     private static final XSSFColor INPUT_FILL = new XSSFColor(new byte[] {(byte) 0xFF, (byte) 0xFA, (byte) 0xE1});
     private static final Set<String> CELL_CODES = Set.of("FORMULA_NOT_ALLOWED", "CELL_ERROR", "DATE_CELL", "SUPERSCRIPT_UNSUPPORTED");
     /** Untuk masalah ini cukup sel yang masih kosong yang ditandai. */
-    private static final Set<String> EMPTY_CELL_CODES = Set.of("OPTIONS_INCOMPLETE", "MULTIPLE_OPTIONS_INCOMPLETE", "STATEMENTS_INCOMPLETE", "OPTIONS_GAP");
+    private static final Set<String> EMPTY_CELL_CODES = Set.of("OPTIONS_INCOMPLETE", "MULTIPLE_OPTIONS_INCOMPLETE",
+            "THREE_OPTIONS_REQUIRED", "STATEMENTS_INCOMPLETE", "OPTIONS_GAP");
     private static final int NOTE_WIDTH = 60 * 256;
 
     private final XSSFWorkbook workbook;

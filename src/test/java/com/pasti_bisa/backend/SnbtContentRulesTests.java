@@ -12,6 +12,7 @@ import tools.jackson.databind.json.JsonMapper;
 import com.pasti_bisa.backend.modules.content.application.dto.ContentDtos.OptionDraft;
 import com.pasti_bisa.backend.modules.content.application.dto.ContentDtos.QuestionContent;
 import com.pasti_bisa.backend.modules.content.domain.AnswerKeyParser;
+import com.pasti_bisa.backend.modules.content.domain.OptionRules;
 import com.pasti_bisa.backend.modules.content.domain.SnbtContentRules;
 
 class SnbtContentRulesTests {
@@ -30,7 +31,7 @@ class SnbtContentRulesTests {
     }
 
     private static List<String> errors(String type, List<OptionDraft> options, String payload, String explanation) {
-        return SnbtContentRules.errors(new QuestionContent(STEM, options, explanation, false, List.of(), type, json(payload)).toDomain(), true);
+        return SnbtContentRules.errors(new QuestionContent(STEM, options, explanation, false, List.of(), type, json(payload)).toDomain(), true, OptionRules.STANDARD);
     }
 
     private static JsonNode json(String value) {

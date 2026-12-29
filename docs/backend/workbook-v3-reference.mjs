@@ -1,4 +1,4 @@
-// Template V3 (CPNS SKD dan UTBK SNBT): file perbaikan dan pengiriman paket ke admin.
+// Template V3 (CPNS, Kedinasan, SNBT, dan TKA): file perbaikan dan pengiriman paket ke admin.
 export function extendWorkbookV3Reference({schemas, examples: e, add, existing}) {
   const id = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
   const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

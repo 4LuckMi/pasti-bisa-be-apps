@@ -34,6 +34,8 @@ public final class WorkbookIssueCatalog {
             issue("INVALID_ANSWER_KEY", "Kunci harus satu huruf: A, B, C, D, atau E", "Kunci"),
             issue("QUESTION_TYPE_REQUIRED", "Tipe Soal belum dipilih dari daftar", "Tipe Soal"),
             issue("MULTIPLE_OPTIONS_INCOMPLETE", "Pilihan Ganda Kompleks butuh 4 atau 5 pilihan", "Pilihan"),
+            issue("FOUR_OPTIONS_REQUIRED", "Pilihan Ganda SD dan SMP memakai tepat 4 pilihan, A sampai D", "Pilihan"),
+            issue("THREE_OPTIONS_REQUIRED", "Pilihan Ganda Kompleks SD butuh 3 sampai 5 pilihan", "Pilihan"),
             issue("STATEMENTS_INCOMPLETE", "Benar/Salah butuh 2 sampai 5 pernyataan di kolom Pilihan", "Pilihan"),
             issue("NUMERIC_OPTIONS_NOT_ALLOWED", "Isian Angka tidak memakai pilihan, kosongkan kolomnya", "Pilihan"),
             issue("OPTIONS_GAP", "Pilihan harus diisi berurutan mulai dari A", "Pilihan"),
