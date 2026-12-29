@@ -2,7 +2,7 @@ package com.pasti_bisa.backend.modules.exam.adapter.in.web;
 
 import java.io.IOException;
 import java.util.UUID;
-import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -35,7 +35,7 @@ public class AttemptQuestionController {
     }
 
     @GetMapping("/{position}/assets/{assetId}")
-    public ResponseEntity<FileSystemResource> readAsset(@PathVariable UUID attemptId, @PathVariable int position,
+    public ResponseEntity<InputStreamResource> readAsset(@PathVariable UUID attemptId, @PathVariable int position,
             @PathVariable UUID assetId, Authentication auth) throws IOException {
         var file = assets.find(new QuestionQuery(attemptId, position, auth.getName()), assetId);
         if (file.isEmpty())
@@ -44,7 +44,7 @@ public class AttemptQuestionController {
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(asset.mimeType()))
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.inline().filename(asset.path().getFileName().toString()).build().toString())
-                .body(new FileSystemResource(asset.path()));
+                        ContentDisposition.inline().filename(asset.fileName()).build().toString())
+                .body(new InputStreamResource(asset.stream()));
     }
 }

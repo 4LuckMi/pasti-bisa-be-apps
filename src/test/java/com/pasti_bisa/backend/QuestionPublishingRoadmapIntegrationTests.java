@@ -78,9 +78,9 @@ class QuestionPublishingRoadmapIntegrationTests {
         assertThat(set.forms()).allMatch(form->form.compositionSignature().equals(set.compositionSignature()));
 
         Instant now=Instant.now();
-        var weekly=leaderboards.createWeekly(new CreateWeeklyChallengeRequest("WEEKLY_"+compact(),"Weekly balanced challenge",set.id(),
-                now.minusSeconds(60),now.plusSeconds(3600),now.minusSeconds(30),now.plusSeconds(7200),now.plusSeconds(10800)));
-        leaderboards.open(weekly.cohortId());
+        var weekly=leaderboards.createWeekly(adminEmail,new CreateWeeklyChallengeRequest("WEEKLY_"+compact(),"Weekly balanced challenge",set.id(),
+                now.minusSeconds(60),now.plusSeconds(3600),now.minusSeconds(30),now.plusSeconds(7200),now.plusSeconds(10800)),"roadmap-test");
+        leaderboards.open(adminEmail,weekly.cohortId(),"roadmap-test");
         String first=createActor("CUSTOMER"),second=createActor("CUSTOMER");
         leaderboards.register(first,weekly.cohortId());leaderboards.register(second,weekly.cohortId());
         var firstAttempt=leaderboards.start(first,weekly.cohortId(),"weekly-first-"+compact());
@@ -94,9 +94,9 @@ class QuestionPublishingRoadmapIntegrationTests {
         var fixed=formSets.generate(staffEmail,blueprint,version,
                 new GenerateFormSetRequest("FIXED_FORM",1,"official-"+UUID.randomUUID(),"Official form verification"));
         UUID form=fixed.forms().getFirst().id();
-        var official=leaderboards.create(new CreateEventRequest("OFFICIAL_"+compact(),"Official leaderboard",form,DemoDataSeeder.id("policy"),
-                now.minusSeconds(60),now.plusSeconds(3600),now.minusSeconds(30),now.plusSeconds(7200),now.plusSeconds(10800)));
-        leaderboards.open(official.cohortId());
+        var official=leaderboards.create(adminEmail,new CreateEventRequest("OFFICIAL_"+compact(),"Official leaderboard",form,DemoDataSeeder.id("policy"),
+                now.minusSeconds(60),now.plusSeconds(3600),now.minusSeconds(30),now.plusSeconds(7200),now.plusSeconds(10800)),"roadmap-test");
+        leaderboards.open(adminEmail,official.cohortId(),"roadmap-test");
         String officialOne=createActor("CUSTOMER"),officialTwo=createActor("CUSTOMER");
         leaderboards.register(officialOne,official.cohortId());leaderboards.register(officialTwo,official.cohortId());
         var officialAttemptOne=leaderboards.start(officialOne,official.cohortId(),"official-one-"+compact());

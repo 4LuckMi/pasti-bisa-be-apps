@@ -25,10 +25,6 @@ public class IdentityService {
 		return users.createCustomer(normalizedEmail, canonicalEmail, displayName.trim(), passwordEncoder.encode(password));
 	}
 
-	public boolean passwordMatches(String rawPassword, String passwordHash) {
-		return passwordEncoder.matches(rawPassword, passwordHash);
-	}
-
 	@Transactional(readOnly = true)
 	public CustomerAccount getProfile(String email) {
 		return users.findByCanonicalEmail(email.toLowerCase(Locale.ROOT))

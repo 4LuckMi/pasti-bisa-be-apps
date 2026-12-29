@@ -131,6 +131,56 @@
         }
       }
     },
+    "/api/v1/initial-assessments/attempts/{id}/answers/{position}": {
+      "put": {
+        "tags": [
+          "initial-assessment-controller"
+        ],
+        "operationId": "answer_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "position",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users/{id}/roles": {
       "put": {
         "tags": [
@@ -165,6 +215,85 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminUserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/visitor-events": {
+      "post": {
+        "tags": [
+          "analytics-controller"
+        ],
+        "operationId": "ingest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VisitorEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitorEventAccepted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/current/attempts/{id}/integrity-events": {
+      "post": {
+        "tags": [
+          "exam-controller"
+        ],
+        "operationId": "integrityEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrityEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrityEventResponse"
                 }
               }
             }
@@ -347,6 +476,47 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/UploadHistoryItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/workbook-imports/{id}/submit": {
+      "post": {
+        "tags": [
+          "workbook-import-controller"
+        ],
+        "operationId": "submit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MutationReason"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseSummary"
                 }
               }
             }
@@ -783,6 +953,56 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishOptions"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffQuestionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/questions/{id}/publish-reviewed": {
+      "post": {
+        "tags": [
+          "staff-revision-controller"
+        ],
+        "operationId": "publishReviewed",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishReviewedRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -817,6 +1037,46 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/staff/questions/bulk-publish": {
+      "post": {
+        "tags": [
+          "staff-revision-controller"
+        ],
+        "operationId": "bulkPublish",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkPublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkPublishResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -940,6 +1200,197 @@
         }
       }
     },
+    "/api/v1/staff/question-sets/{questionSetId}/releases": {
+      "get": {
+        "tags": [
+          "question-set-release-controller"
+        ],
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "name": "questionSetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "DRAFT|SUBMITTED|APPROVED|REJECTED|SUPERSEDED"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseReleaseSummary"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "question-set-release-controller"
+        ],
+        "operationId": "create_2",
+        "parameters": [
+          {
+            "name": "questionSetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReleaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}/submit": {
+      "post": {
+        "tags": [
+          "question-set-release-controller"
+        ],
+        "operationId": "submit_1",
+        "parameters": [
+          {
+            "name": "questionSetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "releaseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/question-sets/{questionSetId}/releases/preview": {
+      "post": {
+        "tags": [
+          "question-set-release-controller"
+        ],
+        "operationId": "preview",
+        "parameters": [
+          {
+            "name": "questionSetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseSelectionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleasePreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/staff/question-sets/{id}/items": {
       "get": {
         "tags": [
@@ -1023,6 +1474,98 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/QuestionSource"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/initial-assessments": {
+      "get": {
+        "tags": [
+          "initial-assessment-staff-controller"
+        ],
+        "operationId": "versions_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssessmentVersion"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "initial-assessment-staff-controller"
+        ],
+        "operationId": "create_3",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentAdminRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentVersion"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/initial-assessments/{id}/publish": {
+      "post": {
+        "tags": [
+          "initial-assessment-staff-controller"
+        ],
+        "operationId": "publish_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentPublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentVersion"
                 }
               }
             }
@@ -1322,6 +1865,105 @@
         }
       }
     },
+    "/api/v1/staff/blueprints/{blueprintId}/versions/{versionId}/form-sets": {
+      "post": {
+        "tags": [
+          "exam-form-set-controller"
+        ],
+        "operationId": "generate",
+        "parameters": [
+          {
+            "name": "blueprintId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateFormSetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSetResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/question-sets/{id}/attempts": {
+      "post": {
+        "tags": [
+          "source-learning-controller"
+        ],
+        "operationId": "start",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/practice/attempts": {
       "post": {
         "tags": [
@@ -1362,12 +2004,323 @@
         }
       }
     },
+    "/api/v1/points/redemptions": {
+      "post": {
+        "tags": [
+          "engagement-controller"
+        ],
+        "operationId": "redeem",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedemptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedemptionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/{id}/refresh": {
+      "post": {
+        "tags": [
+          "commerce-controller"
+        ],
+        "operationId": "refreshPayment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/webhooks/midtrans": {
+      "post": {
+        "tags": [
+          "commerce-controller"
+        ],
+        "operationId": "webhook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MidtransNotification"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leaderboards/cohorts/{cohortId}/registrations": {
+      "post": {
+        "tags": [
+          "leaderboard-event-controller"
+        ],
+        "operationId": "register",
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Registration"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leaderboards/cohorts/{cohortId}/attempts": {
+      "post": {
+        "tags": [
+          "leaderboard-event-controller"
+        ],
+        "operationId": "start_1",
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventAttempt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/initial-assessments/{examTypeId}/attempts": {
+      "post": {
+        "tags": [
+          "initial-assessment-controller"
+        ],
+        "operationId": "start_2",
+        "parameters": [
+          {
+            "name": "examTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/initial-assessments/attempts": {
+      "post": {
+        "tags": [
+          "initial-assessment-controller"
+        ],
+        "operationId": "start_3",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/initial-assessments/attempts/{id}/finalize": {
+      "post": {
+        "tags": [
+          "initial-assessment-controller"
+        ],
+        "operationId": "finalize",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/checkout-sessions": {
+      "post": {
+        "tags": [
+          "commerce-controller"
+        ],
+        "operationId": "create_4",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutSession"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "tags": [
           "identity-controller"
         ],
-        "operationId": "register",
+        "operationId": "register_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1427,7 +2380,7 @@
         "tags": [
           "exam-controller"
         ],
-        "operationId": "start",
+        "operationId": "start_4",
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -1455,6 +2408,85 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/vouchers": {
+      "get": {
+        "tags": [
+          "voucher-admin-controller"
+        ],
+        "operationId": "list_2",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseVoucherResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "voucher-admin-controller"
+        ],
+        "operationId": "create_5",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVoucherRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherResponse"
                 }
               }
             }
@@ -1555,7 +2587,7 @@
         "tags": [
           "administration-controller"
         ],
-        "operationId": "create_2",
+        "operationId": "create_6",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1792,6 +2824,88 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PolicyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/question-set-releases/{id}/reject": {
+      "post": {
+        "tags": [
+          "question-set-release-admin-controller"
+        ],
+        "operationId": "reject",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/question-set-releases/{id}/approve": {
+      "post": {
+        "tags": [
+          "question-set-release-admin-controller"
+        ],
+        "operationId": "approve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseSummary"
                 }
               }
             }
@@ -2041,6 +3155,290 @@
         }
       }
     },
+    "/api/v1/admin/leaderboards": {
+      "post": {
+        "tags": [
+          "admin-leaderboard-event-controller"
+        ],
+        "operationId": "create_7",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingBuild"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/leaderboards/{cohortId}/recalculate": {
+      "post": {
+        "tags": [
+          "admin-leaderboard-event-controller"
+        ],
+        "operationId": "recalculate",
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingBuild"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/leaderboards/{cohortId}/publish": {
+      "post": {
+        "tags": [
+          "admin-leaderboard-event-controller"
+        ],
+        "operationId": "publish_2",
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingBuild"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/leaderboards/{cohortId}/participants/{userId}/disqualify": {
+      "post": {
+        "tags": [
+          "admin-leaderboard-event-controller"
+        ],
+        "operationId": "disqualify",
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingBuild"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/leaderboards/{cohortId}/participants/{userId}/approve": {
+      "post": {
+        "tags": [
+          "admin-leaderboard-event-controller"
+        ],
+        "operationId": "approve_1",
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingBuild"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/leaderboards/{cohortId}/open": {
+      "post": {
+        "tags": [
+          "admin-leaderboard-event-controller"
+        ],
+        "operationId": "open",
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingBuild"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/leaderboards/{cohortId}/close": {
+      "post": {
+        "tags": [
+          "admin-leaderboard-event-controller"
+        ],
+        "operationId": "close",
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingBuild"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/leaderboards/weekly-challenges": {
+      "post": {
+        "tags": [
+          "admin-leaderboard-event-controller"
+        ],
+        "operationId": "createWeekly",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWeeklyChallengeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingBuild"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/jobs/{id}/retry": {
       "post": {
         "tags": [
@@ -2105,6 +3503,128 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/TaxonomyItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/engagement/points/adjustments": {
+      "post": {
+        "tags": [
+          "engagement-admin-controller"
+        ],
+        "operationId": "adjust",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointsAdjustmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsAccount"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/engagement/leaderboards/{cohortId}/snapshots": {
+      "post": {
+        "tags": [
+          "engagement-admin-controller"
+        ],
+        "operationId": "snapshot",
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/engagement/goals": {
+      "get": {
+        "tags": [
+          "engagement-admin-controller"
+        ],
+        "operationId": "goals",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GoalConfiguration"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "engagement-admin-controller"
+        ],
+        "operationId": "configureGoal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoalConfigurationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalConfiguration"
                 }
               }
             }
@@ -2236,6 +3756,16 @@
           "catalog-management-controller"
         ],
         "operationId": "createBlueprint",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2275,6 +3805,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2306,7 +3844,7 @@
         "tags": [
           "catalog-management-controller"
         ],
-        "operationId": "publish_1",
+        "operationId": "publish_3",
         "parameters": [
           {
             "name": "id",
@@ -2344,6 +3882,47 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/BlueprintDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blueprints/{id}/preview-readiness": {
+      "post": {
+        "tags": [
+          "catalog-management-controller"
+        ],
+        "operationId": "preview_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompositionPreview"
                 }
               }
             }
@@ -2581,6 +4160,98 @@
         }
       }
     },
+    "/api/v1/admin/vouchers/{id}": {
+      "get": {
+        "tags": [
+          "voucher-admin-controller"
+        ],
+        "operationId": "get_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "voucher-admin-controller"
+        ],
+        "operationId": "archive_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "voucher-admin-controller"
+        ],
+        "operationId": "update_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVoucherRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users/{id}/status": {
       "patch": {
         "tags": [
@@ -2697,6 +4368,47 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/TaxonomyItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/question-sets/{id}/status": {
+      "patch": {
+        "tags": [
+          "question-source-controller"
+        ],
+        "operationId": "status_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionSourceStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSourceAvailability"
                 }
               }
             }
@@ -2832,7 +4544,7 @@
         "tags": [
           "catalog-management-controller"
         ],
-        "operationId": "status_2",
+        "operationId": "status_3",
         "parameters": [
           {
             "name": "id",
@@ -2861,6 +4573,47 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/BlueprintDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blueprints/{id}/metadata": {
+      "patch": {
+        "tags": [
+          "catalog-management-controller"
+        ],
+        "operationId": "metadata",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlueprintMetadataRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlueprintResponse"
                 }
               }
             }
@@ -2924,6 +4677,26 @@
                   "items": {
                     "$ref": "#/components/schemas/SubscriptionResponse"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/current/points": {
+      "get": {
+        "tags": [
+          "engagement-controller"
+        ],
+        "operationId": "points",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsAccount"
                 }
               }
             }
@@ -3075,6 +4848,57 @@
         }
       }
     },
+    "/api/v1/users/current/initial-assessments/{examTypeId}": {
+      "get": {
+        "tags": [
+          "initial-assessment-controller"
+        ],
+        "operationId": "status_4",
+        "parameters": [
+          {
+            "name": "examTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/current/initial-assessment": {
+      "get": {
+        "tags": [
+          "initial-assessment-controller"
+        ],
+        "operationId": "status_5",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/current/dashboard": {
       "get": {
         "tags": [
@@ -3192,7 +5016,7 @@
         "tags": [
           "exam-controller"
         ],
-        "operationId": "get_2",
+        "operationId": "get_3",
         "parameters": [
           {
             "name": "id",
@@ -3462,7 +5286,7 @@
         "tags": [
           "workbook-template-controller"
         ],
-        "operationId": "list_1",
+        "operationId": "list_3",
         "parameters": [
           {
             "name": "examTypeId",
@@ -3496,7 +5320,7 @@
         "tags": [
           "workbook-template-controller"
         ],
-        "operationId": "get_3",
+        "operationId": "get_4",
         "parameters": [
           {
             "name": "id",
@@ -3537,6 +5361,36 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "sourceYear",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 2200,
+              "minimum": 1900
+            }
+          },
+          {
+            "name": "sourceTitle",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 180,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "usageScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "PRACTICE|TRYOUT|BOTH"
+            }
           }
         ],
         "responses": {
@@ -3559,7 +5413,7 @@
         "tags": [
           "workbook-import-controller"
         ],
-        "operationId": "get_4",
+        "operationId": "get_5",
         "parameters": [
           {
             "name": "id",
@@ -3578,6 +5432,38 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkbookImport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/workbook-imports/{id}/correction-file": {
+      "get": {
+        "tags": [
+          "workbook-import-controller"
+        ],
+        "operationId": "correctionFile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
                 }
               }
             }
@@ -3664,6 +5550,37 @@
         }
       }
     },
+    "/api/v1/staff/uploads/{id}/summary": {
+      "get": {
+        "tags": [
+          "upload-lifecycle-controller"
+        ],
+        "operationId": "summary",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/staff/upload-history": {
       "get": {
         "tags": [
@@ -3716,6 +5633,34 @@
               "format": "int32",
               "maximum": 100,
               "minimum": 1
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 180,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "examTypeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "CORRECTION|READY|DRAFT|PUBLISHED"
             }
           }
         ],
@@ -3832,7 +5777,7 @@
         "tags": [
           "staff-revision-controller"
         ],
-        "operationId": "publication",
+        "operationId": "publication_1",
         "parameters": [
           {
             "name": "id",
@@ -3851,6 +5796,106 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PublicationState"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}": {
+      "get": {
+        "tags": [
+          "question-set-release-controller"
+        ],
+        "operationId": "get_6",
+        "parameters": [
+          {
+            "name": "questionSetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "releaseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}/items": {
+      "get": {
+        "tags": [
+          "question-set-release-controller"
+        ],
+        "operationId": "items_1",
+        "parameters": [
+          {
+            "name": "questionSetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "releaseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseReleaseItem"
                 }
               }
             }
@@ -4118,12 +6163,114 @@
         }
       }
     },
+    "/api/v1/staff/initial-assessments/{id}": {
+      "get": {
+        "tags": [
+          "initial-assessment-staff-controller"
+        ],
+        "operationId": "version_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentVersion"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/initial-assessments/question-options": {
+      "get": {
+        "tags": [
+          "initial-assessment-staff-controller"
+        ],
+        "operationId": "candidates_1",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "examTypeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "subtestId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseAssessmentQuestionCandidate"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/staff/imports/{id}": {
       "get": {
         "tags": [
           "content-controller"
         ],
-        "operationId": "get_5",
+        "operationId": "get_7",
         "parameters": [
           {
             "name": "id",
@@ -4186,7 +6333,7 @@
         "tags": [
           "content-controller"
         ],
-        "operationId": "candidates_1",
+        "operationId": "candidates_2",
         "parameters": [
           {
             "name": "id",
@@ -4315,6 +6462,37 @@
         }
       }
     },
+    "/api/v1/staff/form-sets/{id}": {
+      "get": {
+        "tags": [
+          "exam-form-set-controller"
+        ],
+        "operationId": "get_8",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormSetResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/staff/dashboard": {
       "get": {
         "tags": [
@@ -4328,6 +6506,40 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/StaffDashboard"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/staff/blueprint-versions/{versionId}/form-sets": {
+      "get": {
+        "tags": [
+          "exam-form-set-controller"
+        ],
+        "operationId": "list_4",
+        "parameters": [
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FormSetResponse"
+                  }
                 }
               }
             }
@@ -4457,6 +6669,29 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PageResponseActionItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quota-products": {
+      "get": {
+        "tags": [
+          "engagement-controller"
+        ],
+        "operationId": "products",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/QuotaProduct"
+                  }
                 }
               }
             }
@@ -4595,6 +6830,57 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/{id}": {
+      "get": {
+        "tags": [
+          "commerce-controller"
+        ],
+        "operationId": "payment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payment-methods": {
+      "get": {
+        "tags": [
+          "commerce-controller"
+        ],
+        "operationId": "paymentMethods",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentMethodsResponse"
                 }
               }
             }
@@ -4751,6 +7037,37 @@
         }
       }
     },
+    "/api/v1/leaderboards/cohorts/{cohortId}/registration": {
+      "get": {
+        "tags": [
+          "leaderboard-event-controller"
+        ],
+        "operationId": "registration",
+        "parameters": [
+          {
+            "name": "cohortId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Registration"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/leaderboard": {
       "get": {
         "tags": [
@@ -4784,12 +7101,74 @@
         }
       }
     },
+    "/api/v1/initial-assessments/attempts/{id}": {
+      "get": {
+        "tags": [
+          "initial-assessment-controller"
+        ],
+        "operationId": "attempt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/initial-assessments/attempts/{id}/result": {
+      "get": {
+        "tags": [
+          "initial-assessment-controller"
+        ],
+        "operationId": "result_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "tags": [
           "health-controller"
         ],
-        "operationId": "get_6",
+        "operationId": "get_9",
         "responses": {
           "200": {
             "description": "OK",
@@ -4817,6 +7196,78 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/CsrfResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/checkout-sessions/{id}": {
+      "get": {
+        "tags": [
+          "commerce-controller"
+        ],
+        "operationId": "checkout",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutSession"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/checkout-sessions/{id}/qr": {
+      "get": {
+        "tags": [
+          "commerce-controller"
+        ],
+        "operationId": "qr",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "download",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
                 }
               }
             }
@@ -4920,6 +7371,138 @@
         }
       }
     },
+    "/api/v1/catalog/question-sets": {
+      "get": {
+        "tags": [
+          "source-learning-controller"
+        ],
+        "operationId": "list_5",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "TRYOUT|PRACTICE"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "examTypeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sourceYear",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 2200,
+              "minimum": 1900
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseSourceCard"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalog/question-sets/{id}": {
+      "get": {
+        "tags": [
+          "source-learning-controller"
+        ],
+        "operationId": "detail_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "TRYOUT|PRACTICE"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/catalog/practice-topics": {
       "get": {
         "tags": [
@@ -5009,6 +7592,154 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PageResponseTopicCard"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/visitor-analytics/summary": {
+      "get": {
+        "tags": [
+          "analytics-controller"
+        ],
+        "operationId": "summary_1",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "[A-Za-z0-9._:-]{1,80}"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitorSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/visitor-analytics/events": {
+      "get": {
+        "tags": [
+          "analytics-controller"
+        ],
+        "operationId": "events",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 180,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "[A-Za-z0-9._:-]{1,80}"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "ACCESS|REGISTRATION|CHECKOUT|EXAM_SESSION"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseVisitorEventItem"
                 }
               }
             }
@@ -5166,6 +7897,106 @@
         }
       }
     },
+    "/api/v1/admin/user-analysis": {
+      "get": {
+        "tags": [
+          "analytics-controller"
+        ],
+        "operationId": "users_1",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 180,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "CUSTOMER|QUESTION_STAFF|PLATFORM_ADMIN"
+            }
+          },
+          {
+            "name": "subscriptionStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "minLength": 0
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseUserAnalysisItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/taxonomy": {
       "get": {
         "tags": [
@@ -5304,7 +8135,7 @@
         "tags": [
           "question-source-controller"
         ],
-        "operationId": "list_2",
+        "operationId": "list_6",
         "parameters": [
           {
             "name": "examTypeId",
@@ -5395,7 +8226,7 @@
         "tags": [
           "question-source-controller"
         ],
-        "operationId": "get_7",
+        "operationId": "get_10",
         "parameters": [
           {
             "name": "id",
@@ -5414,6 +8245,171 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/QuestionSource"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/question-sets/{id}/availability": {
+      "get": {
+        "tags": [
+          "question-source-controller"
+        ],
+        "operationId": "availability_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSourceAvailability"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/question-set-releases": {
+      "get": {
+        "tags": [
+          "question-set-release-admin-controller"
+        ],
+        "operationId": "list_7",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "DRAFT|SUBMITTED|APPROVED|REJECTED|SUPERSEDED"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseReleaseSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/question-set-releases/{id}": {
+      "get": {
+        "tags": [
+          "question-set-release-admin-controller"
+        ],
+        "operationId": "get_11",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/question-set-releases/{id}/items": {
+      "get": {
+        "tags": [
+          "question-set-release-admin-controller"
+        ],
+        "operationId": "items_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseReleaseItem"
                 }
               }
             }
@@ -5663,6 +8659,60 @@
         }
       }
     },
+    "/api/v1/admin/initial-assessments": {
+      "get": {
+        "tags": [
+          "initial-assessment-admin-controller"
+        ],
+        "operationId": "versions_2",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssessmentVersion"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/initial-assessments/{id}": {
+      "get": {
+        "tags": [
+          "initial-assessment-admin-controller"
+        ],
+        "operationId": "version_4",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentVersion"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/dashboard": {
       "get": {
         "tags": [
@@ -5727,6 +8777,37 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/BlueprintDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/blueprints/{id}/visibility": {
+      "get": {
+        "tags": [
+          "catalog-management-controller"
+        ],
+        "operationId": "visibility",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlueprintVisibility"
                 }
               }
             }
@@ -5863,6 +8944,139 @@
           }
         }
       }
+    },
+    "/api/v1/admin/analytics/overview": {
+      "get": {
+        "tags": [
+          "analytics-controller"
+        ],
+        "operationId": "overview",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "granularity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "DAY|WEEK"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/scoring-policies/{id}": {
+      "delete": {
+        "tags": [
+          "catalog-management-controller"
+        ],
+        "operationId": "deletePolicy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyDeleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/question-sets/{id}/publication": {
+      "patch": {
+        "tags": [
+          "question-source-controller"
+        ],
+        "operationId": "publication",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionSourcePublicationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSourceAvailability"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5890,7 +9104,8 @@
             },
             "maxItems": 5,
             "minItems": 0
-          }
+          },
+          "response": {}
         },
         "required": [
           "expectedRevision"
@@ -5924,6 +9139,98 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "response": {
+            "$ref": "#/components/schemas/JsonNode"
+          }
+        }
+      },
+      "JsonNode": {
+        "type": "object",
+        "properties": {
+          "empty": {
+            "type": "boolean"
+          },
+          "array": {
+            "type": "boolean"
+          },
+          "null": {
+            "type": "boolean"
+          },
+          "object": {
+            "type": "boolean"
+          },
+          "float": {
+            "type": "boolean"
+          },
+          "nodeType": {
+            "type": "string",
+            "enum": [
+              "ARRAY",
+              "BINARY",
+              "BOOLEAN",
+              "MISSING",
+              "NULL",
+              "NUMBER",
+              "OBJECT",
+              "POJO",
+              "STRING"
+            ]
+          },
+          "string": {
+            "type": "boolean"
+          },
+          "integralNumber": {
+            "type": "boolean"
+          },
+          "valueNode": {
+            "type": "boolean"
+          },
+          "container": {
+            "type": "boolean"
+          },
+          "pojo": {
+            "type": "boolean"
+          },
+          "floatingPointNumber": {
+            "type": "boolean"
+          },
+          "short": {
+            "type": "boolean"
+          },
+          "int": {
+            "type": "boolean"
+          },
+          "long": {
+            "type": "boolean"
+          },
+          "double": {
+            "type": "boolean"
+          },
+          "bigDecimal": {
+            "type": "boolean"
+          },
+          "bigInteger": {
+            "type": "boolean"
+          },
+          "textual": {
+            "type": "boolean",
+            "deprecated": true
+          },
+          "boolean": {
+            "type": "boolean"
+          },
+          "binary": {
+            "type": "boolean"
+          },
+          "missingNode": {
+            "type": "boolean"
+          },
+          "number": {
+            "type": "boolean"
+          },
+          "embeddedValue": {
+            "type": "boolean"
           }
         }
       },
@@ -5996,7 +9303,7 @@
               "$ref": "#/components/schemas/OptionDraft"
             },
             "maxItems": 5,
-            "minItems": 2
+            "minItems": 0
           },
           "explanation": {
             "type": "string",
@@ -6016,7 +9323,10 @@
           },
           "answerType": {
             "type": "string",
-            "pattern": "SINGLE_CHOICE|MULTIPLE_CHOICE"
+            "pattern": "SINGLE_CHOICE|MULTIPLE_CHOICE|MULTIPLE_CHOICE_EXACT|TRUE_FALSE_MATRIX|NUMERIC_SHORT_ANSWER"
+          },
+          "answerPayload": {
+            "$ref": "#/components/schemas/JsonNode"
           }
         },
         "required": [
@@ -6166,6 +9476,113 @@
           }
         }
       },
+      "VisitorEventRequest": {
+        "type": "object",
+        "properties": {
+          "clientEventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "visitorId": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 0
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "[A-Za-z0-9._:-]{1,80}"
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "ACCESS|REGISTRATION|CHECKOUT|EXAM_SESSION"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "clientEventId",
+          "source",
+          "type",
+          "visitorId"
+        ]
+      },
+      "VisitorEventAccepted": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "IntegrityEventRequest": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "pattern": "TAB_HIDDEN|FULLSCREEN_EXIT"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "eventId",
+          "occurredAt",
+          "type"
+        ]
+      },
+      "IntegrityEventResponse": {
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "terminalReason": {
+            "type": "string"
+          },
+          "violationCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maximumViolations": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "autoFinalized": {
+            "type": "boolean"
+          }
+        }
+      },
       "FinalizeRequest": {
         "type": "object",
         "properties": {
@@ -6198,6 +9615,19 @@
             "items": {
               "$ref": "#/components/schemas/SessionSection"
             }
+          }
+        }
+      },
+      "IntegrityPolicy": {
+        "type": "object",
+        "properties": {
+          "violationCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maximumViolations": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -6264,6 +9694,9 @@
           },
           "context": {
             "$ref": "#/components/schemas/CourseContext"
+          },
+          "integrity": {
+            "$ref": "#/components/schemas/IntegrityPolicy"
           }
         }
       },
@@ -6345,6 +9778,18 @@
           }
         }
       },
+      "UploadUploader": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        }
+      },
       "WorkbookImport": {
         "type": "object",
         "properties": {
@@ -6395,6 +9840,19 @@
             }
           },
           "templateVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "originalName": {
+            "type": "string"
+          },
+          "uploader": {
+            "$ref": "#/components/schemas/UploadUploader"
+          },
+          "errorDetail": {
+            "type": "string"
+          },
+          "submittedReleaseId": {
             "type": "string",
             "format": "uuid"
           }
@@ -6505,6 +9963,29 @@
           },
           "permissions": {
             "$ref": "#/components/schemas/UploadPermissions"
+          },
+          "invalidUnsavedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "validUnsavedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "draftCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "publishedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "poolEligibleCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "snapshotToken": {
+            "type": "string"
           }
         }
       },
@@ -6525,15 +10006,112 @@
           }
         }
       },
-      "UploadUploader": {
+      "MutationReason": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ReleaseSummary": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
           },
-          "displayName": {
+          "questionSetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceCode": {
             "type": "string"
+          },
+          "sourceTitle": {
+            "type": "string"
+          },
+          "sourceYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "releaseNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "usageScope": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requestedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "itemCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "excludedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "submittedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approvedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rejectedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supersededBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decisionReason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rejectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -6557,19 +10135,6 @@
         },
         "required": [
           "candidateIds",
-          "reason"
-        ]
-      },
-      "MutationReason": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 0
-          }
-        },
-        "required": [
           "reason"
         ]
       },
@@ -6685,6 +10250,112 @@
           }
         }
       },
+      "PublishOptions": {
+        "type": "object",
+        "properties": {
+          "expectedVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        }
+      },
+      "PublishReviewedRequest": {
+        "type": "object",
+        "properties": {
+          "expectedVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "expectedVersionId",
+          "reason"
+        ]
+      },
+      "BulkPublishItem": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "expectedVersionId",
+          "questionId"
+        ]
+      },
+      "BulkPublishRequest": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkPublishItem"
+            },
+            "maxItems": 100,
+            "minItems": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "items",
+          "reason"
+        ]
+      },
+      "BulkPublishResponse": {
+        "type": "object",
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replayed": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffQuestionResponse"
+            }
+          }
+        }
+      },
       "SourceRequest": {
         "type": "object",
         "properties": {
@@ -6761,6 +10432,123 @@
           },
           "usageScope": {
             "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "publishedToStudents": {
+            "type": "boolean"
+          },
+          "practiceQuestionCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CreateReleaseRequest": {
+        "type": "object",
+        "properties": {
+          "questionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 2000,
+            "minItems": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ReleaseDecisionRequest": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ReleaseSelectionRequest": {
+        "type": "object",
+        "properties": {
+          "questionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 2000,
+            "minItems": 0
+          }
+        }
+      },
+      "ReleaseBreakdown": {
+        "type": "object",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subtestName": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ReleasePreview": {
+        "type": "object",
+        "properties": {
+          "questionSetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceCode": {
+            "type": "string"
+          },
+          "sourceTitle": {
+            "type": "string"
+          },
+          "usageScope": {
+            "type": "string"
+          },
+          "requestedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "eligibleCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "excludedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "breakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseBreakdown"
+            }
           }
         }
       },
@@ -6786,6 +10574,144 @@
           "questionId",
           "reason",
           "sourceItemCode"
+        ]
+      },
+      "AssessmentAdminRequest": {
+        "type": "object",
+        "properties": {
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 0
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 86400,
+            "minimum": 300
+          },
+          "scoringPolicyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionVersionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 12,
+            "minItems": 12
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "reason",
+          "scoringPolicyId",
+          "title"
+        ]
+      },
+      "AssessmentQuestion": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subtestName": {
+            "type": "string"
+          }
+        }
+      },
+      "AssessmentVersion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "trackId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "examTypeCode": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scoringPolicyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssessmentQuestion"
+            }
+          }
+        }
+      },
+      "AssessmentPublishRequest": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "reason"
         ]
       },
       "ImportMetadata": {
@@ -6903,6 +10829,165 @@
           "reason"
         ]
       },
+      "GenerateFormSetRequest": {
+        "type": "object",
+        "properties": {
+          "deliveryMode": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "FIXED_FORM|BALANCED_VARIANTS"
+          },
+          "variantCount": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 20,
+            "minimum": 1
+          },
+          "generationSeed": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "deliveryMode",
+          "generationSeed",
+          "reason"
+        ]
+      },
+      "FormItem": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "answerType": {
+            "type": "string"
+          }
+        }
+      },
+      "FormSetResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "blueprintId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "blueprintVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deliveryMode": {
+            "type": "string"
+          },
+          "variantCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "compositionSignature": {
+            "type": "string"
+          },
+          "generationSeed": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "forms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GeneratedForm"
+            }
+          }
+        }
+      },
+      "GeneratedForm": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "variantNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "label": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "compositionSignature": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FormItem"
+            }
+          }
+        }
+      },
+      "StartSourceRequest": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "pattern": "TRYOUT|PRACTICE"
+          },
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 1
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
       "StartPracticeRequest": {
         "type": "object",
         "properties": {
@@ -6921,6 +11006,490 @@
           "topicId"
         ]
       },
+      "RedemptionRequest": {
+        "type": "object",
+        "properties": {
+          "productCode": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "productCode"
+        ]
+      },
+      "RedemptionResponse": {
+        "type": "object",
+        "properties": {
+          "ledgerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productCode": {
+            "type": "string"
+          },
+          "pointsSpent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "balance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "quotaGrantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "grantedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AccessGrant": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PaymentStatus": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "providerReference": {
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accessGrant": {
+            "$ref": "#/components/schemas/AccessGrant"
+          }
+        }
+      },
+      "MidtransNotification": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"
+          },
+          "transaction_id": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "transaction_status": {
+            "type": "string",
+            "maxLength": 48,
+            "minLength": 0,
+            "pattern": "[a-z_]{1,48}"
+          },
+          "status_code": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "[1-5][0-9]{2}"
+          },
+          "gross_amount": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "[0-9]{1,12}(\\.[0-9]{1,2})?"
+          },
+          "signature_key": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "[0-9a-fA-F]{128}"
+          },
+          "fraud_status": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 0,
+            "pattern": "[a-z_]{1,32}"
+          }
+        },
+        "required": [
+          "gross_amount",
+          "order_id",
+          "signature_key",
+          "status_code"
+        ]
+      },
+      "WebhookResponse": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "orderStatus": {
+            "type": "string"
+          }
+        }
+      },
+      "Registration": {
+        "type": "object",
+        "properties": {
+          "cohortId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "registeredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "EventAttempt": {
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deadlineAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "formId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CheckoutRequest": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "QRIS",
+              "BCA_VA",
+              "BNI_VA",
+              "BRI_VA",
+              "MANDIRI_BILL",
+              "GOPAY",
+              "SHOPEEPAY",
+              "CREDIT_CARD"
+            ]
+          },
+          "voucherCode": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "planId"
+        ]
+      },
+      "BillPaymentPresentation": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaymentPresentation"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "QR_CODE",
+                  "VIRTUAL_ACCOUNT",
+                  "BILL_PAYMENT",
+                  "E_WALLET"
+                ]
+              },
+              "billerCode": {
+                "type": "string"
+              },
+              "billKey": {
+                "type": "string"
+              },
+              "instructions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentInstruction"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "CheckoutSession": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planCode": {
+            "type": "string"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "QRIS",
+              "BCA_VA",
+              "BNI_VA",
+              "BRI_VA",
+              "MANDIRI_BILL",
+              "GOPAY",
+              "SHOPEEPAY",
+              "CREDIT_CARD"
+            ]
+          },
+          "paymentFlow": {
+            "type": "string",
+            "enum": [
+              "SNAP_REDIRECT",
+              "CORE_API"
+            ]
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "providerReference": {
+            "type": "string"
+          },
+          "snapToken": {
+            "type": "string"
+          },
+          "redirectUrl": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "presentation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BillPaymentPresentation"
+              },
+              {
+                "$ref": "#/components/schemas/EWalletPresentation"
+              },
+              {
+                "$ref": "#/components/schemas/QrCodePresentation"
+              },
+              {
+                "$ref": "#/components/schemas/VirtualAccountPresentation"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "voucher": {
+            "$ref": "#/components/schemas/VoucherDiscount"
+          }
+        }
+      },
+      "EWalletPresentation": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaymentPresentation"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "QR_CODE",
+                  "VIRTUAL_ACCOUNT",
+                  "BILL_PAYMENT",
+                  "E_WALLET"
+                ]
+              },
+              "wallet": {
+                "type": "string"
+              },
+              "deeplinkUrl": {
+                "type": "string"
+              },
+              "fallbackUrl": {
+                "type": "string"
+              },
+              "instructions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentInstruction"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "PaymentInstruction": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PaymentPresentation": {},
+      "QrCodePresentation": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaymentPresentation"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "QR_CODE",
+                  "VIRTUAL_ACCOUNT",
+                  "BILL_PAYMENT",
+                  "E_WALLET"
+                ]
+              },
+              "imageUrl": {
+                "type": "string"
+              },
+              "downloadUrl": {
+                "type": "string"
+              },
+              "instructions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentInstruction"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "VirtualAccountPresentation": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaymentPresentation"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "QR_CODE",
+                  "VIRTUAL_ACCOUNT",
+                  "BILL_PAYMENT",
+                  "E_WALLET"
+                ]
+              },
+              "bank": {
+                "type": "string"
+              },
+              "accountNumber": {
+                "type": "string"
+              },
+              "instructions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentInstruction"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "VoucherDiscount": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "originalAmountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "RegisterRequest": {
         "type": "object",
         "properties": {
@@ -6938,7 +11507,7 @@
           "password": {
             "type": "string",
             "maxLength": 72,
-            "minLength": 12
+            "minLength": 7
           }
         },
         "required": [
@@ -7011,6 +11580,114 @@
           "tryoutId"
         ]
       },
+      "CreateVoucherRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 0
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "exclusiveMinimum": 0
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "totalQuota": {
+            "type": "integer",
+            "format": "int32",
+            "exclusiveMinimum": 0
+          },
+          "perAccountLimit": {
+            "type": "integer",
+            "format": "int32",
+            "exclusiveMinimum": 0
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "active",
+          "code",
+          "endsAt",
+          "planId",
+          "reason",
+          "startsAt"
+        ]
+      },
+      "VoucherResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "totalQuota": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "perAccountLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reserved": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "used": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "available": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "InternalUserRequest": {
         "type": "object",
         "properties": {
@@ -7054,6 +11731,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "[A-Z][A-Z0-9_]{1,79}"
+          },
           "name": {
             "type": "string",
             "maxLength": 160,
@@ -7070,6 +11752,7 @@
         },
         "required": [
           "active",
+          "code",
           "name",
           "reason",
           "subtestId"
@@ -7266,6 +11949,37 @@
           },
           "status": {
             "type": "string"
+          },
+          "deletable": {
+            "type": "boolean"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/PolicyUsage"
+          }
+        }
+      },
+      "PolicyUsage": {
+        "type": "object",
+        "properties": {
+          "blueprintVersions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "assessmentVersions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scoreRuns": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "leaderboardCohorts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -7412,6 +12126,146 @@
           }
         }
       },
+      "CreateEventRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 0
+          },
+          "formId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scoringPolicyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "registrationStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "registrationEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attemptStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attemptEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publicationAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "attemptEnd",
+          "attemptStart",
+          "code",
+          "formId",
+          "publicationAt",
+          "registrationEnd",
+          "registrationStart",
+          "scoringPolicyId",
+          "title"
+        ]
+      },
+      "RankingBuild": {
+        "type": "object",
+        "properties": {
+          "cohortId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "participantCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rankedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "publicationAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdminDecision": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CreateWeeklyChallengeRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 180,
+            "minLength": 0
+          },
+          "formSetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "registrationStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "registrationEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attemptStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attemptEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publicationAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "attemptEnd",
+          "attemptStart",
+          "code",
+          "formSetId",
+          "publicationAt",
+          "registrationEnd",
+          "registrationStart",
+          "title"
+        ]
+      },
       "JobResponse": {
         "type": "object",
         "properties": {
@@ -7483,6 +12337,160 @@
           "name",
           "reason"
         ]
+      },
+      "PointsAdjustmentRequest": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "delta": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1000000,
+            "minimum": -1000000
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "reason",
+          "userId"
+        ]
+      },
+      "PointsAccount": {
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "recentEntries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PointsEntry"
+            }
+          }
+        }
+      },
+      "PointsEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "delta": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SnapshotResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cohortId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "comparisonPeriod": {
+            "type": "string",
+            "format": "date"
+          },
+          "comparisonAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "entries": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GoalConfigurationRequest": {
+        "type": "object",
+        "properties": {
+          "membershipTier": {
+            "type": "string",
+            "pattern": "FREE|PREMIUM"
+          },
+          "dailyTargetQuestions": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1000,
+            "minimum": 1
+          },
+          "dailyTargetMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1440,
+            "minimum": 1
+          },
+          "weeklyTargetSessions": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 100,
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "GoalConfiguration": {
+        "type": "object",
+        "properties": {
+          "membershipTier": {
+            "type": "string"
+          },
+          "dailyTargetQuestions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dailyTargetMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "weeklyTargetSessions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
       },
       "CategoryRequest": {
         "type": "object",
@@ -7566,6 +12574,21 @@
           "activeVersionId": {
             "type": "string",
             "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "packageNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "editionYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": "string"
           }
         }
       },
@@ -7719,6 +12742,12 @@
           },
           "repeatPolicy": {
             "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceMetadata"
+            }
           }
         }
       },
@@ -7752,6 +12781,34 @@
           },
           "ready": {
             "type": "boolean"
+          },
+          "scoringPolicy": {
+            "$ref": "#/components/schemas/PolicyResponse"
+          }
+        }
+      },
+      "SourceMetadata": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sourceYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "usageScope": {
+            "type": "string"
           }
         }
       },
@@ -7782,6 +12839,133 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BlueprintVersion"
+            }
+          }
+        }
+      },
+      "PreviewRequest": {
+        "type": "object",
+        "properties": {
+          "durationSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 86400,
+            "minimum": 60
+          },
+          "scoringPolicyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionRequest"
+            },
+            "maxItems": 30,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "scoringPolicyId",
+          "sections"
+        ]
+      },
+      "CompositionPreview": {
+        "type": "object",
+        "properties": {
+          "blueprintId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scoringPolicy": {
+            "$ref": "#/components/schemas/PolicyResponse"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "validationIssues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionReadiness"
+            }
+          }
+        }
+      },
+      "DifficultyReadiness": {
+        "type": "object",
+        "properties": {
+          "difficulty": {
+            "type": "string"
+          },
+          "requested": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "available": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "shortage": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SectionReadiness": {
+        "type": "object",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subtestName": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "available": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "shortage": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceMetadata"
+            }
+          },
+          "requestedDifficultyTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "difficultyQuotasValid": {
+            "type": "boolean"
+          },
+          "difficultyReadiness": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DifficultyReadiness"
             }
           }
         }
@@ -7972,6 +13156,23 @@
           "resolvedVersionId": {
             "type": "string",
             "format": "uuid"
+          },
+          "validationIssues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssue"
+            }
+          }
+        }
+      },
+      "ValidationIssue": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
           }
         }
       },
@@ -7987,11 +13188,59 @@
             "type": "string",
             "maxLength": 500,
             "minLength": 0
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         },
         "required": [
           "reason",
           "status"
+        ]
+      },
+      "UpdateVoucherRequest": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "exclusiveMinimum": 0
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "totalQuota": {
+            "type": "integer",
+            "format": "int32",
+            "exclusiveMinimum": 0
+          },
+          "perAccountLimit": {
+            "type": "integer",
+            "format": "int32",
+            "exclusiveMinimum": 0
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "StatusRequest": {
@@ -8012,6 +13261,91 @@
           "reason",
           "status"
         ]
+      },
+      "QuestionSourceStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "ACTIVE|ARCHIVED"
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "reason",
+          "status"
+        ]
+      },
+      "QuestionSourceAvailability": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/QuestionSourceAvailabilitySource"
+          },
+          "visibleInPracticeCatalog": {
+            "type": "boolean"
+          },
+          "referencingActiveTryoutCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "calculatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "QuestionSourceAvailabilitySource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usageScope": {
+            "type": "string"
+          },
+          "publishedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "publishedToStudents": {
+            "type": "boolean"
+          },
+          "practiceConfigured": {
+            "type": "boolean"
+          },
+          "practiceSections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeSection"
+            }
+          }
+        }
       },
       "ActiveRequest": {
         "type": "object",
@@ -8042,11 +13376,52 @@
             "type": "string",
             "maxLength": 500,
             "minLength": 0
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         },
         "required": [
+          "expectedRevision",
           "reason",
           "status"
+        ]
+      },
+      "BlueprintMetadataRequest": {
+        "type": "object",
+        "properties": {
+          "packageNumber": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "editionYear": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 2200,
+            "minimum": 2000
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "reason"
         ]
       },
       "QuotaResponse": {
@@ -8113,10 +13488,23 @@
           },
           "endsAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "End of the membership grant active at request time"
+          },
+          "accessEndsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "End of the continuous paid access chain, including scheduled renewals"
           },
           "plan": {
             "$ref": "#/components/schemas/MembershipPlan"
+          },
+          "scheduledRenewals": {
+            "type": "array",
+            "description": "Paid future grants in the continuous access chain, ordered by start time",
+            "items": {
+              "$ref": "#/components/schemas/ScheduledRenewal"
+            }
           },
           "benefits": {
             "$ref": "#/components/schemas/Benefits"
@@ -8154,6 +13542,22 @@
           },
           "currency": {
             "type": "string"
+          }
+        }
+      },
+      "ScheduledRenewal": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/MembershipPlan"
           }
         }
       },
@@ -8283,6 +13687,134 @@
           }
         }
       },
+      "AssessmentResult": {
+        "type": "object",
+        "properties": {
+          "score": {
+            "type": "number"
+          },
+          "strengths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "improvements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AssessmentStatus": {
+        "type": "object",
+        "properties": {
+          "trackId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AssessmentResult"
+          }
+        }
+      },
+      "DailyGoal": {
+        "type": "object",
+        "properties": {
+          "targetQuestions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "answeredQuestions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DailyStudyGoal": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "targetMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completedSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completedMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "percentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "rewardEligible": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PointsSummary": {
+        "type": "object",
+        "properties": {
+          "balance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Recommendation": {
+        "type": "object",
+        "properties": {
+          "resourceType": {
+            "type": "string"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "reasonLabel": {
+            "type": "string"
+          }
+        }
+      },
       "ScoreGroup": {
         "type": "object",
         "properties": {
@@ -8373,6 +13905,81 @@
           },
           "membership": {
             "$ref": "#/components/schemas/Membership"
+          },
+          "dailyGoal": {
+            "$ref": "#/components/schemas/DailyGoal"
+          },
+          "weeklyGoal": {
+            "$ref": "#/components/schemas/WeeklyGoal"
+          },
+          "dailyStudyGoal": {
+            "$ref": "#/components/schemas/DailyStudyGoal"
+          },
+          "points": {
+            "$ref": "#/components/schemas/PointsSummary"
+          },
+          "recommendation": {
+            "$ref": "#/components/schemas/Recommendation"
+          }
+        }
+      },
+      "WeeklyDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "day": {
+            "type": "string"
+          },
+          "completedSessions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "studySeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WeeklyGoal": {
+        "type": "object",
+        "properties": {
+          "targetSessions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completedSessions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "periodStart": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodEnd": {
+            "type": "string",
+            "format": "date"
+          },
+          "percentage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "rewardEligible": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeeklyDay"
+            }
           }
         }
       },
@@ -8440,7 +14047,9 @@
             "type": "integer",
             "format": "int32"
           },
-          "stem": {},
+          "stem": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
           "options": {
             "type": "array",
             "items": {
@@ -8480,6 +14089,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "response": {
+            "$ref": "#/components/schemas/JsonNode"
           }
         }
       },
@@ -8492,7 +14104,9 @@
           "code": {
             "type": "string"
           },
-          "content": {},
+          "content": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
           "correct": {
             "type": "boolean"
           }
@@ -8561,7 +14175,9 @@
           "totalScore": {
             "type": "number"
           },
-          "details": {},
+          "details": {
+            "$ref": "#/components/schemas/JsonNode"
+          },
           "sections": {
             "type": "array",
             "items": {
@@ -8753,6 +14369,10 @@
           "status": {
             "type": "string"
           },
+          "schemaVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
           "headers": {
             "type": "array",
             "items": {
@@ -8832,6 +14452,55 @@
             "format": "int64"
           },
           "unsavedCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CollectionSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "originalName": {
+            "type": "string"
+          },
+          "sourceTitle": {
+            "type": "string"
+          },
+          "uploader": {
+            "$ref": "#/components/schemas/UploadUploader"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "snapshotToken": {
+            "type": "string"
+          },
+          "invalidUnsavedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "validUnsavedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "draftCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "publishedCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "poolEligibleCount": {
             "type": "integer",
             "format": "int64"
           }
@@ -8947,6 +14616,86 @@
           "limit": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "PageResponseReleaseSummary": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PageResponseReleaseItem": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseItem"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReleaseItem": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "questionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "topicId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceItemCode": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "answerType": {
+            "type": "string"
           }
         }
       },
@@ -9137,6 +14886,69 @@
           "publishedAvailable": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "AssessmentQuestionCandidate": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "stemText": {
+            "type": "string"
+          },
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "examType": {
+            "type": "string"
+          },
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subtest": {
+            "type": "string"
+          },
+          "difficulty": {
+            "type": "string"
+          },
+          "sourceYear": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PageResponseAssessmentQuestionCandidate": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssessmentQuestionCandidate"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -9345,6 +15157,29 @@
           }
         }
       },
+      "QuotaProduct": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "quotaAmount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pointsCost": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "validityDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PracticeTopicResponse": {
         "type": "object",
         "properties": {
@@ -9480,6 +15315,54 @@
           }
         }
       },
+      "PaymentMethodItem": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "QRIS",
+              "BCA_VA",
+              "BNI_VA",
+              "BRI_VA",
+              "MANDIRI_BILL",
+              "GOPAY",
+              "SHOPEEPAY",
+              "CREDIT_CARD"
+            ]
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "paymentFlow": {
+            "type": "string",
+            "enum": [
+              "SNAP_REDIRECT",
+              "CORE_API"
+            ]
+          }
+        }
+      },
+      "PaymentMethodsResponse": {
+        "type": "object",
+        "properties": {
+          "selectionEnabled": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentMethodItem"
+            }
+          }
+        }
+      },
       "Cohort": {
         "type": "object",
         "properties": {
@@ -9518,6 +15401,35 @@
           },
           "ended": {
             "type": "boolean"
+          },
+          "cohortType": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "eventStatus": {
+            "type": "string"
+          },
+          "registrationStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "registrationEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attemptStart": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "attemptEnd": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publicationAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -9568,6 +15480,96 @@
           },
           "currentUser": {
             "type": "boolean"
+          },
+          "previousRank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rankDelta": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previousTotalScore": {
+            "type": "number"
+          },
+          "scoreDelta": {
+            "type": "number"
+          },
+          "comparisonAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rankMovement": {
+            "type": "string"
+          },
+          "completedAttempts": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RankingPolicy": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "attemptPolicy": {
+            "type": "string"
+          },
+          "scorePolicy": {
+            "type": "string"
+          },
+          "tieBreakers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "integrityReviewRequired": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RankingScope": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "targetKind": {
+            "type": "string"
+          },
+          "targetInstitution": {
+            "type": "string"
+          },
+          "targetProgram": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "RankingStatistics": {
+        "type": "object",
+        "properties": {
+          "averageScore": {
+            "type": "number"
+          },
+          "highestScore": {
+            "type": "number"
+          },
+          "lowestScore": {
+            "type": "number"
+          },
+          "completedAttempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rankedParticipants": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -9607,6 +15609,23 @@
           },
           "ownRank": {
             "$ref": "#/components/schemas/RankingEntry"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/RankingScope"
+          },
+          "statistics": {
+            "$ref": "#/components/schemas/RankingStatistics"
+          },
+          "rankingPolicy": {
+            "$ref": "#/components/schemas/RankingPolicy"
+          },
+          "calculatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -9733,6 +15752,117 @@
           "latestCompletedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "packageNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "editionYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "PageResponseSourceCard": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCard"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SourceCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sourceYear": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "category": {
+            "type": "string"
+          },
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "examType": {
+            "type": "string"
+          },
+          "usageScope": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SourceDetail": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceCard"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "secondsPerQuestion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxPracticeQuestionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceSection"
+            }
+          }
+        }
+      },
+      "SourceSection": {
+        "type": "object",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -9795,6 +15925,197 @@
           },
           "ready": {
             "type": "boolean"
+          }
+        }
+      },
+      "PageResponseVoucherResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VoucherResponse"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Money": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "VisitorSource": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "accessEvents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uniqueVisitors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "registrations": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "checkouts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paidOrders": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "examSessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uniqueExamParticipants": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "VisitorSummary": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/VisitorTotals"
+          },
+          "revenue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VisitorSource"
+            }
+          }
+        }
+      },
+      "VisitorTotals": {
+        "type": "object",
+        "properties": {
+          "accessEvents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uniqueVisitors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "registrations": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "checkouts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paidOrders": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "examSessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "uniqueExamParticipants": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PageResponseVisitorEventItem": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VisitorEventItem"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "VisitorEventItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "visitorId": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
           }
         }
       },
@@ -9916,6 +16237,168 @@
           },
           "score": {
             "type": "number"
+          }
+        }
+      },
+      "ActiveSubscription": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "planCode": {
+            "type": "string"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LastActivity": {
+        "type": "object",
+        "properties": {
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "LearningSummary": {
+        "type": "object",
+        "properties": {
+          "totalAttempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completedAttempts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "averageScore": {
+            "type": "number"
+          },
+          "attemptsLastSevenDays": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OrderCurrencySummary": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "totalMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalOrders": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paidOrders": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pendingOrders": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PageResponseUserAnalysisItem": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserAnalysisItem"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "UserAnalysisItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "userType": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "emailVerifiedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "activeSubscription": {
+            "$ref": "#/components/schemas/ActiveSubscription"
+          },
+          "learning": {
+            "$ref": "#/components/schemas/LearningSummary"
+          },
+          "lastActivity": {
+            "$ref": "#/components/schemas/LastActivity"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderCurrencySummary"
+            }
           }
         }
       },
@@ -10285,6 +16768,44 @@
           }
         }
       },
+      "BlueprintVisibility": {
+        "type": "object",
+        "properties": {
+          "blueprintId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "activeVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "visibleInCatalog": {
+            "type": "boolean"
+          },
+          "globalPoolReady": {
+            "type": "boolean"
+          },
+          "personallyChecked": {
+            "type": "boolean"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionReadiness"
+            }
+          }
+        }
+      },
       "AuditResponse": {
         "type": "object",
         "properties": {
@@ -10324,95 +16845,6 @@
           }
         }
       },
-      "JsonNode": {
-        "type": "object",
-        "properties": {
-          "empty": {
-            "type": "boolean"
-          },
-          "array": {
-            "type": "boolean"
-          },
-          "null": {
-            "type": "boolean"
-          },
-          "object": {
-            "type": "boolean"
-          },
-          "float": {
-            "type": "boolean"
-          },
-          "valueNode": {
-            "type": "boolean"
-          },
-          "container": {
-            "type": "boolean"
-          },
-          "nodeType": {
-            "type": "string",
-            "enum": [
-              "ARRAY",
-              "BINARY",
-              "BOOLEAN",
-              "MISSING",
-              "NULL",
-              "NUMBER",
-              "OBJECT",
-              "POJO",
-              "STRING"
-            ]
-          },
-          "string": {
-            "type": "boolean"
-          },
-          "integralNumber": {
-            "type": "boolean"
-          },
-          "pojo": {
-            "type": "boolean"
-          },
-          "floatingPointNumber": {
-            "type": "boolean"
-          },
-          "short": {
-            "type": "boolean"
-          },
-          "int": {
-            "type": "boolean"
-          },
-          "long": {
-            "type": "boolean"
-          },
-          "double": {
-            "type": "boolean"
-          },
-          "bigDecimal": {
-            "type": "boolean"
-          },
-          "bigInteger": {
-            "type": "boolean"
-          },
-          "textual": {
-            "type": "boolean",
-            "deprecated": true
-          },
-          "boolean": {
-            "type": "boolean"
-          },
-          "binary": {
-            "type": "boolean"
-          },
-          "missingNode": {
-            "type": "boolean"
-          },
-          "number": {
-            "type": "boolean"
-          },
-          "embeddedValue": {
-            "type": "boolean"
-          }
-        }
-      },
       "PageResponseAuditResponse": {
         "type": "object",
         "properties": {
@@ -10435,6 +16867,185 @@
             "format": "int32"
           }
         }
+      },
+      "AmountDistribution": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currencyExponent": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "paidOrders": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AnalyticsFunnel": {
+        "type": "object",
+        "properties": {
+          "registeredUsers": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ordersCreated": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ordersPaid": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AnalyticsOverview": {
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsPeriod"
+            }
+          },
+          "funnel": {
+            "$ref": "#/components/schemas/AnalyticsFunnel"
+          },
+          "amountDistribution": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AmountDistribution"
+            }
+          }
+        }
+      },
+      "AnalyticsPeriod": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string"
+          },
+          "registrations": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ordersCreated": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ordersPaid": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "revenue": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Money"
+            }
+          }
+        }
+      },
+      "PolicyDeleteRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "QuestionSourcePublicationRequest": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "boolean"
+          },
+          "practiceSections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeSectionRequest"
+            },
+            "maxItems": 100,
+            "minItems": 1
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "published",
+          "reason"
+        ]
+      },
+      "PracticeSection": {
+        "type": "object",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "availableCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PracticeSectionRequest": {
+        "type": "object",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "questionCount",
+          "subtestId"
+        ]
       }
     }
   }

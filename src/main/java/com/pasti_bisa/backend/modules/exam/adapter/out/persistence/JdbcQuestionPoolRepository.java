@@ -29,8 +29,16 @@ public class JdbcQuestionPoolRepository implements QuestionPoolRepository {
     });}
     private static final String SCOPE="""
         FROM (SELECT DISTINCT ON (d.question_id) d.* FROM distributable_question_pool d
-              WHERE NOT EXISTS(SELECT 1 FROM blueprint_section_source ss WHERE ss.section_id=:section)
-                 OR d.question_set_id IN (SELECT ss.question_set_id FROM blueprint_section_source ss WHERE ss.section_id=:section)
+              WHERE (NOT EXISTS(SELECT 1 FROM blueprint_section_source ss WHERE ss.section_id=:section)
+                 OR d.question_set_id IN (SELECT ss.question_set_id FROM blueprint_section_source ss WHERE ss.section_id=:section))
+                AND (NOT EXISTS(
+                    SELECT 1 FROM blueprint_section s
+                    JOIN blueprint_version v ON v.id=s.blueprint_version_id
+                    JOIN blueprint b ON b.id=v.blueprint_id
+                    WHERE s.id=:section AND b.mode='PRACTICE')
+                 OR EXISTS(
+                    SELECT 1 FROM question_set qs
+                    WHERE qs.id=d.question_set_id AND qs.student_published_at IS NOT NULL))
               ORDER BY d.question_id,d.question_version DESC,d.release_id) p
         WHERE question_usage_allowed(p.question_id,(SELECT b.mode FROM blueprint_section s JOIN blueprint_version v ON v.id=s.blueprint_version_id JOIN blueprint b ON b.id=v.blueprint_id WHERE s.id=:section)) AND p.subtest_id=:subtest AND (:topic::uuid IS NULL OR p.topic_id=:topic)
         AND (:year::int IS NULL OR p.source_year=:year) AND (:difficulty::varchar IS NULL OR p.difficulty=:difficulty)

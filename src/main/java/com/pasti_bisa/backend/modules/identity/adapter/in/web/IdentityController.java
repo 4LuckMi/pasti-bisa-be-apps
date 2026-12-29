@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import java.time.Duration;
 
 import com.pasti_bisa.backend.modules.identity.application.IdentityService;
 import com.pasti_bisa.backend.modules.identity.application.dto.AuthResponse;
@@ -30,19 +31,24 @@ public class IdentityController {
 	private final AuthenticationManager authenticationManager;
 	private final SecurityContextRepository securityContextRepository;
 	private final com.pasti_bisa.backend.shared.security.AccountSecurityState accountStates;
+	private final com.pasti_bisa.backend.shared.security.RequestRateLimiter rateLimiter;
 
 	public IdentityController(IdentityService identities, AuthenticationManager authenticationManager,
-			SecurityContextRepository securityContextRepository, com.pasti_bisa.backend.shared.security.AccountSecurityState accountStates) {
+			SecurityContextRepository securityContextRepository,
+			com.pasti_bisa.backend.shared.security.AccountSecurityState accountStates,
+			com.pasti_bisa.backend.shared.security.RequestRateLimiter rateLimiter) {
 		this.identities = identities;
 		this.authenticationManager = authenticationManager;
 		this.securityContextRepository = securityContextRepository;
 		this.accountStates=accountStates;
+		this.rateLimiter=rateLimiter;
 	}
 
 	@PostMapping("/auth/register")
 	@ResponseStatus(HttpStatus.CREATED)
 	public AuthResponse register(@Valid @RequestBody RegisterRequest request, HttpServletRequest servletRequest,
 			HttpServletResponse servletResponse) {
+		rateLimiter.require("auth-register-email", canonical(request.email()), 3, Duration.ofHours(1));
 		identities.register(request.email(), request.displayName(), request.password());
 		return authenticate(request.email(), request.password(), servletRequest, servletResponse);
 	}
@@ -50,6 +56,7 @@ public class IdentityController {
 	@PostMapping("/auth/login")
 	public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest servletRequest,
 			HttpServletResponse servletResponse) {
+		rateLimiter.require("auth-login-email", canonical(request.email()), 10, Duration.ofMinutes(15));
 		return authenticate(request.email(), request.password(), servletRequest, servletResponse);
 	}
 
@@ -70,6 +77,10 @@ public class IdentityController {
 		com.pasti_bisa.backend.shared.security.AccountSessionGuard.bind(request,authentication,accountStates);
 		securityContextRepository.saveContext(context, request, response);
 		return new AuthResponse(UserProfileResponse.from(identities.getProfile(authentication.getName())));
+	}
+
+	private static String canonical(String email) {
+		return email.trim().toLowerCase(java.util.Locale.ROOT);
 	}
 
 }

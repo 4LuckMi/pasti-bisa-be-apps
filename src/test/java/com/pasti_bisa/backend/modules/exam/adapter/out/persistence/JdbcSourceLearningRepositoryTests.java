@@ -14,4 +14,11 @@ class JdbcSourceLearningRepositoryTests {
         assertThat(counts).containsEntry(first,2).containsEntry(second,3);
         assertThat(counts.values().stream().mapToInt(Integer::intValue).sum()).isEqualTo(5);
     }
+
+    @Test void shorterSessionKeepsTheAdminProportions() {
+        var sections=List.of(15,15,10).stream().map(count->new SourceSection(UUID.randomUUID(),"S","Subtest",count)).toList();
+        assertThat(JdbcSourceLearningRepository.practiceSectionCounts(sections,40).values()).containsExactly(15,15,10);
+        assertThat(JdbcSourceLearningRepository.practiceSectionCounts(sections,20).values()).containsExactly(8,7,5);
+        assertThat(JdbcSourceLearningRepository.practiceSectionCounts(sections,1).values()).containsExactly(1,0,0);
+    }
 }

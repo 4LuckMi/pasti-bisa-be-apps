@@ -2,7 +2,7 @@ name: pastisiap-verify
 
 services:
   verify-db:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:a77aa70e641402a21411b92b721c58d10f23b50ae5fdd2333efd22d166e1e5f7
     environment:
       POSTGRES_DB: learning_verify
       POSTGRES_USER: verify
@@ -27,13 +27,16 @@ services:
       DB_URL: jdbc:postgresql://verify-db:5432/learning_verify
       DB_USERNAME: verify
       DB_PASSWORD: verify_local_only
+      DEPLOYMENT_ENV: test
+      API_DOCS_ENABLED: "false"
+      PUBLIC_RATE_LIMIT_ENABLED: "false"
       STORAGE_ROOT: /tmp/pastisiap-verify-storage
     volumes:
       - ./pom.xml:/workspace/pom.xml:ro
       - ./src:/workspace/src:ro
       - verify_target:/workspace/target
       - verify_maven:/root/.m2
-    command: ["mvn", "-B", "-ntp", "-Dtest=ApiRequestLoggingTests,StudentDtoTests,SourceLearningTests,StaffPublishContractTests,AdminCatalogMutationTests,LearningIntegrationTests,ContentRulesTests,ContentStorageTests,AdminAnalyticsIntegrationTests,StudentExperienceIntegrationTests,EngagementCommerceIntegrationTests,MidtransCheckoutIntegrationTests,MidtransCoreApiIntegrationTests,WorkbookImportIntegrationTests,WorkbookParserTests,DemoAccountsIntegrationTests,SnbtTemplateIntegrationTests", "test"]
+    command: ["mvn", "-B", "-ntp", "-Dtest=ApiRequestLoggingTests,StudentDtoTests,SourceLearningTests,StaffPublishContractTests,QuestionSetReleaseIntegrationTests,JdbcSourceLearningRepositoryTests,AdminCatalogMutationTests,LearningIntegrationTests,ContentRulesTests,ContentStorageTests,S3ImportFileStorageTests,AdminAnalyticsIntegrationTests,StudentExperienceIntegrationTests,EngagementCommerceIntegrationTests,ExamAdminAuditIntegrationTests,MidtransCheckoutIntegrationTests,MidtransCoreApiIntegrationTests,WorkbookImportIntegrationTests,WorkbookParserTests,SkdContentRulesTests,SkdTemplateV3IntegrationTests,SnbtContentRulesTests,SnbtTemplateV3IntegrationTests,DemoAccountsIntegrationTests,SnbtTemplateIntegrationTests", "test"]
 volumes:
   verify_target:
   verify_maven:

@@ -1,6 +1,5 @@
 package com.pasti_bisa.backend.modules.content.adapter.out.persistence;
 
-import com.pasti_bisa.backend.shared.web.MutationReason;
 
 import java.util.List;
 import java.util.UUID;

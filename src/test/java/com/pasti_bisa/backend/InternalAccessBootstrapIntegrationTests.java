@@ -16,6 +16,7 @@ import com.pasti_bisa.backend.modules.identity.adapter.out.bootstrap.InternalAcc
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = {
+        "pastisiap.deployment-environment=test",
         "pastisiap.internal-access-bootstrap.enabled=true",
         "pastisiap.internal-access-bootstrap.admin-email=admin.staging@example.com",
         "pastisiap.internal-access-bootstrap.admin-password=AdminStagingTest-strong123!",

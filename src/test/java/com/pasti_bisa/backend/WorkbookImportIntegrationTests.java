@@ -69,7 +69,17 @@ class WorkbookImportIntegrationTests {
         staff.send("POST","/staff/question-sets/"+source+"/releases/"+release+"/submit",Map.of("expectedRevision",draft.get("revision").asLong(),"reason",REASON),200);
         admin.send("POST","/admin/question-set-releases/"+release+"/approve",Map.of("expectedRevision",1,"reason",REASON),200);return release;
     }
-    private String approveSource(Browser staff,UUID source)throws Exception{return approveSource(staff,new Browser().register("PLATFORM_ADMIN"),source);}
+    private void publishSource(Browser admin, UUID source) throws Exception {
+        String path = "/admin/question-sets/" + source;
+        long revision = admin.send("GET", path + "/availability", null, 200).get("source").get("revision").asLong();
+        admin.send("PATCH", path + "/publication", Map.of("published", true, "expectedRevision", revision, "reason", REASON), 200);
+    }
+    private String approveSource(Browser staff, UUID source) throws Exception {
+        var admin = new Browser().register("PLATFORM_ADMIN");
+        String release = approveSource(staff, admin, source);
+        publishSource(admin, source);
+        return release;
+    }
     private UUID approveQuestions(Browser staff,UUID examType,String usageScope,List<String> questions)throws Exception{
         UUID source=source(staff,examType,usageScope);int position=1;
         for(String question:questions)staff.send("POST","/staff/question-sets/"+source+"/items",Map.of("questionId",question,"sourceItemCode","APPROVED_Q"+position++,"reason",REASON),200);
@@ -162,6 +172,8 @@ class WorkbookImportIntegrationTests {
         var masters=new ArrayList<String>();
         for(var item:saved){String master=item.get("id").asString();masters.add(master);staff.send("POST","/staff/questions/"+master+"/publish",Map.of(),200);}
         approveSource(staff,admin,source);
+        student.send("GET",catalog+"?mode=PRACTICE",null,404);
+        publishSource(admin,source);
         var detail=student.send("GET",catalog+"?mode=PRACTICE",null,200);
         assertThat(detail.get("source").get("questionCount").asInt()).isEqualTo(6);
         var page=student.send("GET","/catalog/question-sets?mode=PRACTICE&search=UTBK%20workbook",null,200);
@@ -521,7 +533,10 @@ class WorkbookImportIntegrationTests {
             assertThat(revisions).anySatisfy(q->assertThat(q.get("version").asInt()).isEqualTo(2));
             assertThat(jdbc.queryForList("SELECT question_version_id FROM attempt_item WHERE attempt_id=? ORDER BY position",UUID.class,UUID.fromString(firstId))).isEqualTo(frozen);
             assertThatThrownBy(()->jdbc.update("DELETE FROM blueprint_section_source WHERE section_id IN (SELECT id FROM blueprint_section WHERE blueprint_version_id=?)",UUID.fromString(versionId))).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
-            staff.send("PATCH","/staff/question-sets/"+source+"/status",Map.of("status","ARCHIVED","reason",REASON),200);
+            long sourceRevision=staff.send("GET","/staff/question-sets/"+source,null,200).get("revision").asLong();
+            var archivedSource=staff.send("PATCH","/staff/question-sets/"+source+"/status",Map.of("status","ARCHIVED","reason",REASON,"expectedRevision",sourceRevision),200);
+            assertThat(archivedSource.get("revision").asLong()).isEqualTo(sourceRevision+1);
+            assertThat(staff.send("PATCH","/staff/question-sets/"+source+"/status",Map.of("status","ACTIVE","reason",REASON,"expectedRevision",sourceRevision),409).get("code").asString()).isEqualTo("SOURCE_STATUS_STALE");
             assertThat(student.send("GET","/tryouts/"+blueprint,null,200).get("ready").asBoolean()).isFalse();
         }finally{
             if(blueprint!=null)jdbc.update("UPDATE blueprint SET status='ARCHIVED' WHERE id=?",blueprint);

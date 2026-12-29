@@ -22,5 +22,7 @@ public final class LeaderboardEventDtos {
     }
     public record AdminDecision(@NotBlank @Size(max=500) String reason) {}
     public record RankingBuild(UUID cohortId,String status,long participantCount,long rankedCount,Instant publicationAt) {}
+    /** Audit state of one participant review. */
+    public record IntegrityDecision(UUID userId, String decision, String participantStatus) {}
     public record EventStanding(int rank,String displayName,BigDecimal totalScore,int correctCount,long effectiveDurationSeconds) {}
 }

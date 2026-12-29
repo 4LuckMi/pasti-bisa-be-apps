@@ -410,7 +410,7 @@ class MidtransCheckoutIntegrationTests {
     private HttpRequest notification(UUID id, String transaction, String status, String amount, boolean valid) throws Exception {
         String source = id + "200" + amount + SIGNATURE_KEY;
         String signature = valid ? HexFormat.of().formatHex(MessageDigest.getInstance("SHA-512")
-            .digest(source.getBytes(StandardCharsets.UTF_8))) : "invalid";
+            .digest(source.getBytes(StandardCharsets.UTF_8))) : "0".repeat(128);
         return request("/payments/webhooks/midtrans").header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(Map.of("order_id", id.toString(),
                 "transaction_id", transaction, "transaction_status", status, "gross_amount", amount,

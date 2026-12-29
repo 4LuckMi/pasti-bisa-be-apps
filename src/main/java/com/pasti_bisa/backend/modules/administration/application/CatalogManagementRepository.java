@@ -2,7 +2,6 @@ package com.pasti_bisa.backend.modules.administration.application;
 
 import com.pasti_bisa.backend.shared.web.PageResponse;
 
-import java.util.List;
 import java.util.UUID;
 import com.pasti_bisa.backend.modules.administration.application.dto.AdministrationDtos.*;
 import com.pasti_bisa.backend.modules.administration.application.dto.CatalogManagementDtos.*;

@@ -37,3 +37,22 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Local diagnostics and scratch files ###
+/tmp/
+hs_err_pid*.log
+*.hprof
+*.log
+
+### Secrets and data exports ###
+*.dump
+*.pem
+*.key
+*.p12
+*.jks
+*.credentials.json
+*.postman_environment.json
+
+### Claude Code personal files ###
+.claude/settings.local.json
+CLAUDE.local.md

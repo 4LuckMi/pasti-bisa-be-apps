@@ -2,13 +2,13 @@
 
 [Indeks](README.md) · [Kamus semua DTO](data-contracts.md) · [OpenAPI lengkap](openapi.json)
 
-Snapshot 21 November 2026. **132 operasi controller** dicocokkan dengan runtime; **140 operasi total** mencakup logout/OAuth/Actuator/Swagger. Resource statis internal library tidak didaftar satu per satu.
+Snapshot 28 Desember 2026. **212 operasi controller** dicocokkan dengan runtime; **220 operasi total** mencakup logout/OAuth/Actuator/Swagger. Resource statis internal library tidak didaftar satu per satu.
 
 ## Konvensi request dan response
 
 - Base URL lokal: `http://localhost:8080`. Semua contoh memakai ID/data sintetis; ganti dengan ID response nyata.
 - Cookie `JSESSIONID` adalah session aplikasi. Tidak ada bearer access/refresh JWT untuk API ini.
-- POST/PUT/PATCH/DELETE mengirim CSRF dari `GET /api/v1/csrf` dan cookie yang sama, termasuk login/register.
+- POST/PUT/PATCH/DELETE mengirim CSRF dari `GET /api/v1/csrf` dan cookie yang sama, termasuk login/register. Pengecualian hanya webhook pembayaran.
 - Header Content-Type JSON untuk body JSON; upload memakai multipart dengan part metadata application/json.
 - GET tidak mempunyai body kecuali dinyatakan lain. Path ID memakai UUID; position nomor mulai 1.
 - Sukses dapat berupa object, array, 200 kosong, 204 kosong, redirect atau binary. Jangan selalu memanggil response.json().
@@ -182,6 +182,86 @@ Contoh fieldErrors untuk validasi: `{"email":"must be a well-formed email addres
 | 138 | POST | [`/api/v1/staff/imports/{id}/restore`](#e138) | Pulihkan unggahan PDF |
 | 139 | POST | [`/api/v1/staff/workbook-imports/{id}/trash`](#e139) | Buang unggahan Excel |
 | 140 | POST | [`/api/v1/staff/workbook-imports/{id}/restore`](#e140) | Pulihkan unggahan Excel |
+| 141 | GET | [`/api/v1/catalog/question-sets`](#e141) | Katalog sumber soal terbit |
+| 142 | GET | [`/api/v1/catalog/question-sets/{id}`](#e142) | Detail sumber dan subtes |
+| 143 | POST | [`/api/v1/question-sets/{id}/attempts`](#e143) | Mulai sesi dari sumber soal |
+| 144 | POST | [`/api/v1/admin/blueprints/{id}/preview-readiness`](#e144) | Preview kesiapan komposisi |
+| 145 | GET | [`/api/v1/admin/blueprints/{id}/visibility`](#e145) | Diagnosa visibilitas blueprint |
+| 146 | GET | [`/api/v1/admin/question-sets/{id}/availability`](#e146) | Preview dampak sumber soal |
+| 147 | PATCH | [`/api/v1/admin/question-sets/{id}/status`](#e147) | Ubah status sumber dengan revision check |
+| 148 | PATCH | [`/api/v1/admin/question-sets/{id}/publication`](#e148) | Terbitkan atau tarik sumber dari siswa |
+| 149 | GET | [`/api/v1/staff/uploads/{id}/summary`](#e149) | Ringkasan tahap koleksi unggahan |
+| 150 | POST | [`/api/v1/staff/questions/{id}/publish-reviewed`](#e150) | Publikasi setelah review ketat |
+| 151 | GET | [`/api/v1/staff/workbook-imports/{id}/correction-file`](#e151) | Unduh file perbaikan |
+| 152 | POST | [`/api/v1/staff/workbook-imports/{id}/submit`](#e152) | Kirim paket ke admin |
+| 153 | GET | [`/api/v1/users/current/points`](#e153) | Saldo dan riwayat poin |
+| 154 | GET | [`/api/v1/quota-products`](#e154) | Produk penukaran poin |
+| 155 | POST | [`/api/v1/points/redemptions`](#e155) | Tukar poin dengan kuota |
+| 156 | GET | [`/api/v1/admin/engagement/goals`](#e156) | Riwayat target belajar |
+| 157 | POST | [`/api/v1/admin/engagement/goals`](#e157) | Atur target belajar |
+| 158 | POST | [`/api/v1/admin/engagement/points/adjustments`](#e158) | Koreksi saldo poin |
+| 159 | POST | [`/api/v1/leaderboards/cohorts/{cohortId}/registrations`](#e159) | Daftar event |
+| 160 | GET | [`/api/v1/leaderboards/cohorts/{cohortId}/registration`](#e160) | Status pendaftaran event |
+| 161 | POST | [`/api/v1/leaderboards/cohorts/{cohortId}/attempts`](#e161) | Mulai sesi event |
+| 162 | POST | [`/api/v1/admin/leaderboards`](#e162) | Buat event |
+| 163 | POST | [`/api/v1/admin/leaderboards/weekly-challenges`](#e163) | Buat tantangan mingguan |
+| 164 | POST | [`/api/v1/admin/leaderboards/{cohortId}/open`](#e164) | Buka event |
+| 165 | POST | [`/api/v1/admin/leaderboards/{cohortId}/close`](#e165) | Tutup event |
+| 166 | POST | [`/api/v1/admin/leaderboards/{cohortId}/recalculate`](#e166) | Hitung peringkat |
+| 167 | POST | [`/api/v1/admin/leaderboards/{cohortId}/participants/{userId}/approve`](#e167) | Loloskan peserta |
+| 168 | POST | [`/api/v1/admin/leaderboards/{cohortId}/participants/{userId}/disqualify`](#e168) | Diskualifikasi peserta |
+| 169 | POST | [`/api/v1/admin/leaderboards/{cohortId}/publish`](#e169) | Umumkan peringkat |
+| 170 | POST | [`/api/v1/admin/engagement/leaderboards/{cohortId}/snapshots`](#e170) | Simpan pembanding peringkat |
+| 171 | POST | [`/api/v1/visitor-events`](#e171) | Catat kunjungan |
+| 172 | GET | [`/api/v1/admin/analytics/overview`](#e172) | Ringkasan bisnis |
+| 173 | GET | [`/api/v1/admin/visitor-analytics/summary`](#e173) | Ringkasan pengunjung |
+| 174 | GET | [`/api/v1/admin/visitor-analytics/events`](#e174) | Daftar kejadian pengunjung |
+| 175 | GET | [`/api/v1/admin/user-analysis`](#e175) | Analisis pengguna |
+| 176 | DELETE | [`/api/v1/admin/scoring-policies/{id}`](#e176) | Hapus skema penilaian |
+| 177 | PATCH | [`/api/v1/admin/blueprints/{id}/metadata`](#e177) | Ubah metadata paket |
+| 178 | GET | [`/api/v1/payment-methods`](#e178) | Daftar metode pembayaran |
+| 179 | POST | [`/api/v1/checkout-sessions`](#e179) | Buat checkout paket |
+| 180 | GET | [`/api/v1/checkout-sessions/{id}`](#e180) | Baca checkout sendiri |
+| 181 | GET | [`/api/v1/checkout-sessions/{id}/qr`](#e181) | Gambar QR pembayaran |
+| 182 | GET | [`/api/v1/payments/{id}`](#e182) | Status pembayaran |
+| 183 | POST | [`/api/v1/payments/{id}/refresh`](#e183) | Perbarui status pembayaran |
+| 184 | POST | [`/api/v1/payments/webhooks/midtrans`](#e184) | Notifikasi Midtrans |
+| 185 | GET | [`/api/v1/admin/vouchers`](#e185) | Daftar voucher |
+| 186 | GET | [`/api/v1/admin/vouchers/{id}`](#e186) | Detail voucher |
+| 187 | POST | [`/api/v1/admin/vouchers`](#e187) | Buat voucher |
+| 188 | PATCH | [`/api/v1/admin/vouchers/{id}`](#e188) | Ubah voucher |
+| 189 | DELETE | [`/api/v1/admin/vouchers/{id}`](#e189) | Arsipkan voucher |
+| 190 | GET | [`/api/v1/users/current/initial-assessment`](#e190) | Status asesmen terakhir |
+| 191 | GET | [`/api/v1/users/current/initial-assessments/{examTypeId}`](#e191) | Status asesmen per jenis ujian |
+| 192 | POST | [`/api/v1/initial-assessments/attempts`](#e192) | Mulai asesmen tanpa memilih jenis ujian |
+| 193 | POST | [`/api/v1/initial-assessments/{examTypeId}/attempts`](#e193) | Mulai asesmen per jenis ujian |
+| 194 | GET | [`/api/v1/initial-assessments/attempts/{id}`](#e194) | Sesi asesmen |
+| 195 | PUT | [`/api/v1/initial-assessments/attempts/{id}/answers/{position}`](#e195) | Simpan jawaban asesmen |
+| 196 | POST | [`/api/v1/initial-assessments/attempts/{id}/finalize`](#e196) | Selesaikan asesmen |
+| 197 | GET | [`/api/v1/initial-assessments/attempts/{id}/result`](#e197) | Hasil asesmen |
+| 198 | GET | [`/api/v1/staff/initial-assessments`](#e198) | Daftar versi asesmen |
+| 199 | GET | [`/api/v1/staff/initial-assessments/question-options`](#e199) | Cari soal untuk asesmen |
+| 200 | GET | [`/api/v1/staff/initial-assessments/{id}`](#e200) | Detail versi asesmen |
+| 201 | POST | [`/api/v1/staff/initial-assessments`](#e201) | Buat draft asesmen |
+| 202 | POST | [`/api/v1/staff/initial-assessments/{id}/publish`](#e202) | Terbitkan asesmen |
+| 203 | GET | [`/api/v1/admin/initial-assessments`](#e203) | Daftar versi asesmen untuk admin |
+| 204 | GET | [`/api/v1/admin/initial-assessments/{id}`](#e204) | Detail asesmen untuk admin |
+| 205 | POST | [`/api/v1/staff/question-sets/{questionSetId}/releases/preview`](#e205) | Pratinjau isi rilis |
+| 206 | POST | [`/api/v1/staff/question-sets/{questionSetId}/releases`](#e206) | Buat draft rilis |
+| 207 | GET | [`/api/v1/staff/question-sets/{questionSetId}/releases`](#e207) | Daftar rilis satu sumber |
+| 208 | GET | [`/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}`](#e208) | Detail rilis |
+| 209 | GET | [`/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}/items`](#e209) | Isi rilis |
+| 210 | POST | [`/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}/submit`](#e210) | Kirim rilis ke admin |
+| 211 | GET | [`/api/v1/admin/question-set-releases`](#e211) | Antrean persetujuan rilis |
+| 212 | GET | [`/api/v1/admin/question-set-releases/{id}`](#e212) | Detail rilis untuk admin |
+| 213 | GET | [`/api/v1/admin/question-set-releases/{id}/items`](#e213) | Isi rilis untuk admin |
+| 214 | POST | [`/api/v1/admin/question-set-releases/{id}/approve`](#e214) | Setujui rilis |
+| 215 | POST | [`/api/v1/admin/question-set-releases/{id}/reject`](#e215) | Tolak rilis |
+| 216 | POST | [`/api/v1/staff/questions/bulk-publish`](#e216) | Terbitkan banyak soal |
+| 217 | POST | [`/api/v1/staff/blueprints/{blueprintId}/versions/{versionId}/form-sets`](#e217) | Buat form set |
+| 218 | GET | [`/api/v1/staff/blueprint-versions/{versionId}/form-sets`](#e218) | Daftar form set |
+| 219 | GET | [`/api/v1/staff/form-sets/{id}`](#e219) | Detail form set |
+| 220 | POST | [`/api/v1/users/current/attempts/{id}/integrity-events`](#e220) | Catat pelanggaran sesi tryout |
 
 ## Publik dan identity
 
@@ -307,7 +387,7 @@ Schema: [AuthResponse](data-contracts.md#authresponse).
 }
 ```
 
-- Password 12–72 karakter, displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.
+- Password 7–72 karakter, displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.
 - Respons membuat/merotasi cookie session. Tidak ada accessToken atau refreshToken.
 
 #### Error/kondisi yang perlu ditangani
@@ -621,6 +701,7 @@ Schema: array dari [TryoutResponse](data-contracts.md#tryoutresponse).
 
 - Array kosong valid. attempt_count dan latest_score tetap mencakup sesi versi blueprint sebelumnya; blueprint_version_id menunjuk versi aktif.
 - Beberapa key sengaja snake_case, sesuai DTO legacy.
+- Skor sesi EVENT dan WEEKLY_CHALLENGE belum dihitung di sini sampai peringkat diumumkan.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -800,7 +881,7 @@ Schema: [PracticeTopicDetail](data-contracts.md#practicetopicdetail).
 
 **GET `/api/v1/users/current/tryout-quota`**
 
-Menghitung pemakaian dan sisa dua start tryout per tanggal Asia/Jakarta.
+Menghitung pemakaian dan sisa start tryout per tanggal Asia/Jakarta.
 
 Akses: **Session login**. Sukses utama: **HTTP 200**.
 
@@ -827,7 +908,7 @@ Schema: [QuotaResponse](data-contracts.md#quotaresponse).
 }
 ```
 
-- Practice tidak memakai kuota ini. Gratis dan Premium memakai batas teknis yang sama pada implementasi saat ini.
+- Practice tidak memakai kuota ini. Batas dibaca dari quota_configuration; isi awalnya 2 untuk FREE dan 5 untuk PREMIUM.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -894,6 +975,7 @@ Schema: array dari [AttemptHistoryResponse](data-contracts.md#attempthistoryresp
 - tryoutId dan topicId tidak boleh dikirim bersamaan; mode harus cocok dengan filter. Filter selalu diterapkan sesudah pembatasan akun sehingga data pengguna lain tidak terbuka.
 - terminal_reason membedakan SUBMITTED, ABANDONED dan TIMED_OUT walaupun status telah COMPLETED. details tetap string JSON/null.
 - total_score dan finalized_at dapat null untuk sesi yang belum selesai.
+- Skor sesi EVENT dan WEEKLY_CHALLENGE bernilai null sampai peringkat diumumkan, walaupun status sesi sudah COMPLETED.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -936,7 +1018,7 @@ Schema: array dari [SubscriptionResponse](data-contracts.md#subscriptionresponse
 ]
 ```
 
-- Tanpa langganan mengembalikan []. Contoh item aktif bersifat ilustrasi; belum ada API pembelian/grant.
+- Tanpa langganan mengembalikan []. Langganan dibuat setelah pembayaran checkout diterima.
 - Bukan satu objek boolean premium; active dibaca server dari interval grant yang tidak dicabut.
 
 #### Error/kondisi yang perlu ditangani
@@ -1079,6 +1161,10 @@ Schema: [SessionResponse](data-contracts.md#sessionresponse).
         "questionCount": 3
       }
     ]
+  },
+  "integrity": {
+    "violationCount": 0,
+    "maximumViolations": 3
   }
 }
 ```
@@ -1185,6 +1271,10 @@ Schema: [SessionResponse](data-contracts.md#sessionresponse).
         "questionCount": 3
       }
     ]
+  },
+  "integrity": {
+    "violationCount": 0,
+    "maximumViolations": 3
   }
 }
 ```
@@ -1269,6 +1359,10 @@ Schema: [SessionResponse](data-contracts.md#sessionresponse).
         "questionCount": 3
       }
     ]
+  },
+  "integrity": {
+    "violationCount": 0,
+    "maximumViolations": 3
   }
 }
 ```
@@ -1355,6 +1449,10 @@ Schema: [SessionResponse](data-contracts.md#sessionresponse).
         "questionCount": 3
       }
     ]
+  },
+  "integrity": {
+    "violationCount": 0,
+    "maximumViolations": 3
   }
 }
 ```
@@ -1436,13 +1534,15 @@ Schema: [AttemptQuestionResponse](data-contracts.md#attemptquestionresponse).
   },
   "images": [],
   "answerType": "SINGLE_CHOICE",
-  "selectedOptionIds": []
+  "selectedOptionIds": [],
+  "response": null
 }
 ```
 
 - position dimulai dari 1. selectedOptionId adalah UUID opsi, bukan huruf display.
 - Sebelum score tersedia, options[].correct, correct dan explanation bernilai null. Tidak mengirim score_weight.
 - Setelah scoring, correct null juga dapat berarti soal belum dijawab. Response siswa tidak berisi sumber PDF/kunci file.
+- Kunci dan pembahasan sesi EVENT atau WEEKLY_CHALLENGE tetap null sampai peringkat diumumkan.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -1547,7 +1647,8 @@ Schema: [AnswerResponse](data-contracts.md#answerresponse).
   "receivedAt": "2026-11-19T07:01:00Z",
   "selectedOptionIds": [
     "00000000-0000-4000-8000-000000000012"
-  ]
+  ],
+  "response": null
 }
 ```
 
@@ -1649,6 +1750,10 @@ Schema: [SessionResponse](data-contracts.md#sessionresponse).
         "questionCount": 3
       }
     ]
+  },
+  "integrity": {
+    "violationCount": 0,
+    "maximumViolations": 3
   }
 }
 ```
@@ -1735,6 +1840,7 @@ Schema: [ResultResponse](data-contracts.md#resultresponse).
 
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 409 RESULT_EMBARGOED untuk sesi EVENT dan WEEKLY_CHALLENGE sebelum admin mengumumkan peringkat.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e26"></a>
@@ -1805,7 +1911,9 @@ Schema: array dari [AttemptQuestionResponse](data-contracts.md#attemptquestionre
     "answerType": "SINGLE_CHOICE",
     "selectedOptionIds": [
       "00000000-0000-4000-8000-000000000012"
-    ]
+    ],
+    "response": null,
+    "images": []
   }
 ]
 ```
@@ -1817,6 +1925,7 @@ Schema: array dari [AttemptQuestionResponse](data-contracts.md#attemptquestionre
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
 - 409 RESULT_PROCESSING.
+- 409 RESULT_EMBARGOED untuk sesi EVENT dan WEEKLY_CHALLENGE sebelum admin mengumumkan peringkat.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 
@@ -2127,7 +2236,8 @@ Schema: array dari [CandidateResponse](data-contracts.md#candidateresponse).
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     },
     "draftContent": null,
     "validationErrors": [],
@@ -2195,7 +2305,8 @@ Body: [QuestionContent](data-contracts.md#questioncontent). Wajib/validasi setia
   "explanation": "Dua ditambah tiga sama dengan lima.",
   "shuffleAllowed": false,
   "images": [],
-  "answerType": "SINGLE_CHOICE"
+  "answerType": "SINGLE_CHOICE",
+  "answerPayload": null
 }
 ```
 
@@ -2279,7 +2390,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   }
 }
 ```
@@ -2391,7 +2503,8 @@ Body: [CreateQuestionRequest](data-contracts.md#createquestionrequest). Wajib/va
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   },
   "usageScope": "TRYOUT"
 }
@@ -2432,7 +2545,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   }
 }
 ```
@@ -2510,7 +2624,8 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     }
   }
 ]
@@ -2584,7 +2699,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   }
 }
 ```
@@ -2645,7 +2761,8 @@ Body: [QuestionContent](data-contracts.md#questioncontent). Wajib/validasi setia
   "explanation": "Dua ditambah tiga sama dengan lima.",
   "shuffleAllowed": false,
   "images": [],
-  "answerType": "SINGLE_CHOICE"
+  "answerType": "SINGLE_CHOICE",
+  "answerPayload": null
 }
 ```
 
@@ -2684,7 +2801,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   }
 }
 ```
@@ -2722,9 +2840,18 @@ POST /api/v1/staff/questions/00000000-0000-4000-8000-000000000007/publish HTTP/1
 Host: localhost:8080
 Cookie: JSESSIONID=example-session
 X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
 ```
 
-Body request: **tidak ada**.
+Body: [PublishOptions](data-contracts.md#publishoptions). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedVersionId": "00000000-0000-4000-8000-000000000008",
+  "expectedRevision": 0,
+  "reason": "Isi dan kunci sudah diperiksa"
+}
+```
 
 #### Response
 
@@ -2761,19 +2888,24 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   }
 }
 ```
 
 - SINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.
 - Tidak menerbitkan draft secara otomatis.
+- Body opsional. Jika dikirim, expectedVersionId, expectedRevision, dan reason harus lengkap.
 
 #### Error/kondisi yang perlu ditangani
 
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
 - 409 QUESTION_INCOMPLETE.
+- 400 PUBLICATION_TOKEN_REQUIRED.
+- 409 REVISION_CONFLICT.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e40"></a>
@@ -3170,10 +3302,99 @@ Schema: [StudentDashboard](data-contracts.md#studentdashboard).
       "fullLeaderboard": true
     },
     "leaderboardPreviewLimit": 3,
-    "dailyTryoutLimit": 2
+    "dailyTryoutLimit": 2,
+    "accessEndsAt": "2026-12-01T00:00:00Z",
+    "scheduledRenewals": []
+  },
+  "dailyGoal": {
+    "targetQuestions": 30,
+    "answeredQuestions": 12,
+    "completed": false
+  },
+  "weeklyGoal": {
+    "targetSessions": 7,
+    "completedSessions": 1,
+    "periodStart": "2026-12-28",
+    "periodEnd": "2027-01-03",
+    "percentage": 14,
+    "completed": false,
+    "rewardEligible": false,
+    "days": [
+      {
+        "date": "2026-12-28",
+        "day": "MONDAY",
+        "completedSessions": 1,
+        "studySeconds": 900,
+        "active": true
+      },
+      {
+        "date": "2026-12-29",
+        "day": "TUESDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      },
+      {
+        "date": "2026-12-30",
+        "day": "WEDNESDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      },
+      {
+        "date": "2026-12-31",
+        "day": "THURSDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      },
+      {
+        "date": "2027-01-01",
+        "day": "FRIDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      },
+      {
+        "date": "2027-01-02",
+        "day": "SATURDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      },
+      {
+        "date": "2027-01-03",
+        "day": "SUNDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      }
+    ]
+  },
+  "dailyStudyGoal": {
+    "date": "2026-12-28",
+    "targetMinutes": 20,
+    "completedSeconds": 900,
+    "completedMinutes": 15,
+    "percentage": 75,
+    "completed": false,
+    "rewardEligible": false
+  },
+  "points": {
+    "balance": 125,
+    "updatedAt": "2026-12-28T07:00:00Z"
+  },
+  "recommendation": {
+    "resourceType": "ATTEMPT",
+    "resourceId": "00000000-0000-4000-8000-000000000006",
+    "title": "Tryout UTBK Contoh",
+    "reasonCode": "RESUME_ATTEMPT",
+    "reasonLabel": "Lanjutkan sesi yang belum selesai"
   }
 }
 ```
+
+- Skor sesi EVENT dan WEEKLY_CHALLENGE belum dihitung di sini sampai peringkat diumumkan.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -3259,6 +3480,8 @@ Schema: [HistoryPage](data-contracts.md#historypage).
 }
 ```
 
+- Skor sesi EVENT dan WEEKLY_CHALLENGE bernilai null sampai peringkat diumumkan, walaupun status sesi sudah COMPLETED.
+
 #### Error/kondisi yang perlu ditangani
 
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
@@ -3305,7 +3528,9 @@ Schema: [Membership](data-contracts.md#membership).
     "fullLeaderboard": true
   },
   "leaderboardPreviewLimit": 3,
-  "dailyTryoutLimit": 2
+  "dailyTryoutLimit": 2,
+  "accessEndsAt": "2026-12-01T00:00:00Z",
+  "scheduledRenewals": []
 }
 ```
 
@@ -3478,7 +3703,10 @@ Schema: [PageResponseTryoutCard](data-contracts.md#pageresponsetryoutcard).
       "ready": true,
       "attemptCount": 2,
       "latestScore": 80,
-      "latestCompletedAt": "2026-11-21T07:00:00Z"
+      "latestCompletedAt": "2026-11-21T07:00:00Z",
+      "packageNumber": 1,
+      "editionYear": 2027,
+      "description": "Paket latihan UTBK edisi 2027"
     }
   ],
   "total": 1,
@@ -3486,6 +3714,8 @@ Schema: [PageResponseTryoutCard](data-contracts.md#pageresponsetryoutcard).
   "limit": 20
 }
 ```
+
+- Skor sesi EVENT dan WEEKLY_CHALLENGE belum dihitung di sini sampai peringkat diumumkan.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -3603,7 +3833,15 @@ Schema: [PageResponseCohort](data-contracts.md#pageresponsecohort).
       "periodStart": "2026-11-01T00:00:00Z",
       "periodEnd": "2026-12-01T00:00:00Z",
       "attemptPolicy": "BEST",
-      "ended": false
+      "ended": false,
+      "cohortType": "WEEKLY_PERFORMANCE",
+      "code": "UTBK_2026_11",
+      "eventStatus": "OPEN",
+      "registrationStart": null,
+      "registrationEnd": null,
+      "attemptStart": null,
+      "attemptEnd": null,
+      "publicationAt": null
     }
   ],
   "total": 1,
@@ -3664,7 +3902,15 @@ Schema: [Rankings](data-contracts.md#rankings).
     "periodStart": "2026-11-01T00:00:00Z",
     "periodEnd": "2026-12-01T00:00:00Z",
     "attemptPolicy": "BEST",
-    "ended": false
+    "ended": false,
+    "cohortType": "WEEKLY_PERFORMANCE",
+    "code": "UTBK_2026_11",
+    "eventStatus": "OPEN",
+    "registrationStart": null,
+    "registrationEnd": null,
+    "attemptStart": null,
+    "attemptEnd": null,
+    "publicationAt": null
   },
   "accessTier": "FULL",
   "leaderboardOptIn": true,
@@ -3680,7 +3926,14 @@ Schema: [Rankings](data-contracts.md#rankings).
       "targetKind": "CAMPUS",
       "targetInstitution": "Universitas Contoh",
       "targetProgram": "Informatika",
-      "currentUser": true
+      "currentUser": true,
+      "previousRank": 2,
+      "rankDelta": 1,
+      "previousTotalScore": 75,
+      "scoreDelta": 5,
+      "comparisonAt": "2026-11-20T17:00:00Z",
+      "rankMovement": "UP",
+      "completedAttempts": 2
     }
   ],
   "ownRank": {
@@ -3690,16 +3943,53 @@ Schema: [Rankings](data-contracts.md#rankings).
     "targetKind": "CAMPUS",
     "targetInstitution": "Universitas Contoh",
     "targetProgram": "Informatika",
-    "currentUser": true
-  }
+    "currentUser": true,
+    "previousRank": 2,
+    "rankDelta": 1,
+    "previousTotalScore": 75,
+    "scoreDelta": 5,
+    "comparisonAt": "2026-11-20T17:00:00Z",
+    "rankMovement": "UP",
+    "completedAttempts": 2
+  },
+  "scope": {
+    "type": "GLOBAL",
+    "targetKind": null,
+    "targetInstitution": null,
+    "targetProgram": null,
+    "label": "Peringkat Global"
+  },
+  "statistics": {
+    "averageScore": 80,
+    "highestScore": 80,
+    "lowestScore": 80,
+    "completedAttempts": 2,
+    "rankedParticipants": 1
+  },
+  "rankingPolicy": {
+    "version": "CURRENT_RANK_V1",
+    "attemptPolicy": "BEST",
+    "scorePolicy": "COHORT_SCORE",
+    "tieBreakers": [
+      "TOTAL_SCORE_DESC"
+    ],
+    "integrityReviewRequired": false
+  },
+  "calculatedAt": "2026-11-21T07:00:00Z",
+  "publishedAt": null
 }
 ```
+
+- rankMovement: NEW, UP, DOWN, atau SAME, dihitung dari snapshot pembanding.
+- WEEKLY_PERFORMANCE tidak memakai tahap publish, jadi peringkatnya selalu bisa dibaca.
+- rankingPolicy.scorePolicy: FIXED_EVENT_FORM untuk EVENT, BALANCED_VARIANT_FORMS untuk WEEKLY_CHALLENGE, dan COHORT_SCORE untuk WEEKLY_PERFORMANCE.
 
 #### Error/kondisi yang perlu ditangani
 
 - 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
 - 400 INVALID_FILTER.
+- 409 LEADERBOARD_NOT_PUBLISHED untuk EVENT dan WEEKLY_CHALLENGE yang belum diumumkan.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e57"></a>
@@ -3852,7 +4142,8 @@ Schema: [DraftView](data-contracts.md#draftview).
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     }
   },
   "revision": 0
@@ -3918,7 +4209,8 @@ Body: [DraftRequest](data-contracts.md#draftrequest). Wajib/validasi setiap key 
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   },
   "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
 }
@@ -3960,7 +4252,8 @@ Schema: [DraftView](data-contracts.md#draftview).
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     }
   },
   "revision": 0
@@ -4170,7 +4463,8 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     }
   }
 ]
@@ -4418,7 +4712,8 @@ Body: [TopicRequest](data-contracts.md#topicrequest). Wajib/validasi setiap key 
   "subtestId": "00000000-0000-4000-8000-000000000004",
   "name": "Aritmetika",
   "active": true,
-  "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
+  "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh",
+  "code": "ARITMETIKA"
 }
 ```
 
@@ -4618,7 +4913,15 @@ Schema: [PageResponsePolicyResponse](data-contracts.md#pageresponsepolicyrespons
         "wrongPoints": 0,
         "emptyPoints": 0
       },
-      "status": "ACTIVE"
+      "status": "ACTIVE",
+      "deletable": false,
+      "usage": {
+        "blueprintVersions": 1,
+        "assessmentVersions": 0,
+        "scoreRuns": 0,
+        "leaderboardCohorts": 0,
+        "total": 1
+      }
     }
   ],
   "total": 1,
@@ -4691,7 +4994,15 @@ Schema: [PolicyResponse](data-contracts.md#policyresponse).
     "wrongPoints": 0,
     "emptyPoints": 0
   },
-  "status": "ACTIVE"
+  "status": "ACTIVE",
+  "deletable": false,
+  "usage": {
+    "blueprintVersions": 1,
+    "assessmentVersions": 0,
+    "scoreRuns": 0,
+    "leaderboardCohorts": 0,
+    "total": 1
+  }
 }
 ```
 
@@ -5252,7 +5563,11 @@ Schema: [PageResponseBlueprintResponse](data-contracts.md#pageresponseblueprintr
       "code": "TRYOUT_UTBK_01",
       "title": "Tryout UTBK 01",
       "status": "ACTIVE",
-      "activeVersionId": "00000000-0000-4000-8000-000000000003"
+      "activeVersionId": "00000000-0000-4000-8000-000000000003",
+      "packageNumber": 1,
+      "editionYear": 2027,
+      "description": "Paket latihan UTBK edisi 2027",
+      "revision": 0
     }
   ],
   "total": 1,
@@ -5281,6 +5596,7 @@ Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 201**.
 
 | Nama | Letak | Wajib | Tipe / batas |
 |---|---|---|---|
+| Idempotency-Key | header | Tidak | string; — |
 | X-CSRF-TOKEN | header | Ya | string; — |
 
 #### Contoh request
@@ -5315,7 +5631,11 @@ Schema: [BlueprintResponse](data-contracts.md#blueprintresponse).
   "code": "TRYOUT_UTBK_01",
   "title": "Tryout UTBK 01",
   "status": "ACTIVE",
-  "activeVersionId": "00000000-0000-4000-8000-000000000003"
+  "activeVersionId": "00000000-0000-4000-8000-000000000003",
+  "packageNumber": 1,
+  "editionYear": 2027,
+  "description": "Paket latihan UTBK edisi 2027",
+  "revision": 0
 }
 ```
 
@@ -5341,6 +5661,7 @@ Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 201**.
 | Nama | Letak | Wajib | Tipe / batas |
 |---|---|---|---|
 | id | path | Ya | string (uuid); — |
+| Idempotency-Key | header | Tidak | string; — |
 | X-CSRF-TOKEN | header | Ya | string; — |
 
 #### Contoh request
@@ -5419,10 +5740,41 @@ Schema: [BlueprintVersion](data-contracts.md#blueprintversion).
           "count": 2
         }
       ],
-      "repeatPolicy": "UNSEEN_TODAY"
+      "repeatPolicy": "UNSEEN_TODAY",
+      "sources": [
+        {
+          "id": "00000000-0000-4000-8000-000000000100",
+          "code": "UTBK_2025_A",
+          "title": "Sumber UTBK 2025 paket A",
+          "sourceYear": 2025,
+          "status": "ACTIVE",
+          "usageScope": "BOTH"
+        }
+      ]
     }
   ],
-  "ready": true
+  "ready": true,
+  "scoringPolicy": {
+    "id": "00000000-0000-4000-8000-000000000070",
+    "code": "BINARY_100",
+    "version": 1,
+    "method": "BINARY",
+    "scale": 100,
+    "rules": {
+      "correctPoints": 1,
+      "wrongPoints": 0,
+      "emptyPoints": 0
+    },
+    "status": "ACTIVE",
+    "deletable": false,
+    "usage": {
+      "blueprintVersions": 1,
+      "assessmentVersions": 0,
+      "scoreRuns": 0,
+      "leaderboardCohorts": 0,
+      "total": 1
+    }
+  }
 }
 ```
 
@@ -5455,7 +5807,7 @@ Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
 #### Contoh request
 
 ```http
-POST /api/v1/admin/blueprints/00000000-0000-4000-8000-000000000006/versions/00000000-0000-4000-8000-000000000006/publish HTTP/1.1
+POST /api/v1/admin/blueprints/00000000-0000-4000-8000-000000000006/versions/00000000-0000-4000-8000-000000000003/publish HTTP/1.1
 Host: localhost:8080
 Cookie: JSESSIONID=example-session
 X-CSRF-TOKEN: example-csrf-token
@@ -5483,7 +5835,11 @@ Schema: [BlueprintDetail](data-contracts.md#blueprintdetail).
     "code": "TRYOUT_UTBK_01",
     "title": "Tryout UTBK 01",
     "status": "ACTIVE",
-    "activeVersionId": "00000000-0000-4000-8000-000000000003"
+    "activeVersionId": "00000000-0000-4000-8000-000000000003",
+    "packageNumber": 1,
+    "editionYear": 2027,
+    "description": "Paket latihan UTBK edisi 2027",
+    "revision": 0
   },
   "versions": [
     {
@@ -5515,17 +5871,47 @@ Schema: [BlueprintDetail](data-contracts.md#blueprintdetail).
               "count": 2
             }
           ],
-          "repeatPolicy": "UNSEEN_TODAY"
+          "repeatPolicy": "UNSEEN_TODAY",
+          "sources": [
+            {
+              "id": "00000000-0000-4000-8000-000000000100",
+              "code": "UTBK_2025_A",
+              "title": "Sumber UTBK 2025 paket A",
+              "sourceYear": 2025,
+              "status": "ACTIVE",
+              "usageScope": "BOTH"
+            }
+          ]
         }
       ],
-      "ready": true
+      "ready": true,
+      "scoringPolicy": {
+        "id": "00000000-0000-4000-8000-000000000070",
+        "code": "BINARY_100",
+        "version": 1,
+        "method": "BINARY",
+        "scale": 100,
+        "rules": {
+          "correctPoints": 1,
+          "wrongPoints": 0,
+          "emptyPoints": 0
+        },
+        "status": "ACTIVE",
+        "deletable": false,
+        "usage": {
+          "blueprintVersions": 1,
+          "assessmentVersions": 0,
+          "scoreRuns": 0,
+          "leaderboardCohorts": 0,
+          "total": 1
+        }
+      }
     }
   ]
 }
 ```
 
-- SINGLE_CHOICE wajib tepat satu opsi benar; MULTIPLE_CHOICE minimal dua. Kode unik A–E, 2–5 opsi, pembahasan dan sumber wajib.
-- Tidak menerbitkan draft secara otomatis.
+- Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -5630,7 +6016,8 @@ Body: [TopicRequest](data-contracts.md#topicrequest). Wajib/validasi setiap key 
   "subtestId": "00000000-0000-4000-8000-000000000004",
   "name": "Aritmetika",
   "active": true,
-  "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
+  "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh",
+  "code": "ARITMETIKA"
 }
 ```
 
@@ -5935,7 +6322,8 @@ Body: [BlueprintStatusRequest](data-contracts.md#blueprintstatusrequest). Wajib/
 ```json
 {
   "status": "ARCHIVED",
-  "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
+  "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh",
+  "expectedRevision": 0
 }
 ```
 
@@ -5951,7 +6339,11 @@ Schema: [BlueprintDetail](data-contracts.md#blueprintdetail).
     "code": "TRYOUT_UTBK_01",
     "title": "Tryout UTBK 01",
     "status": "ACTIVE",
-    "activeVersionId": "00000000-0000-4000-8000-000000000003"
+    "activeVersionId": "00000000-0000-4000-8000-000000000003",
+    "packageNumber": 1,
+    "editionYear": 2027,
+    "description": "Paket latihan UTBK edisi 2027",
+    "revision": 0
   },
   "versions": [
     {
@@ -5983,10 +6375,41 @@ Schema: [BlueprintDetail](data-contracts.md#blueprintdetail).
               "count": 2
             }
           ],
-          "repeatPolicy": "UNSEEN_TODAY"
+          "repeatPolicy": "UNSEEN_TODAY",
+          "sources": [
+            {
+              "id": "00000000-0000-4000-8000-000000000100",
+              "code": "UTBK_2025_A",
+              "title": "Sumber UTBK 2025 paket A",
+              "sourceYear": 2025,
+              "status": "ACTIVE",
+              "usageScope": "BOTH"
+            }
+          ]
         }
       ],
-      "ready": true
+      "ready": true,
+      "scoringPolicy": {
+        "id": "00000000-0000-4000-8000-000000000070",
+        "code": "BINARY_100",
+        "version": 1,
+        "method": "BINARY",
+        "scale": 100,
+        "rules": {
+          "correctPoints": 1,
+          "wrongPoints": 0,
+          "emptyPoints": 0
+        },
+        "status": "ACTIVE",
+        "deletable": false,
+        "usage": {
+          "blueprintVersions": 1,
+          "assessmentVersions": 0,
+          "scoreRuns": 0,
+          "leaderboardCohorts": 0,
+          "total": 1
+        }
+      }
     }
   ]
 }
@@ -6023,7 +6446,7 @@ Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
 #### Contoh request
 
 ```http
-GET /api/v1/staff/questions/00000000-0000-4000-8000-000000000007/versions/00000000-0000-4000-8000-000000000007 HTTP/1.1
+GET /api/v1/staff/questions/00000000-0000-4000-8000-000000000007/versions/00000000-0000-4000-8000-000000000008 HTTP/1.1
 Host: localhost:8080
 Cookie: JSESSIONID=example-session
 ```
@@ -6065,7 +6488,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   }
 }
 ```
@@ -7053,7 +7477,11 @@ Schema: [BlueprintDetail](data-contracts.md#blueprintdetail).
     "code": "TRYOUT_UTBK_01",
     "title": "Tryout UTBK 01",
     "status": "ACTIVE",
-    "activeVersionId": "00000000-0000-4000-8000-000000000003"
+    "activeVersionId": "00000000-0000-4000-8000-000000000003",
+    "packageNumber": 1,
+    "editionYear": 2027,
+    "description": "Paket latihan UTBK edisi 2027",
+    "revision": 0
   },
   "versions": [
     {
@@ -7085,10 +7513,41 @@ Schema: [BlueprintDetail](data-contracts.md#blueprintdetail).
               "count": 2
             }
           ],
-          "repeatPolicy": "UNSEEN_TODAY"
+          "repeatPolicy": "UNSEEN_TODAY",
+          "sources": [
+            {
+              "id": "00000000-0000-4000-8000-000000000100",
+              "code": "UTBK_2025_A",
+              "title": "Sumber UTBK 2025 paket A",
+              "sourceYear": 2025,
+              "status": "ACTIVE",
+              "usageScope": "BOTH"
+            }
+          ]
         }
       ],
-      "ready": true
+      "ready": true,
+      "scoringPolicy": {
+        "id": "00000000-0000-4000-8000-000000000070",
+        "code": "BINARY_100",
+        "version": 1,
+        "method": "BINARY",
+        "scale": 100,
+        "rules": {
+          "correctPoints": 1,
+          "wrongPoints": 0,
+          "emptyPoints": 0
+        },
+        "status": "ACTIVE",
+        "deletable": false,
+        "usage": {
+          "blueprintVersions": 1,
+          "assessmentVersions": 0,
+          "scoreRuns": 0,
+          "leaderboardCohorts": 0,
+          "total": 1
+        }
+      }
     }
   ]
 }
@@ -7121,7 +7580,7 @@ Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
 #### Contoh request
 
 ```http
-GET /api/v1/admin/blueprints/00000000-0000-4000-8000-000000000006/versions/00000000-0000-4000-8000-000000000006/readiness HTTP/1.1
+GET /api/v1/admin/blueprints/00000000-0000-4000-8000-000000000006/versions/00000000-0000-4000-8000-000000000003/readiness HTTP/1.1
 Host: localhost:8080
 Cookie: JSESSIONID=example-session
 ```
@@ -7162,10 +7621,41 @@ Schema: [BlueprintVersion](data-contracts.md#blueprintversion).
           "count": 2
         }
       ],
-      "repeatPolicy": "UNSEEN_TODAY"
+      "repeatPolicy": "UNSEEN_TODAY",
+      "sources": [
+        {
+          "id": "00000000-0000-4000-8000-000000000100",
+          "code": "UTBK_2025_A",
+          "title": "Sumber UTBK 2025 paket A",
+          "sourceYear": 2025,
+          "status": "ACTIVE",
+          "usageScope": "BOTH"
+        }
+      ]
     }
   ],
-  "ready": true
+  "ready": true,
+  "scoringPolicy": {
+    "id": "00000000-0000-4000-8000-000000000070",
+    "code": "BINARY_100",
+    "version": 1,
+    "method": "BINARY",
+    "scale": 100,
+    "rules": {
+      "correctPoints": 1,
+      "wrongPoints": 0,
+      "emptyPoints": 0
+    },
+    "status": "ACTIVE",
+    "deletable": false,
+    "usage": {
+      "blueprintVersions": 1,
+      "assessmentVersions": 0,
+      "scoreRuns": 0,
+      "leaderboardCohorts": 0,
+      "total": 1
+    }
+  }
 }
 ```
 
@@ -7291,7 +7781,10 @@ Schema: [PageResponseQuestionSource](data-contracts.md#pageresponsequestionsourc
       "status": "ACTIVE",
       "questionCount": 100,
       "publishedCount": 80,
-      "usageScope": "BOTH"
+      "usageScope": "BOTH",
+      "revision": 0,
+      "publishedToStudents": false,
+      "practiceQuestionCount": 40
     }
   ],
   "total": 1,
@@ -7359,7 +7852,10 @@ Schema: [QuestionSource](data-contracts.md#questionsource).
   "status": "ACTIVE",
   "questionCount": 100,
   "publishedCount": 80,
-  "usageScope": "BOTH"
+  "usageScope": "BOTH",
+  "revision": 0,
+  "publishedToStudents": false,
+  "practiceQuestionCount": 40
 }
 ```
 
@@ -7410,7 +7906,10 @@ Schema: [QuestionSource](data-contracts.md#questionsource).
   "status": "ACTIVE",
   "questionCount": 100,
   "publishedCount": 80,
-  "usageScope": "BOTH"
+  "usageScope": "BOTH",
+  "revision": 0,
+  "publishedToStudents": false,
+  "practiceQuestionCount": 40
 }
 ```
 
@@ -7471,7 +7970,10 @@ Schema: [QuestionSource](data-contracts.md#questionsource).
   "status": "ACTIVE",
   "questionCount": 100,
   "publishedCount": 80,
-  "usageScope": "BOTH"
+  "usageScope": "BOTH",
+  "revision": 0,
+  "publishedToStudents": false,
+  "practiceQuestionCount": 40
 }
 ```
 
@@ -7592,7 +8094,10 @@ Schema: [QuestionSource](data-contracts.md#questionsource).
   "status": "ACTIVE",
   "questionCount": 100,
   "publishedCount": 80,
-  "usageScope": "BOTH"
+  "usageScope": "BOTH",
+  "revision": 0,
+  "publishedToStudents": false,
+  "practiceQuestionCount": 40
 }
 ```
 
@@ -7699,7 +8204,7 @@ Cache-Control: no-store
 
 **POST `/api/v1/staff/workbook-imports`**
 
-Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Kunci A atau daftar eksplisit B, C, D dibaca sebagai SINGLE_CHOICE atau MULTIPLE_CHOICE. Matriks benar-salah belum didukung dan tetap invalid.
+Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Kunci A atau daftar eksplisit B, C, D dibaca sebagai SINGLE_CHOICE atau MULTIPLE_CHOICE. Matriks benar-salah belum didukung dan tetap invalid. Untuk template V3, Nama Paket, Tahun, dan Dipakai Untuk di sheet INFO_PAKET harus sama dengan metadata.
 
 Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 202**.
 
@@ -7767,7 +8272,14 @@ Schema: [WorkbookImport](data-contracts.md#workbookimport).
       "invalidCount": 0
     }
   ],
-  "templateVersionId": "00000000-0000-4000-8000-000000000120"
+  "templateVersionId": "00000000-0000-4000-8000-000000000120",
+  "errorDetail": null,
+  "submittedReleaseId": null,
+  "originalName": "soal-utbk.xlsx",
+  "uploader": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "displayName": "Tim Konten"
+  }
 }
 ```
 
@@ -7779,6 +8291,7 @@ Schema: [WorkbookImport](data-contracts.md#workbookimport).
 - 400 IMAGE_FORMAT / INVALID_IMAGE / IMAGE_ANCHOR_INVALID / ORPHAN_IMAGE.
 - 409 INVALID_CONTENT_SCOPE.
 - 413 FILE_TOO_LARGE.
+- 400 TEMPLATE_METADATA_MISMATCH / TEMPLATE_SCOPE_REQUIRED / TEMPLATE_SCOPE_MISMATCH.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e119"></a>
@@ -7839,7 +8352,14 @@ Schema: [PageResponseWorkbookImport](data-contracts.md#pageresponseworkbookimpor
           "invalidCount": 0
         }
       ],
-      "templateVersionId": "00000000-0000-4000-8000-000000000120"
+      "templateVersionId": "00000000-0000-4000-8000-000000000120",
+      "errorDetail": null,
+      "submittedReleaseId": null,
+      "originalName": "soal-utbk.xlsx",
+      "uploader": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "displayName": "Tim Konten"
+      }
     }
   ],
   "total": 1,
@@ -7860,7 +8380,7 @@ Schema: [PageResponseWorkbookImport](data-contracts.md#pageresponseworkbookimpor
 
 **GET `/api/v1/staff/workbook-imports/{id}`**
 
-Status batch/job, hitungan valid-invalid, dan status tiap sheet. READY berarti siap direview/disimpan, bukan otomatis published.
+Status batch/job, hitungan valid-invalid, dan status tiap sheet. READY berarti siap direview/disimpan, bukan otomatis published. errorDetail menjelaskan sheet atau sel penyebab file gagal dibaca. submittedReleaseId terisi setelah paket dikirim ke admin.
 
 Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
 
@@ -7908,7 +8428,14 @@ Schema: [WorkbookImport](data-contracts.md#workbookimport).
       "invalidCount": 0
     }
   ],
-  "templateVersionId": "00000000-0000-4000-8000-000000000120"
+  "templateVersionId": "00000000-0000-4000-8000-000000000120",
+  "errorDetail": null,
+  "submittedReleaseId": null,
+  "originalName": "soal-utbk.xlsx",
+  "uploader": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "displayName": "Tim Konten"
+  }
 }
 ```
 
@@ -7926,7 +8453,7 @@ Schema: [WorkbookImport](data-contracts.md#workbookimport).
 
 **GET `/api/v1/staff/workbook-imports/{id}/candidates`**
 
-Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400.
+Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400. validationIssues berisi penjelasan berbahasa Indonesia untuk setiap kode di validationErrors.
 
 Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
 
@@ -7986,13 +8513,15 @@ Schema: [CandidatePage](data-contracts.md#candidatepage).
         "explanation": "Dua ditambah tiga sama dengan lima.",
         "shuffleAllowed": false,
         "images": [],
-        "answerType": "SINGLE_CHOICE"
+        "answerType": "SINGLE_CHOICE",
+        "answerPayload": null
       },
       "draftContent": null,
       "validationErrors": [],
       "expectedVersionId": null,
       "resolvedQuestionId": null,
-      "resolvedVersionId": null
+      "resolvedVersionId": null,
+      "validationIssues": []
     }
   ],
   "total": 1,
@@ -8069,7 +8598,8 @@ Body: [CandidateCorrection](data-contracts.md#candidatecorrection). Wajib/valida
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   }
 }
 ```
@@ -8107,13 +8637,15 @@ Schema: [ExcelCandidate](data-contracts.md#excelcandidate).
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   },
   "draftContent": null,
   "validationErrors": [],
   "expectedVersionId": null,
   "resolvedQuestionId": null,
-  "resolvedVersionId": null
+  "resolvedVersionId": null,
+  "validationIssues": []
 }
 ```
 
@@ -8200,7 +8732,8 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     }
   }
 ]
@@ -8263,7 +8796,10 @@ Schema: [PageResponseQuestionSource](data-contracts.md#pageresponsequestionsourc
       "status": "ACTIVE",
       "questionCount": 100,
       "publishedCount": 80,
-      "usageScope": "BOTH"
+      "usageScope": "BOTH",
+      "revision": 0,
+      "publishedToStudents": false,
+      "practiceQuestionCount": 40
     }
   ],
   "total": 1,
@@ -8318,7 +8854,10 @@ Schema: [QuestionSource](data-contracts.md#questionsource).
   "status": "ACTIVE",
   "questionCount": 100,
   "publishedCount": 80,
-  "usageScope": "BOTH"
+  "usageScope": "BOTH",
+  "revision": 0,
+  "publishedToStudents": false,
+  "practiceQuestionCount": 40
 }
 ```
 
@@ -8514,7 +9053,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   }
 }
 ```
@@ -8649,7 +9189,14 @@ Schema: [WorkbookImport](data-contracts.md#workbookimport).
       "invalidCount": 0
     }
   ],
-  "templateVersionId": "00000000-0000-4000-8000-000000000120"
+  "templateVersionId": "00000000-0000-4000-8000-000000000120",
+  "errorDetail": null,
+  "submittedReleaseId": null,
+  "originalName": "soal-utbk.xlsx",
+  "uploader": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "displayName": "Tim Konten"
+  }
 }
 ```
 
@@ -8731,7 +9278,8 @@ Schema: array dari [TemplateVersion](data-contracts.md#templateversion).
         "subtestId": "00000000-0000-4000-8000-000000000004",
         "subtestName": "Penalaran Numerik"
       }
-    ]
+    ],
+    "schemaVersion": 1
   }
 ]
 ```
@@ -8804,7 +9352,8 @@ Schema: [TemplateVersion](data-contracts.md#templateversion).
       "subtestId": "00000000-0000-4000-8000-000000000004",
       "subtestName": "Penalaran Numerik"
     }
-  ]
+  ],
+  "schemaVersion": 1
 }
 ```
 
@@ -8828,6 +9377,9 @@ Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
 | Nama | Letak | Wajib | Tipe / batas |
 |---|---|---|---|
 | id | path | Ya | string (uuid); — |
+| sourceYear | query | Tidak | integer (int32); minimum=1900; maximum=2200 |
+| sourceTitle | query | Tidak | string; minLength=0; maxLength=180 |
+| usageScope | query | Tidak | string; pattern=PRACTICE\|TRYOUT\|BOTH |
 
 #### Contoh request
 
@@ -8974,6 +9526,9 @@ Akses: **Session + role QUESTION_STAFF atau PLATFORM_ADMIN**. Sukses utama: **HT
 | trashed | query | Tidak | boolean; — |
 | offset | query | Tidak | integer (int32); minimum=0 |
 | limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+| search | query | Tidak | string; minLength=0; maxLength=180 |
+| examTypeId | query | Tidak | string (uuid); — |
+| stage | query | Tidak | string; pattern=CORRECTION\|READY\|DRAFT\|PUBLISHED |
 
 #### Contoh request
 
@@ -9015,7 +9570,13 @@ Schema: [PageResponseUploadHistoryItem](data-contracts.md#pageresponseuploadhist
         "deleteBlockedReason": null,
         "canRestore": false,
         "restoreBlockedReason": "NOT_IN_TRASH"
-      }
+      },
+      "invalidUnsavedCount": 44,
+      "validUnsavedCount": 104,
+      "draftCount": 2,
+      "publishedCount": 10,
+      "poolEligibleCount": 10,
+      "snapshotToken": "example-snapshot-token"
     }
   ],
   "total": 1,
@@ -9034,7 +9595,7 @@ Schema: [PageResponseUploadHistoryItem](data-contracts.md#pageresponseuploadhist
 
 **POST `/api/v1/staff/imports/{id}/trash`**
 
-Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.
+Soft delete riwayat dan tutup akses kandidat/file sumber. V16 mengeluarkan semua master terkait dari pool sesi baru (tryout, latihan dan katalog). Master, provenance, gambar, sumber koleksi dan snapshot sesi lama tetap tersimpan. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.
 
 Akses: **Session + role QUESTION_STAFF atau PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
 
@@ -9092,7 +9653,13 @@ Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
     "deleteBlockedReason": "ALREADY_TRASHED",
     "canRestore": true,
     "restoreBlockedReason": null
-  }
+  },
+  "invalidUnsavedCount": 44,
+  "validUnsavedCount": 104,
+  "draftCount": 2,
+  "publishedCount": 10,
+  "poolEligibleCount": 10,
+  "snapshotToken": "example-snapshot-token"
 }
 ```
 
@@ -9115,7 +9682,7 @@ Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
 
 **POST `/api/v1/staff/imports/{id}/restore`**
 
-Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.
+Pulihkan unggahan dan kandidat; soal terbit kembali layak untuk sesi baru jika tidak diarsipkan/ditarik dan tidak terkait unggahan lain di trash. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.
 
 Akses: **Session + role QUESTION_STAFF atau PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
 
@@ -9173,7 +9740,13 @@ Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
     "deleteBlockedReason": null,
     "canRestore": false,
     "restoreBlockedReason": "NOT_IN_TRASH"
-  }
+  },
+  "invalidUnsavedCount": 44,
+  "validUnsavedCount": 104,
+  "draftCount": 2,
+  "publishedCount": 10,
+  "poolEligibleCount": 10,
+  "snapshotToken": "example-snapshot-token"
 }
 ```
 
@@ -9196,7 +9769,7 @@ Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
 
 **POST `/api/v1/staff/workbook-imports/{id}/trash`**
 
-Soft delete riwayat dan tutup akses kandidat/file sumber, tanpa menghapus master, provenance, gambar terpakai, sumber koleksi, atau sesi siswa. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.
+Soft delete riwayat dan tutup akses kandidat/file sumber. V16 mengeluarkan semua master terkait dari pool sesi baru (tryout, latihan dan katalog). Master, provenance, gambar, sumber koleksi dan snapshot sesi lama tetap tersimpan. Hanya batch READY/NEEDS_INPUT/FAILED dengan job SUCCEEDED/FAILED.
 
 Akses: **Session + role QUESTION_STAFF atau PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
 
@@ -9254,7 +9827,13 @@ Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
     "deleteBlockedReason": "ALREADY_TRASHED",
     "canRestore": true,
     "restoreBlockedReason": null
-  }
+  },
+  "invalidUnsavedCount": 44,
+  "validUnsavedCount": 104,
+  "draftCount": 2,
+  "publishedCount": 10,
+  "poolEligibleCount": 10,
+  "snapshotToken": "example-snapshot-token"
 }
 ```
 
@@ -9277,7 +9856,7 @@ Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
 
 **POST `/api/v1/staff/workbook-imports/{id}/restore`**
 
-Pulihkan unggahan dan kandidat. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.
+Pulihkan unggahan dan kandidat; soal terbit kembali layak untuk sesi baru jika tidak diarsipkan/ditarik dan tidak terkait unggahan lain di trash. Menolak jika file identik sudah diunggah ulang dalam scope/pengunggah yang sama. Tidak membuat ulang master atau menjalankan worker.
 
 Akses: **Session + role QUESTION_STAFF atau PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
 
@@ -9335,7 +9914,13 @@ Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
     "deleteBlockedReason": null,
     "canRestore": false,
     "restoreBlockedReason": "NOT_IN_TRASH"
-  }
+  },
+  "invalidUnsavedCount": 44,
+  "validUnsavedCount": 104,
+  "draftCount": 2,
+  "publishedCount": 10,
+  "poolEligibleCount": 10,
+  "snapshotToken": "example-snapshot-token"
 }
 ```
 
@@ -9351,6 +9936,6027 @@ Schema: [UploadHistoryItem](data-contracts.md#uploadhistoryitem).
 - 403 NOT_UPLOAD_OWNER.
 - 404 NOT_FOUND (termasuk format endpoint salah).
 - 409 IMPORT_BUSY / IMPORT_STALE / ACTIVE_UPLOAD_EXISTS / ALREADY_TRASHED / NOT_IN_TRASH.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Belajar berdasarkan sumber soal
+
+<a id="e141"></a>
+### 141. Katalog sumber soal terbit
+
+**GET `/api/v1/catalog/question-sets`**
+
+Menampilkan sumber soal aktif yang mempunyai soal terbit untuk mode TRYOUT atau PRACTICE. Filter opsional: category, examTypeId, sourceYear dan search; offset default 0, limit default 12 maksimal 100.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| mode | query | Ya | string; pattern=TRYOUT\|PRACTICE |
+| category | query | Tidak | string; minLength=0; maxLength=80 |
+| examTypeId | query | Tidak | string (uuid); — |
+| sourceYear | query | Tidak | integer (int32); minimum=1900; maximum=2200 |
+| search | query | Tidak | string; minLength=0; maxLength=120 |
+| offset | query | Tidak | integer (int32); minimum=0 |
+| limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+
+#### Contoh request
+
+```http
+GET /api/v1/catalog/question-sets HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PageResponseSourceCard](data-contracts.md#pageresponsesourcecard).
+
+```json
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000026",
+      "title": "Sumber UTBK 2025 Paket A",
+      "sourceYear": 2025,
+      "category": "UTBK",
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "examType": "SNBT",
+      "usageScope": "BOTH",
+      "questionCount": 120
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 12
+}
+```
+
+- items kosong adalah hasil valid; backend tidak membuat data dummy.
+- TRYOUT menerima sumber berscope TRYOUT/BOTH, sedangkan PRACTICE menerima PRACTICE/BOTH. questionCount hanya menghitung soal terbit yang masih layak dipakai.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 INVALID_FILTER.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e142"></a>
+### 142. Detail sumber dan subtes
+
+**GET `/api/v1/catalog/question-sets/{id}`**
+
+Membaca stok soal terbit per subtes untuk satu sumber dan mode. Response tidak berisi kunci jawaban, konten soal atau file workbook sumber.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| mode | query | Ya | string; pattern=TRYOUT\|PRACTICE |
+
+#### Contoh request
+
+```http
+GET /api/v1/catalog/question-sets/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [SourceDetail](data-contracts.md#sourcedetail).
+
+```json
+{
+  "source": {
+    "id": "00000000-0000-4000-8000-000000000026",
+    "title": "Sumber UTBK 2025 Paket A",
+    "sourceYear": 2025,
+    "category": "UTBK",
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "examType": "SNBT",
+    "usageScope": "BOTH",
+    "questionCount": 120
+  },
+  "mode": "PRACTICE",
+  "secondsPerQuestion": 120,
+  "maxPracticeQuestionCount": 50,
+  "sections": [
+    {
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "code": "PU",
+      "name": "Penalaran Umum",
+      "questionCount": 30
+    }
+  ]
+}
+```
+
+- secondsPerQuestion saat ini 120. maxPracticeQuestionCount dibatasi 50 dan stok sumber.
+- Mode harus sesuai usageScope sumber; sumber arsip atau tanpa stok terbit tidak tersedia untuk sesi baru.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 INVALID_FILTER.
+- 404 SOURCE_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e143"></a>
+### 143. Mulai sesi dari sumber soal
+
+**POST `/api/v1/question-sets/{id}/attempts`**
+
+Membuat sesi TRYOUT dari seluruh soal terbit pada sumber atau PRACTICE dari satu subtes, dengan idempotency dan aturan sesi aktif yang sama seperti flow belajar lain.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| Idempotency-Key | header | Ya | string; minLength=8; maxLength=128; pattern=^[A-Za-z0-9._:-]{8,128}$ |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/question-sets/00000000-0000-4000-8000-000000000006/attempts HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Idempotency-Key: example-start-001
+Content-Type: application/json
+```
+
+Body: [StartSourceRequest](data-contracts.md#startsourcerequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "mode": "PRACTICE",
+  "subtestId": "00000000-0000-4000-8000-000000000004",
+  "questionCount": 10
+}
+```
+
+#### Response
+
+Schema: [SessionResponse](data-contracts.md#sessionresponse).
+
+```json
+{
+  "attemptId": "00000000-0000-4000-8000-000000000006",
+  "tryoutId": "00000000-0000-4000-8000-000000000002",
+  "mode": "TRYOUT",
+  "status": "IN_PROGRESS",
+  "terminalReason": null,
+  "serverNow": "2026-11-19T07:00:00Z",
+  "startedAt": "2026-11-19T07:00:00Z",
+  "deadlineAt": "2026-11-19T08:30:00Z",
+  "questions": [
+    {
+      "position": 1,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    },
+    {
+      "position": 2,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    },
+    {
+      "position": 3,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    }
+  ],
+  "finalizedAt": null,
+  "context": {
+    "title": "Tryout UTBK - Contoh",
+    "category": "UTBK",
+    "examType": "Tes Numerik Contoh",
+    "topicId": null,
+    "topicName": null,
+    "sections": [
+      {
+        "position": 1,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "name": "Penalaran Numerik Contoh",
+        "questionCount": 3
+      }
+    ]
+  },
+  "integrity": {
+    "violationCount": 0,
+    "maximumViolations": 3
+  }
+}
+```
+
+- TRYOUT tidak menerima subtestId/questionCount. PRACTICE memerlukan subtestId; questionCount opsional 1–50 dan default min(10, stok).
+- TRYOUT memakai 120 detik per soal dan kuota harian. PRACTICE tidak memakai kuota tryout dan memakai RECYCLE_OLDEST.
+- Sumber parsial merupakan latihan berbentuk tryout, bukan simulasi ujian resmi lengkap.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 INVALID_SOURCE_REQUEST.
+- 409 IDEMPOTENCY_CONFLICT.
+- 409 DAILY_QUOTA_EXHAUSTED.
+- 409 POOL_NOT_READY.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Kesiapan katalog admin
+
+<a id="e144"></a>
+### 144. Preview kesiapan komposisi
+
+**POST `/api/v1/admin/blueprints/{id}/preview-readiness`**
+
+Memvalidasi komposisi blueprint yang belum disimpan dan menghitung stok global, kekurangan, alasan, metadata policy serta sumber per subtes. Operasi read-only dan tidak membuat versi blueprint.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/blueprints/00000000-0000-4000-8000-000000000006/preview-readiness HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [PreviewRequest](data-contracts.md#previewrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "durationSeconds": 600,
+  "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+  "sections": [
+    {
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "questionCount": 2,
+      "questionSetIds": [
+        "00000000-0000-4000-8000-000000000026"
+      ],
+      "difficultyQuotas": [],
+      "repeatPolicy": "RECYCLE_OLDEST",
+      "topicId": null,
+      "sourceYear": null
+    }
+  ]
+}
+```
+
+#### Response
+
+Schema: [CompositionPreview](data-contracts.md#compositionpreview).
+
+```json
+{
+  "blueprintId": "00000000-0000-4000-8000-000000000002",
+  "durationSeconds": 600,
+  "scoringPolicy": {
+    "id": "00000000-0000-4000-8000-000000000070",
+    "code": "BINARY_100",
+    "version": 1,
+    "method": "BINARY",
+    "scale": 100,
+    "rules": {
+      "correctPoints": 1,
+      "wrongPoints": 0,
+      "emptyPoints": 0
+    },
+    "status": "ACTIVE",
+    "deletable": false,
+    "usage": {
+      "blueprintVersions": 1,
+      "assessmentVersions": 0,
+      "scoreRuns": 0,
+      "leaderboardCohorts": 0,
+      "total": 1
+    }
+  },
+  "ready": true,
+  "validationIssues": [],
+  "sections": [
+    {
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum",
+      "questionCount": 2,
+      "available": 30,
+      "shortage": 0,
+      "reasons": [],
+      "sources": [
+        {
+          "id": "00000000-0000-4000-8000-000000000026",
+          "code": "UTBK_2025_A",
+          "title": "Sumber UTBK 2025 Paket A",
+          "sourceYear": 2025,
+          "status": "ACTIVE",
+          "usageScope": "BOTH"
+        }
+      ],
+      "requestedDifficultyTotal": 2,
+      "difficultyQuotasValid": true,
+      "difficultyReadiness": [
+        {
+          "difficulty": "EASY",
+          "requested": 1,
+          "available": 12,
+          "shortage": 0
+        },
+        {
+          "difficulty": "MEDIUM",
+          "requested": 1,
+          "available": 10,
+          "shortage": 0
+        },
+        {
+          "difficulty": "HARD",
+          "requested": 0,
+          "available": 8,
+          "shortage": 0
+        }
+      ]
+    }
+  ]
+}
+```
+
+- ready hanya menggambarkan konfigurasi dan stok global; repeat policy, exposure personal dan kuota pengguna tetap diperiksa saat start.
+- difficultyQuotas kosong memakai pool tanpa pembagian difficulty. Jika diisi, jumlah alokasi harus sama dengan questionCount.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 INVALID_DIFFICULTY_ALLOCATION.
+- 404 BLUEPRINT_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e145"></a>
+### 145. Diagnosa visibilitas blueprint
+
+**GET `/api/v1/admin/blueprints/{id}/visibility`**
+
+Menjelaskan apakah blueprint tampil di katalog dan apakah pool global siap, disertai alasan root serta shortage/reason per section.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/blueprints/00000000-0000-4000-8000-000000000006/visibility HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [BlueprintVisibility](data-contracts.md#blueprintvisibility).
+
+```json
+{
+  "blueprintId": "00000000-0000-4000-8000-000000000002",
+  "activeVersionId": "00000000-0000-4000-8000-000000000003",
+  "revision": 4,
+  "visibleInCatalog": true,
+  "globalPoolReady": true,
+  "personallyChecked": false,
+  "reasons": [],
+  "sections": [
+    {
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum",
+      "questionCount": 2,
+      "available": 30,
+      "shortage": 0,
+      "reasons": [],
+      "sources": [
+        {
+          "id": "00000000-0000-4000-8000-000000000026",
+          "code": "UTBK_2025_A",
+          "title": "Sumber UTBK 2025 Paket A",
+          "sourceYear": 2025,
+          "status": "ACTIVE",
+          "usageScope": "BOTH"
+        }
+      ],
+      "requestedDifficultyTotal": 2,
+      "difficultyQuotasValid": true,
+      "difficultyReadiness": [
+        {
+          "difficulty": "EASY",
+          "requested": 1,
+          "available": 12,
+          "shortage": 0
+        },
+        {
+          "difficulty": "MEDIUM",
+          "requested": 1,
+          "available": 10,
+          "shortage": 0
+        },
+        {
+          "difficulty": "HARD",
+          "requested": 0,
+          "available": 8,
+          "shortage": 0
+        }
+      ]
+    }
+  ]
+}
+```
+
+- visibleInCatalog mengikuti status blueprint, versi aktif dan taxonomy aktif. globalPoolReady dilaporkan terpisah.
+- personallyChecked selalu false karena endpoint admin tidak mengevaluasi exposure atau kuota satu siswa.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 BLUEPRINT_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e146"></a>
+### 146. Preview dampak sumber soal
+
+**GET `/api/v1/admin/question-sets/{id}/availability`**
+
+Menampilkan status/revision sumber, jumlah soal terbit, visibilitas practice, jumlah tryout aktif yang mereferensikan sumber, warning stabil dan waktu kalkulasi.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/question-sets/00000000-0000-4000-8000-000000000006/availability HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [QuestionSourceAvailability](data-contracts.md#questionsourceavailability).
+
+```json
+{
+  "source": {
+    "id": "00000000-0000-4000-8000-000000000026",
+    "status": "ACTIVE",
+    "revision": 3,
+    "usageScope": "BOTH",
+    "publishedCount": 120,
+    "publishedToStudents": true,
+    "practiceConfigured": true,
+    "practiceSections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000003",
+        "code": "TWK",
+        "name": "Tes Wawasan Kebangsaan",
+        "availableCount": 100,
+        "questionCount": 15
+      }
+    ]
+  },
+  "visibleInPracticeCatalog": true,
+  "referencingActiveTryoutCount": 1,
+  "warnings": [
+    "AFFECTS_PRACTICE_CATALOG",
+    "AFFECTS_ACTIVE_TRYOUTS"
+  ],
+  "calculatedAt": "2026-11-22T07:00:00Z"
+}
+```
+
+- Response ini adalah token baca sebelum perubahan status. Gunakan source.revision sebagai expectedRevision pada mutasi.
+- Tidak membuka file workbook, isi soal atau kunci jawaban kepada admin.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 SOURCE_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e147"></a>
+### 147. Ubah status sumber dengan revision check
+
+**PATCH `/api/v1/admin/question-sets/{id}/status`**
+
+Mengaktifkan atau mengarsipkan sumber secara atomik dengan optimistic revision dan audit alasan. Perubahan hanya memengaruhi sesi baru.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+PATCH /api/v1/admin/question-sets/00000000-0000-4000-8000-000000000006/status HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [QuestionSourceStatusRequest](data-contracts.md#questionsourcestatusrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "status": "ARCHIVED",
+  "expectedRevision": 3,
+  "reason": "Menghentikan sumber selama peninjauan materi"
+}
+```
+
+#### Response
+
+Schema: [QuestionSourceAvailability](data-contracts.md#questionsourceavailability).
+
+```json
+{
+  "source": {
+    "id": "00000000-0000-4000-8000-000000000026",
+    "status": "ACTIVE",
+    "revision": 3,
+    "usageScope": "BOTH",
+    "publishedCount": 120,
+    "publishedToStudents": true,
+    "practiceConfigured": true,
+    "practiceSections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000003",
+        "code": "TWK",
+        "name": "Tes Wawasan Kebangsaan",
+        "availableCount": 100,
+        "questionCount": 15
+      }
+    ]
+  },
+  "visibleInPracticeCatalog": true,
+  "referencingActiveTryoutCount": 1,
+  "warnings": [
+    "AFFECTS_PRACTICE_CATALOG",
+    "AFFECTS_ACTIVE_TRYOUTS"
+  ],
+  "calculatedAt": "2026-11-22T07:00:00Z"
+}
+```
+
+- Reload availability setelah konflik revision sebelum mencoba kembali.
+- Attempt yang sudah dibuat mempertahankan snapshot soal dan tetap dapat diselesaikan. Arsip menghentikan pemilihan baru dari katalog practice dan blueprint yang mereferensikan sumber.
+- Arsip juga mencabut publikasi ke siswa. Setelah diaktifkan kembali, sumber harus diterbitkan ulang lewat endpoint publication.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 409 SOURCE_STATUS_STALE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e148"></a>
+### 148. Terbitkan atau tarik sumber dari siswa
+
+**PATCH `/api/v1/admin/question-sets/{id}/publication`**
+
+Menentukan apakah sumber tampil di katalog latihan dan pool latihan topik siswa. Menyetujui release tidak menerbitkan sumber; sumber baru selalu mulai sebagai belum terbit.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+PATCH /api/v1/admin/question-sets/00000000-0000-4000-8000-000000000006/publication HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [QuestionSourcePublicationRequest](data-contracts.md#questionsourcepublicationrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "published": true,
+  "practiceSections": [
+    {
+      "subtestId": "00000000-0000-4000-8000-000000000003",
+      "questionCount": 15
+    }
+  ],
+  "expectedRevision": 3,
+  "reason": "Materi sudah diperiksa dan siap untuk siswa"
+}
+```
+
+#### Response
+
+Schema: [QuestionSourceAvailability](data-contracts.md#questionsourceavailability).
+
+```json
+{
+  "source": {
+    "id": "00000000-0000-4000-8000-000000000026",
+    "status": "ACTIVE",
+    "revision": 3,
+    "usageScope": "BOTH",
+    "publishedCount": 120,
+    "publishedToStudents": true,
+    "practiceConfigured": true,
+    "practiceSections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000003",
+        "code": "TWK",
+        "name": "Tes Wawasan Kebangsaan",
+        "availableCount": 100,
+        "questionCount": 15
+      }
+    ]
+  },
+  "visibleInPracticeCatalog": true,
+  "referencingActiveTryoutCount": 1,
+  "warnings": [
+    "AFFECTS_PRACTICE_CATALOG",
+    "AFFECTS_ACTIVE_TRYOUTS"
+  ],
+  "calculatedAt": "2026-11-22T07:00:00Z"
+}
+```
+
+- practiceSections mengatur jumlah soal terbanyak per sesi latihan untuk tiap subtes, total 1–50. Angka 0 atau subtes yang tidak dikirim berarti tidak ikut.
+- practiceSections boleh dikosongkan: pengaturan tersimpan dipakai lagi, atau dibagi rata maksimal 50 jika belum pernah diatur. Kirim lagi dengan published=true untuk mengubah jumlah pada sumber yang sudah terbit.
+- Gunakan source.revision dari availability sebagai expectedRevision. Perubahan dicatat di audit.
+- Tidak memengaruhi paket tryout: soal yang disetujui tetap bisa disusun admin menjadi paket, dan paket tampil setelah diterbitkan.
+- Release baru pada sumber yang sudah terbit langsung dipakai siswa setelah admin menyetujuinya.
+- Sesi yang sudah berjalan tetap bisa diselesaikan setelah sumber ditarik.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 INVALID_PRACTICE_SECTIONS.
+- 409 SOURCE_STATUS_STALE.
+- 409 SOURCE_NOT_APPROVED.
+- 409 SOURCE_ARCHIVED.
+- 409 PRACTICE_STOCK_CHANGED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Review dan publikasi staff
+
+<a id="e149"></a>
+### 149. Ringkasan tahap koleksi unggahan
+
+**GET `/api/v1/staff/uploads/{id}/summary`**
+
+Mengembalikan satu snapshot konsisten jumlah kandidat invalid/valid yang belum disimpan, draft, published dan soal yang layak masuk pool.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/uploads/00000000-0000-4000-8000-000000000006/summary HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [CollectionSummary](data-contracts.md#collectionsummary).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000020",
+  "originalName": "SNBT_TO9.xlsx",
+  "sourceTitle": "SNBT TO9",
+  "uploader": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "displayName": "Tim Konten"
+  },
+  "createdAt": "2026-11-22T01:00:00Z",
+  "revision": 3,
+  "snapshotToken": "upload:3:summary",
+  "invalidUnsavedCount": 4,
+  "validUnsavedCount": 12,
+  "draftCount": 8,
+  "publishedCount": 96,
+  "poolEligibleCount": 92
+}
+```
+
+- revision adalah revision import untuk aksi trash/restore, bukan revision satu soal. snapshotToken mengidentifikasi snapshot ringkasan yang dibaca.
+- Endpoint hanya untuk QUESTION_STAFF; PLATFORM_ADMIN tidak memperoleh akses isi workflow review melalui role admin saja.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 UPLOAD_NOT_FOUND.
+- 410 IMPORT_TRASHED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e150"></a>
+### 150. Publikasi setelah review ketat
+
+**POST `/api/v1/staff/questions/{id}/publish-reviewed`**
+
+Menerbitkan versi draft yang sudah diperiksa dengan expectedVersionId, expectedRevision dan alasan wajib dalam satu operasi atomik.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/questions/00000000-0000-4000-8000-000000000007/publish-reviewed HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [PublishReviewedRequest](data-contracts.md#publishreviewedrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedVersionId": "00000000-0000-4000-8000-000000000008",
+  "expectedRevision": 2,
+  "reason": "Isi, kunci dan pembahasan telah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000007",
+  "versionId": "00000000-0000-4000-8000-000000000008",
+  "code": "Q-00000000-0000-4000-8000-000000000007",
+  "version": 1,
+  "status": "DRAFT",
+  "subtestId": "00000000-0000-4000-8000-000000000004",
+  "topicId": "00000000-0000-4000-8000-000000000005",
+  "sourceYear": 2026,
+  "sourceTitle": "Contoh PDF PastiSiap",
+  "sourcePage": 1,
+  "content": {
+    "stemText": "Berapa hasil 2 + 3?",
+    "options": [
+      {
+        "code": "A",
+        "text": "4",
+        "correct": false,
+        "weight": 0
+      },
+      {
+        "code": "B",
+        "text": "5",
+        "correct": true,
+        "weight": 1
+      }
+    ],
+    "explanation": "Dua ditambah tiga sama dengan lima.",
+    "shuffleAllowed": false,
+    "images": [],
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
+  }
+}
+```
+
+- Replay persis tidak menggandakan audit review. Token berbeda atau draft yang berubah ditolak agar pemeriksaan lama tidak menerbitkan konten baru.
+- Validasi publish tetap memeriksa struktur soal, kunci, pembahasan dan aturan tipe jawaban.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 409 REVISION_CONFLICT.
+- 409 VERSION_MISMATCH.
+- 409 INVALID_PUBLICATION.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Template soal V3
+
+<a id="e151"></a>
+### 151. Unduh file perbaikan
+
+**GET `/api/v1/staff/workbook-imports/{id}/correction-file`**
+
+Salinan file Excel yang diunggah. Sel bermasalah berwarna merah dan alasannya ada di kolom Catatan Sistem. File ini bisa diperbaiki lalu diunggah lagi.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/workbook-imports/00000000-0000-4000-8000-000000000006/correction-file HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+Cache-Control: no-store
+
+[binary file]
+```
+
+- File XLSM dikembalikan sebagai XLSM.
+- Koreksi yang dibuat lewat web tidak ikut ditulis ke file ini.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 NOT_FOUND.
+- 409 NO_INVALID_ROWS.
+- 409 TEMPLATE_V3_REQUIRED.
+- 410 IMPORT_TRASHED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e152"></a>
+### 152. Kirim paket ke admin
+
+**POST `/api/v1/staff/workbook-imports/{id}/submit`**
+
+Menyimpan, menerbitkan, dan mengirim semua soal ke antrean persetujuan admin dalam satu transaksi. Hanya untuk unggahan V3 yang semua barisnya valid.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/workbook-imports/00000000-0000-4000-8000-000000000006/submit HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [MutationReason](data-contracts.md#mutationreason). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
+}
+```
+
+#### Response
+
+Schema: [ReleaseSummary](data-contracts.md#releasesummary).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000130",
+  "questionSetId": "00000000-0000-4000-8000-000000000100",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "sourceCode": "CPNS_2027_PAKET_A",
+  "sourceTitle": "CPNS Paket A",
+  "sourceYear": 2027,
+  "releaseNumber": 1,
+  "status": "SUBMITTED",
+  "usageScope": "BOTH",
+  "revision": 1,
+  "requestedCount": 110,
+  "itemCount": 110,
+  "excludedCount": 0,
+  "createdBy": "00000000-0000-4000-8000-000000000001",
+  "submittedBy": "00000000-0000-4000-8000-000000000001",
+  "approvedBy": null,
+  "rejectedBy": null,
+  "supersededBy": null,
+  "decisionReason": null,
+  "createdAt": "2026-12-28T07:00:00Z",
+  "submittedAt": "2026-12-28T07:00:00Z",
+  "approvedAt": null,
+  "rejectedAt": null,
+  "updatedAt": "2026-12-28T07:00:00Z"
+}
+```
+
+- Permintaan ulang mengembalikan release yang sama. Release baru hanya dibuat jika release sebelumnya ditolak admin.
+- Release memuat semua soal terbit pada sumber yang sama, karena persetujuan menggantikan release sebelumnya.
+- Admin memutuskan lewat /api/v1/admin/question-set-releases/{id}/approve atau /reject.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 404 NOT_FOUND.
+- 409 WORKBOOK_NOT_READY.
+- 409 TEMPLATE_V3_REQUIRED.
+- 409 CANDIDATE_STALE.
+- 409 QUESTION_WITHDRAWN.
+- 409 SOURCE_ARCHIVED.
+- 410 IMPORT_TRASHED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Poin dan kuota
+
+<a id="e153"></a>
+### 153. Saldo dan riwayat poin
+
+**GET `/api/v1/users/current/points`**
+
+Membaca saldo poin dan 20 mutasi terakhir milik akun.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+GET /api/v1/users/current/points HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PointsAccount](data-contracts.md#pointsaccount).
+
+```json
+{
+  "balance": 125,
+  "updatedAt": "2026-12-28T07:00:00Z",
+  "recentEntries": [
+    {
+      "id": "00000000-0000-4000-8000-000000000160",
+      "eventType": "TRYOUT_COMPLETED",
+      "sourceId": "00000000-0000-4000-8000-000000000006",
+      "delta": 25,
+      "occurredAt": "2026-12-28T07:00:00Z"
+    }
+  ]
+}
+```
+
+- Akun yang belum punya poin mendapat balance 0, updatedAt null, dan daftar kosong.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e154"></a>
+### 154. Produk penukaran poin
+
+**GET `/api/v1/quota-products`**
+
+Daftar tambahan kuota yang bisa ditukar dengan poin, dari harga termurah.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+GET /api/v1/quota-products HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: array dari [QuotaProduct](data-contracts.md#quotaproduct).
+
+```json
+[
+  {
+    "code": "TRYOUT_PLUS_1",
+    "mode": "TRYOUT",
+    "quotaAmount": 1,
+    "pointsCost": 100,
+    "validityDays": 30
+  }
+]
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e155"></a>
+### 155. Tukar poin dengan kuota
+
+**POST `/api/v1/points/redemptions`**
+
+Memotong poin dan memberikan tambahan kuota dalam satu transaksi.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| Idempotency-Key | header | Ya | string; minLength=8; maxLength=128; pattern=^[A-Za-z0-9._:-]{8,128}$ |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/points/redemptions HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Idempotency-Key: example-start-001
+Content-Type: application/json
+```
+
+Body: [RedemptionRequest](data-contracts.md#redemptionrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "productCode": "TRYOUT_PLUS_1"
+}
+```
+
+#### Response
+
+Schema: [RedemptionResponse](data-contracts.md#redemptionresponse).
+
+```json
+{
+  "ledgerId": "00000000-0000-4000-8000-000000000161",
+  "productCode": "TRYOUT_PLUS_1",
+  "pointsSpent": 100,
+  "balance": 25,
+  "quotaGrantId": "00000000-0000-4000-8000-000000000162",
+  "mode": "TRYOUT",
+  "grantedCount": 1,
+  "expiresAt": "2027-01-27T07:00:00Z"
+}
+```
+
+- Pakai key baru untuk setiap penukaran. Key yang pernah dipakai mengembalikan penukaran lama, walaupun productCode berbeda.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 IDEMPOTENCY_KEY_REQUIRED.
+- 404 QUOTA_PRODUCT_NOT_FOUND.
+- 409 INSUFFICIENT_POINTS.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e156"></a>
+### 156. Riwayat target belajar
+
+**GET `/api/v1/admin/engagement/goals`**
+
+Semua versi target belajar per tingkat keanggotaan.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/engagement/goals HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: array dari [GoalConfiguration](data-contracts.md#goalconfiguration).
+
+```json
+[
+  {
+    "membershipTier": "FREE",
+    "dailyTargetQuestions": 20,
+    "dailyTargetMinutes": 20,
+    "weeklyTargetSessions": 5,
+    "version": 2,
+    "active": true
+  }
+]
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e157"></a>
+### 157. Atur target belajar
+
+**POST `/api/v1/admin/engagement/goals`**
+
+Membuat versi target baru dan menonaktifkan versi aktif pada tingkat yang sama.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/engagement/goals HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [GoalConfigurationRequest](data-contracts.md#goalconfigurationrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "membershipTier": "FREE",
+  "dailyTargetQuestions": 20,
+  "dailyTargetMinutes": 20,
+  "weeklyTargetSessions": 5,
+  "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+}
+```
+
+#### Response
+
+Schema: [GoalConfiguration](data-contracts.md#goalconfiguration).
+
+```json
+{
+  "membershipTier": "FREE",
+  "dailyTargetQuestions": 20,
+  "dailyTargetMinutes": 20,
+  "weeklyTargetSessions": 5,
+  "version": 2,
+  "active": true
+}
+```
+
+- dailyTargetMinutes null memakai 20 menit.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e158"></a>
+### 158. Koreksi saldo poin
+
+**POST `/api/v1/admin/engagement/points/adjustments`**
+
+Menambah atau mengurangi poin satu siswa.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| Idempotency-Key | header | Ya | string; minLength=8; maxLength=128; pattern=^[A-Za-z0-9._:-]{8,128}$ |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/engagement/points/adjustments HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Idempotency-Key: example-start-001
+Content-Type: application/json
+```
+
+Body: [PointsAdjustmentRequest](data-contracts.md#pointsadjustmentrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "userId": "00000000-0000-4000-8000-000000000001",
+  "delta": 25,
+  "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+}
+```
+
+#### Response
+
+Schema: [PointsAccount](data-contracts.md#pointsaccount).
+
+```json
+{
+  "balance": 125,
+  "updatedAt": "2026-12-28T07:00:00Z",
+  "recentEntries": [
+    {
+      "id": "00000000-0000-4000-8000-000000000160",
+      "eventType": "TRYOUT_COMPLETED",
+      "sourceId": "00000000-0000-4000-8000-000000000006",
+      "delta": 25,
+      "occurredAt": "2026-12-28T07:00:00Z"
+    }
+  ]
+}
+```
+
+- delta tidak boleh 0 dan saldo akhir tidak boleh negatif.
+- Key yang pernah dipakai untuk siswa yang sama tidak mengubah saldo lagi.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 IDEMPOTENCY_KEY_REQUIRED.
+- 400 INVALID_POINTS_DELTA.
+- 409 INSUFFICIENT_POINTS.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Event leaderboard
+
+<a id="e159"></a>
+### 159. Daftar event
+
+**POST `/api/v1/leaderboards/cohorts/{cohortId}/registrations`**
+
+Mendaftarkan akun ke event atau tantangan mingguan yang sedang dibuka.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| cohortId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/leaderboards/cohorts/00000000-0000-4000-8000-000000000061/registrations HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [Registration](data-contracts.md#registration).
+
+```json
+{
+  "cohortId": "00000000-0000-4000-8000-000000000061",
+  "userId": "00000000-0000-4000-8000-000000000001",
+  "status": "REGISTERED",
+  "attemptId": null,
+  "registeredAt": "2027-01-02T00:00:00Z"
+}
+```
+
+- Mendaftar otomatis menyalakan persetujuan tampil di leaderboard. Beri tahu siswa sebelum mengirim.
+- Pengulangan mengembalikan pendaftaran yang sama.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 409 EVENT_REGISTRATION_CLOSED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e160"></a>
+### 160. Status pendaftaran event
+
+**GET `/api/v1/leaderboards/cohorts/{cohortId}/registration`**
+
+Membaca pendaftaran milik akun.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| cohortId | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/leaderboards/cohorts/00000000-0000-4000-8000-000000000061/registration HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [Registration](data-contracts.md#registration).
+
+```json
+{
+  "cohortId": "00000000-0000-4000-8000-000000000061",
+  "userId": "00000000-0000-4000-8000-000000000001",
+  "status": "REGISTERED",
+  "attemptId": null,
+  "registeredAt": "2027-01-02T00:00:00Z"
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 EVENT_REGISTRATION_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e161"></a>
+### 161. Mulai sesi event
+
+**POST `/api/v1/leaderboards/cohorts/{cohortId}/attempts`**
+
+Memulai satu-satunya sesi event dengan form yang sudah ditentukan.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| cohortId | path | Ya | string (uuid); — |
+| Idempotency-Key | header | Ya | string; minLength=8; maxLength=128; pattern=^[A-Za-z0-9._:-]{8,128}$ |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/leaderboards/cohorts/00000000-0000-4000-8000-000000000061/attempts HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Idempotency-Key: example-start-001
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [EventAttempt](data-contracts.md#eventattempt).
+
+```json
+{
+  "attemptId": "00000000-0000-4000-8000-000000000006",
+  "status": "IN_PROGRESS",
+  "startedAt": "2027-01-05T02:00:00Z",
+  "deadlineAt": "2027-01-05T03:30:00Z",
+  "formId": "00000000-0000-4000-8000-000000000062"
+}
+```
+
+- Jika sesi sudah ada, sesi itu dikembalikan. Jawaban dan penyelesaian memakai endpoint attempt biasa.
+- deadlineAt tidak melewati akhir event. Hasil ditahan dengan 409 RESULT_EMBARGOED sampai admin mengumumkan peringkat.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 IDEMPOTENCY_KEY_REQUIRED.
+- 409 EVENT_ATTEMPT_CLOSED.
+- 409 EVENT_REGISTRATION_REQUIRED.
+- 409 ACTIVE_ATTEMPT_EXISTS.
+- 409 EVENT_FORM_EMPTY.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e162"></a>
+### 162. Buat event
+
+**POST `/api/v1/admin/leaderboards`**
+
+Membuat event DRAFT dengan satu form tetap untuk semua peserta.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/leaderboards HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [CreateEventRequest](data-contracts.md#createeventrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "code": "EVENT_UTBK_2027_01",
+  "title": "Event UTBK Januari",
+  "formId": "00000000-0000-4000-8000-000000000062",
+  "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+  "registrationStart": "2027-01-01T00:00:00Z",
+  "registrationEnd": "2027-01-05T00:00:00Z",
+  "attemptStart": "2027-01-05T01:00:00Z",
+  "attemptEnd": "2027-01-07T00:00:00Z",
+  "publicationAt": "2027-01-08T00:00:00Z"
+}
+```
+
+#### Response
+
+Schema: [RankingBuild](data-contracts.md#rankingbuild).
+
+```json
+{
+  "cohortId": "00000000-0000-4000-8000-000000000061",
+  "status": "DRAFT",
+  "participantCount": 0,
+  "rankedCount": 0,
+  "publicationAt": "2027-01-08T00:00:00Z"
+}
+```
+
+- Aturan waktu: registrationStart < registrationEnd <= attemptEnd <= publicationAt, dan attemptStart < attemptEnd.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 INVALID_EVENT_WINDOWS.
+- 409 EVENT_FORM_POLICY_MISMATCH.
+- 409 DATA_CONFLICT.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e163"></a>
+### 163. Buat tantangan mingguan
+
+**POST `/api/v1/admin/leaderboards/weekly-challenges`**
+
+Membuat tantangan DRAFT dari form set BALANCED_VARIANTS. Setiap peserta mendapat satu varian tetap.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/leaderboards/weekly-challenges HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [CreateWeeklyChallengeRequest](data-contracts.md#createweeklychallengerequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "code": "WEEKLY_2027_W01",
+  "title": "Tantangan minggu ke-1",
+  "formSetId": "00000000-0000-4000-8000-000000000155",
+  "registrationStart": "2027-01-01T00:00:00Z",
+  "registrationEnd": "2027-01-05T00:00:00Z",
+  "attemptStart": "2027-01-05T01:00:00Z",
+  "attemptEnd": "2027-01-07T00:00:00Z",
+  "publicationAt": "2027-01-08T00:00:00Z"
+}
+```
+
+#### Response
+
+Schema: [RankingBuild](data-contracts.md#rankingbuild).
+
+```json
+{
+  "cohortId": "00000000-0000-4000-8000-000000000061",
+  "status": "DRAFT",
+  "participantCount": 0,
+  "rankedCount": 0,
+  "publicationAt": "2027-01-08T00:00:00Z"
+}
+```
+
+- Aturan waktu: registrationStart < registrationEnd <= attemptEnd <= publicationAt, dan attemptStart < attemptEnd.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 INVALID_EVENT_WINDOWS.
+- 409 CHALLENGE_FORM_SET_INVALID.
+- 409 DATA_CONFLICT.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e164"></a>
+### 164. Buka event
+
+**POST `/api/v1/admin/leaderboards/{cohortId}/open`**
+
+Mengubah event DRAFT menjadi OPEN selama pendaftaran belum berakhir.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| cohortId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/leaderboards/00000000-0000-4000-8000-000000000061/open HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [RankingBuild](data-contracts.md#rankingbuild).
+
+```json
+{
+  "cohortId": "00000000-0000-4000-8000-000000000061",
+  "status": "OPEN",
+  "participantCount": 0,
+  "rankedCount": 0,
+  "publicationAt": "2027-01-08T00:00:00Z"
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 409 EVENT_CANNOT_OPEN.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e165"></a>
+### 165. Tutup event
+
+**POST `/api/v1/admin/leaderboards/{cohortId}/close`**
+
+Menutup event setelah attemptEnd lewat.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| cohortId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/leaderboards/00000000-0000-4000-8000-000000000061/close HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [RankingBuild](data-contracts.md#rankingbuild).
+
+```json
+{
+  "cohortId": "00000000-0000-4000-8000-000000000061",
+  "status": "CLOSED",
+  "participantCount": 50,
+  "rankedCount": 0,
+  "publicationAt": "2027-01-08T00:00:00Z"
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 409 EVENT_CANNOT_CLOSE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e166"></a>
+### 166. Hitung peringkat
+
+**POST `/api/v1/admin/leaderboards/{cohortId}/recalculate`**
+
+Menghitung ulang peringkat event CLOSED atau REVIEWING dan menyiapkan pemeriksaan integritas.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| cohortId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/leaderboards/00000000-0000-4000-8000-000000000061/recalculate HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [RankingBuild](data-contracts.md#rankingbuild).
+
+```json
+{
+  "cohortId": "00000000-0000-4000-8000-000000000061",
+  "status": "REVIEWING",
+  "participantCount": 50,
+  "rankedCount": 48,
+  "publicationAt": "2027-01-08T00:00:00Z"
+}
+```
+
+- Urutan: skor, jumlah benar, durasi tersingkat, lalu waktu selesai paling awal.
+- Sesi yang ditutup karena pelanggaran masuk pemeriksaan PENDING dan tidak ikut peringkat.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 409 EVENT_NOT_READY_FOR_RANKING.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e167"></a>
+### 167. Loloskan peserta
+
+**POST `/api/v1/admin/leaderboards/{cohortId}/participants/{userId}/approve`**
+
+Menyetujui hasil pemeriksaan integritas peserta.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| cohortId | path | Ya | string (uuid); — |
+| userId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/leaderboards/00000000-0000-4000-8000-000000000061/participants/00000000-0000-4000-8000-000000000001/approve HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [AdminDecision](data-contracts.md#admindecision). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+}
+```
+
+#### Response
+
+Schema: [RankingBuild](data-contracts.md#rankingbuild).
+
+```json
+{
+  "cohortId": "00000000-0000-4000-8000-000000000061",
+  "status": "REVIEWING",
+  "participantCount": 50,
+  "rankedCount": 48,
+  "publicationAt": "2027-01-08T00:00:00Z"
+}
+```
+
+- Jalankan recalculate setelah keputusan agar peringkat ikut berubah.
+- Sesi dengan terminalReason INTEGRITY_VIOLATION tetap tidak masuk peringkat.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 404 INTEGRITY_REVIEW_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e168"></a>
+### 168. Diskualifikasi peserta
+
+**POST `/api/v1/admin/leaderboards/{cohortId}/participants/{userId}/disqualify`**
+
+Mendiskualifikasi peserta dengan alasan.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| cohortId | path | Ya | string (uuid); — |
+| userId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/leaderboards/00000000-0000-4000-8000-000000000061/participants/00000000-0000-4000-8000-000000000001/disqualify HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [AdminDecision](data-contracts.md#admindecision). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+}
+```
+
+#### Response
+
+Schema: [RankingBuild](data-contracts.md#rankingbuild).
+
+```json
+{
+  "cohortId": "00000000-0000-4000-8000-000000000061",
+  "status": "REVIEWING",
+  "participantCount": 50,
+  "rankedCount": 48,
+  "publicationAt": "2027-01-08T00:00:00Z"
+}
+```
+
+- Jalankan recalculate setelah keputusan agar peringkat ikut berubah.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 404 INTEGRITY_REVIEW_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e169"></a>
+### 169. Umumkan peringkat
+
+**POST `/api/v1/admin/leaderboards/{cohortId}/publish`**
+
+Mengumumkan peringkat REVIEWING setelah publicationAt lewat.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| cohortId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/leaderboards/00000000-0000-4000-8000-000000000061/publish HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [RankingBuild](data-contracts.md#rankingbuild).
+
+```json
+{
+  "cohortId": "00000000-0000-4000-8000-000000000061",
+  "status": "PUBLISHED",
+  "participantCount": 50,
+  "rankedCount": 48,
+  "publicationAt": "2027-01-08T00:00:00Z"
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 409 INTEGRITY_REVIEW_PENDING.
+- 409 EVENT_NOT_READY_TO_PUBLISH.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e170"></a>
+### 170. Simpan pembanding peringkat
+
+**POST `/api/v1/admin/engagement/leaderboards/{cohortId}/snapshots`**
+
+Menyimpan peringkat hari ini (WIB) sebagai pembanding naik atau turunnya peringkat.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| cohortId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/engagement/leaderboards/00000000-0000-4000-8000-000000000061/snapshots HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [SnapshotResponse](data-contracts.md#snapshotresponse).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000163",
+  "cohortId": "00000000-0000-4000-8000-000000000061",
+  "comparisonPeriod": "2026-12-28",
+  "comparisonAt": "2026-12-28T07:00:00Z",
+  "entries": 50
+}
+```
+
+- Satu snapshot per kelompok per hari. Pengulangan mengembalikan snapshot yang sama.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Analitik
+
+<a id="e171"></a>
+### 171. Catat kunjungan
+
+**POST `/api/v1/visitor-events`**
+
+Mencatat satu kejadian pengunjung untuk analitik. Bisa dipanggil sebelum login.
+
+Akses: **Publik**. Sukses utama: **HTTP 202**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/visitor-events HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [VisitorEventRequest](data-contracts.md#visitoreventrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "clientEventId": "00000000-0000-4000-8000-000000000164",
+  "visitorId": "visitor-contoh",
+  "source": "instagram",
+  "type": "ACCESS",
+  "path": "/paket",
+  "orderId": null,
+  "occurredAt": "2026-12-28T07:00:00Z"
+}
+```
+
+#### Response
+
+Schema: [VisitorEventAccepted](data-contracts.md#visitoreventaccepted).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000165",
+  "replayed": false,
+  "occurredAt": "2026-12-28T07:00:00Z"
+}
+```
+
+- clientEventId yang sama tidak dicatat dua kali. visitorId disimpan sebagai hash.
+- occurredAt boleh dari 7 hari lalu sampai 5 menit ke depan. Jika null, waktu server yang dipakai.
+- orderId harus milik akun yang sedang login.
+- Batasnya 120 permintaan per menit per IP dan body 16 KB.
+
+#### Error/kondisi yang perlu ditangani
+
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 INVALID_EVENT_TIME.
+- 400 INVALID_ORDER_REFERENCE.
+- 413 PAYLOAD_TOO_LARGE.
+- 429 RATE_LIMITED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e172"></a>
+### 172. Ringkasan bisnis
+
+**GET `/api/v1/admin/analytics/overview`**
+
+Pendaftaran, order, dan pendapatan per hari atau minggu, dari from sampai sebelum to.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| from | query | Ya | string (date-time); — |
+| to | query | Ya | string (date-time); — |
+| granularity | query | Tidak | string; pattern=DAY\|WEEK |
+| timezone | query | Tidak | string; minLength=0; maxLength=80 |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/analytics/overview?from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [AnalyticsOverview](data-contracts.md#analyticsoverview).
+
+```json
+{
+  "generatedAt": "2026-12-28T07:00:00Z",
+  "from": "2026-12-01T00:00:00Z",
+  "to": "2027-01-01T00:00:00Z",
+  "timezone": "Asia/Jakarta",
+  "series": [
+    {
+      "period": "2026-12-28",
+      "registrations": 12,
+      "ordersCreated": 6,
+      "ordersPaid": 4,
+      "revenue": [
+        {
+          "currency": "IDR",
+          "amountMinor": 156000,
+          "currencyExponent": 0
+        }
+      ]
+    }
+  ],
+  "funnel": {
+    "registeredUsers": 12,
+    "ordersCreated": 6,
+    "ordersPaid": 4
+  },
+  "amountDistribution": [
+    {
+      "currency": "IDR",
+      "amountMinor": 39000,
+      "currencyExponent": 0,
+      "paidOrders": 4
+    }
+  ]
+}
+```
+
+- Rentang maksimal 400 hari. granularity: DAY atau WEEK. Periode tanpa data tidak dikirim.
+- Order lunas dan pendapatan dihitung dari updated_at order berstatus PAID.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 INVALID_PERIOD.
+- 400 PERIOD_TOO_LARGE.
+- 400 INVALID_TIMEZONE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e173"></a>
+### 173. Ringkasan pengunjung
+
+**GET `/api/v1/admin/visitor-analytics/summary`**
+
+Jumlah kunjungan dan konversi, total serta per sumber.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| from | query | Ya | string (date-time); — |
+| to | query | Ya | string (date-time); — |
+| timezone | query | Tidak | string; minLength=0; maxLength=80 |
+| source | query | Tidak | string; pattern=[A-Za-z0-9._:-]{1,80} |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/visitor-analytics/summary?from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [VisitorSummary](data-contracts.md#visitorsummary).
+
+```json
+{
+  "generatedAt": "2026-12-28T07:00:00Z",
+  "from": "2026-12-01T00:00:00Z",
+  "to": "2027-01-01T00:00:00Z",
+  "timezone": "Asia/Jakarta",
+  "totals": {
+    "accessEvents": 120,
+    "uniqueVisitors": 80,
+    "registrations": 12,
+    "checkouts": 6,
+    "paidOrders": 4,
+    "examSessions": 20,
+    "uniqueExamParticipants": 10
+  },
+  "revenue": [
+    {
+      "currency": "IDR",
+      "amountMinor": 156000,
+      "currencyExponent": 0
+    }
+  ],
+  "sources": [
+    {
+      "source": "instagram",
+      "accessEvents": 120,
+      "uniqueVisitors": 80,
+      "registrations": 12,
+      "checkouts": 6,
+      "paidOrders": 4,
+      "examSessions": 20,
+      "uniqueExamParticipants": 10
+    }
+  ]
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 INVALID_PERIOD.
+- 400 PERIOD_TOO_LARGE.
+- 400 INVALID_TIMEZONE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e174"></a>
+### 174. Daftar kejadian pengunjung
+
+**GET `/api/v1/admin/visitor-analytics/events`**
+
+Kejadian terbaru dengan filter sumber, jenis, dan pencarian.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| search | query | Tidak | string; minLength=0; maxLength=180 |
+| source | query | Tidak | string; pattern=[A-Za-z0-9._:-]{1,80} |
+| type | query | Tidak | string; pattern=ACCESS\|REGISTRATION\|CHECKOUT\|EXAM_SESSION |
+| from | query | Ya | string (date-time); — |
+| to | query | Ya | string (date-time); — |
+| offset | query | Tidak | integer (int32); minimum=0 |
+| limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/visitor-analytics/events?from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PageResponseVisitorEventItem](data-contracts.md#pageresponsevisitoreventitem).
+
+```json
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000165",
+      "visitorId": "0123456789abcdef",
+      "occurredAt": "2026-12-28T07:00:00Z",
+      "source": "instagram",
+      "type": "ACCESS",
+      "path": "/paket"
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+- visitorId pada respons adalah 16 karakter awal hash, bukan ID asli dari browser.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 INVALID_PERIOD.
+- 400 PERIOD_TOO_LARGE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e175"></a>
+### 175. Analisis pengguna
+
+**GET `/api/v1/admin/user-analysis`**
+
+Daftar pengguna dengan ringkasan langganan, belajar, aktivitas terakhir, dan order.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| search | query | Tidak | string; minLength=0; maxLength=180 |
+| status | query | Tidak | string; minLength=0; maxLength=32 |
+| role | query | Tidak | string; pattern=CUSTOMER\|QUESTION_STAFF\|PLATFORM_ADMIN |
+| subscriptionStatus | query | Tidak | string; minLength=0; maxLength=32 |
+| from | query | Tidak | string (date-time); — |
+| to | query | Tidak | string (date-time); — |
+| offset | query | Tidak | integer (int32); minimum=0 |
+| limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/user-analysis HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PageResponseUserAnalysisItem](data-contracts.md#pageresponseuseranalysisitem).
+
+```json
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "email": "siswa@example.com",
+      "displayName": "Nama Siswa",
+      "userType": "SISWA",
+      "status": "ACTIVE",
+      "roles": [
+        "CUSTOMER"
+      ],
+      "emailVerifiedAt": null,
+      "createdAt": "2026-12-01T00:00:00Z",
+      "updatedAt": "2026-12-28T07:00:00Z",
+      "activeSubscription": {
+        "status": "ACTIVE",
+        "planCode": "PREMIUM_MONTH_R1",
+        "planName": "Premium 1 bulan",
+        "startsAt": "2026-12-01T00:00:00Z",
+        "endsAt": "2027-01-01T00:00:00Z"
+      },
+      "learning": {
+        "totalAttempts": 10,
+        "completedAttempts": 8,
+        "averageScore": 75,
+        "attemptsLastSevenDays": 3
+      },
+      "lastActivity": {
+        "occurredAt": "2026-12-28T07:00:00Z",
+        "type": "ATTEMPT",
+        "title": "Tryout UTBK Contoh"
+      },
+      "orders": [
+        {
+          "currency": "IDR",
+          "totalMinor": 39000,
+          "totalOrders": 1,
+          "paidOrders": 1,
+          "pendingOrders": 0,
+          "currencyExponent": 0
+        }
+      ]
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+- from dan to opsional, memfilter tanggal pembuatan akun. Respons berisi data pribadi, jadi jangan disalin ke log.
+- orders.totalMinor menjumlahkan semua order, termasuk yang belum lunas.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 INVALID_PERIOD.
+- 400 PERIOD_TOO_LARGE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Admin platform
+
+<a id="e176"></a>
+### 176. Hapus skema penilaian
+
+**DELETE `/api/v1/admin/scoring-policies/{id}`**
+
+Menghapus skema penilaian yang belum pernah dipakai.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 204**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+DELETE /api/v1/admin/scoring-policies/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [PolicyDeleteRequest](data-contracts.md#policydeleterequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+}
+```
+
+#### Response
+
+HTTP 204, **body kosong**.
+
+- reason wajib walaupun body ditandai opsional di OpenAPI.
+- Periksa deletable dan usage pada daftar skema sebelum menghapus.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 VALIDATION_ERROR jika reason kosong.
+- 404 SCORING_POLICY_NOT_FOUND.
+- 409 SCORING_POLICY_IN_USE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e177"></a>
+### 177. Ubah metadata paket
+
+**PATCH `/api/v1/admin/blueprints/{id}/metadata`**
+
+Mengganti nomor paket, tahun edisi, dan deskripsi tanpa mengubah komposisi soal.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+PATCH /api/v1/admin/blueprints/00000000-0000-4000-8000-000000000006/metadata HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [BlueprintMetadataRequest](data-contracts.md#blueprintmetadatarequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "packageNumber": 1,
+  "editionYear": 2027,
+  "description": "Paket latihan UTBK edisi 2027",
+  "expectedRevision": 0,
+  "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+}
+```
+
+#### Response
+
+Schema: [BlueprintResponse](data-contracts.md#blueprintresponse).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000002",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "code": "TRYOUT_UTBK_01",
+  "title": "Tryout UTBK 01",
+  "status": "ACTIVE",
+  "activeVersionId": "00000000-0000-4000-8000-000000000003",
+  "packageNumber": 1,
+  "editionYear": 2027,
+  "description": "Paket latihan UTBK edisi 2027",
+  "revision": 0
+}
+```
+
+- Ketiga field diganti sekaligus. Field yang tidak dikirim menjadi null.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 409 REVISION_CONFLICT.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Checkout dan pembayaran
+
+<a id="e178"></a>
+### 178. Daftar metode pembayaran
+
+**GET `/api/v1/payment-methods`**
+
+Mengembalikan semua metode yang dikenal backend. enabled menunjukkan apakah metode itu diizinkan konfigurasi server.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+GET /api/v1/payment-methods HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PaymentMethodsResponse](data-contracts.md#paymentmethodsresponse).
+
+```json
+{
+  "selectionEnabled": true,
+  "items": [
+    {
+      "code": "QRIS",
+      "displayName": "QRIS",
+      "category": "QR_CODE",
+      "enabled": true,
+      "paymentFlow": "CORE_API"
+    }
+  ]
+}
+```
+
+- Jika selectionEnabled=false, siswa memilih metode di halaman Snap Midtrans dan paymentMethod pada checkout diabaikan.
+- paymentFlow=CORE_API berarti instruksi bayar tampil di aplikasi. SNAP_REDIRECT berarti siswa diarahkan ke redirectUrl.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e179"></a>
+### 179. Buat checkout paket
+
+**POST `/api/v1/checkout-sessions`**
+
+Membuat order dari harga paket di server lalu meminta transaksi ke Midtrans. Voucher opsional memotong harga dan memesan kuotanya.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 201**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| Idempotency-Key | header | Ya | string; minLength=8; maxLength=128; pattern=^[A-Za-z0-9._:-]{8,128}$ |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/checkout-sessions HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Idempotency-Key: example-start-001
+Content-Type: application/json
+```
+
+Body: [CheckoutRequest](data-contracts.md#checkoutrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "planId": "00000000-0000-4000-8000-000000000060",
+  "paymentMethod": "QRIS",
+  "voucherCode": "HEMAT10"
+}
+```
+
+#### Response
+
+Schema: [CheckoutSession](data-contracts.md#checkoutsession).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000140",
+  "status": "PENDING",
+  "planId": "00000000-0000-4000-8000-000000000060",
+  "planCode": "PREMIUM_MONTH_R1",
+  "paymentMethod": "QRIS",
+  "paymentFlow": "CORE_API",
+  "amountMinor": 29000,
+  "currency": "IDR",
+  "provider": "MIDTRANS",
+  "providerReference": "00000000-0000-4000-8000-000000000140",
+  "snapToken": null,
+  "redirectUrl": null,
+  "expiresAt": "2026-12-29T07:00:00Z",
+  "presentation": {
+    "type": "QR_CODE",
+    "imageUrl": "/api/v1/checkout-sessions/00000000-0000-4000-8000-000000000140/qr",
+    "downloadUrl": "/api/v1/checkout-sessions/00000000-0000-4000-8000-000000000140/qr?download=true",
+    "instructions": []
+  },
+  "createdAt": "2026-12-28T07:00:00Z",
+  "voucher": {
+    "code": "HEMAT10",
+    "originalAmountMinor": 39000,
+    "discountMinor": 10000
+  }
+}
+```
+
+- Untuk mencoba ulang setelah timeout atau CHECKOUT_IN_PROGRESS, kirim Idempotency-Key dan body yang sama agar order tidak ganda.
+- Order dibuat dengan batas 24 jam. Setelah transaksi dibuat, expiresAt mengikuti hasil dari penyedia pembayaran.
+- presentation hanya terisi pada CORE_API. snapToken dan redirectUrl hanya terisi pada SNAP_REDIRECT.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 IDEMPOTENCY_KEY_REQUIRED.
+- 400 PAYMENT_METHOD_REQUIRED.
+- 400 INVALID_VOUCHER_CODE.
+- 404 PLAN_NOT_FOUND.
+- 409 IDEMPOTENCY_CONFLICT.
+- 409 CHECKOUT_IN_PROGRESS.
+- 409 VOUCHER_QUOTA_EXHAUSTED.
+- 409 VOUCHER_ACCOUNT_LIMIT_REACHED.
+- 422 PAYMENT_METHOD_NOT_AVAILABLE.
+- 422 PLAN_NOT_PAYABLE.
+- 422 VOUCHER_NOT_AVAILABLE.
+- 422 VOUCHER_DISCOUNT_INVALID.
+- 502 PAYMENT_PROVIDER_ERROR.
+- 503 PAYMENT_PROVIDER_NOT_CONFIGURED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e180"></a>
+### 180. Baca checkout sendiri
+
+**GET `/api/v1/checkout-sessions/{id}`**
+
+Membaca order milik akun beserta instruksi bayar yang tersimpan.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/checkout-sessions/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [CheckoutSession](data-contracts.md#checkoutsession).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000140",
+  "status": "PENDING",
+  "planId": "00000000-0000-4000-8000-000000000060",
+  "planCode": "PREMIUM_MONTH_R1",
+  "paymentMethod": "QRIS",
+  "paymentFlow": "CORE_API",
+  "amountMinor": 29000,
+  "currency": "IDR",
+  "provider": "MIDTRANS",
+  "providerReference": "00000000-0000-4000-8000-000000000140",
+  "snapToken": null,
+  "redirectUrl": null,
+  "expiresAt": "2026-12-29T07:00:00Z",
+  "presentation": {
+    "type": "QR_CODE",
+    "imageUrl": "/api/v1/checkout-sessions/00000000-0000-4000-8000-000000000140/qr",
+    "downloadUrl": "/api/v1/checkout-sessions/00000000-0000-4000-8000-000000000140/qr?download=true",
+    "instructions": []
+  },
+  "createdAt": "2026-12-28T07:00:00Z",
+  "voucher": {
+    "code": "HEMAT10",
+    "originalAmountMinor": 39000,
+    "discountMinor": 10000
+  }
+}
+```
+
+- Hanya membaca database, tidak menanyakan status ke Midtrans.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 ORDER_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e181"></a>
+### 181. Gambar QR pembayaran
+
+**GET `/api/v1/checkout-sessions/{id}/qr`**
+
+Meneruskan gambar QR dari Midtrans untuk order Core API yang masih PENDING dan belum kedaluwarsa.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| download | query | Tidak | boolean; default=false |
+
+#### Contoh request
+
+```http
+GET /api/v1/checkout-sessions/00000000-0000-4000-8000-000000000006/qr HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+```http
+HTTP/1.1 200 OK
+Content-Type: image/png
+Cache-Control: no-store
+
+[binary file]
+```
+
+- Tambahkan ?download=true agar browser menyimpannya sebagai payment-qr.png.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 ORDER_NOT_FOUND.
+- 502 PAYMENT_PROVIDER_ERROR.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e182"></a>
+### 182. Status pembayaran
+
+**GET `/api/v1/payments/{id}`**
+
+Membaca status order milik akun. accessGrant berisi masa akses setelah pembayaran diterima.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/payments/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PaymentStatus](data-contracts.md#paymentstatus).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000140",
+  "status": "PAID",
+  "provider": "MIDTRANS",
+  "providerReference": "00000000-0000-4000-8000-000000000140",
+  "amountMinor": 29000,
+  "currency": "IDR",
+  "updatedAt": "2026-12-28T07:00:00Z",
+  "accessGrant": {
+    "startsAt": "2026-12-28T07:00:00Z",
+    "endsAt": "2027-01-28T07:00:00Z"
+  }
+}
+```
+
+- id adalah ID order dari checkout.
+- Status dari alur checkout: PENDING, PAID, EXPIRED, CANCELLED, atau FAILED.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 ORDER_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e183"></a>
+### 183. Perbarui status pembayaran
+
+**POST `/api/v1/payments/{id}/refresh`**
+
+Menanyakan status terbaru ke Midtrans untuk order PENDING, lalu mengembalikan status yang tersimpan.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/payments/00000000-0000-4000-8000-000000000006/refresh HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PaymentStatus](data-contracts.md#paymentstatus).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000140",
+  "status": "PAID",
+  "provider": "MIDTRANS",
+  "providerReference": "00000000-0000-4000-8000-000000000140",
+  "amountMinor": 29000,
+  "currency": "IDR",
+  "updatedAt": "2026-12-28T07:00:00Z",
+  "accessGrant": {
+    "startsAt": "2026-12-28T07:00:00Z",
+    "endsAt": "2027-01-28T07:00:00Z"
+  }
+}
+```
+
+- Dalam 5 detik setelah pengecekan terakhir, status tersimpan dikembalikan tanpa menghubungi Midtrans.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 ORDER_NOT_FOUND.
+- 502 PAYMENT_PROVIDER_ERROR.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e184"></a>
+### 184. Notifikasi Midtrans
+
+**POST `/api/v1/payments/webhooks/midtrans`**
+
+Dipanggil server Midtrans. Backend memeriksa signature, lalu mengambil status langsung dari Midtrans sebelum mengubah order.
+
+Akses: **Publik**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+POST /api/v1/payments/webhooks/midtrans HTTP/1.1
+Host: localhost:8080
+Content-Type: application/json
+```
+
+Body: [MidtransNotification](data-contracts.md#midtransnotification). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "order_id": "00000000-0000-4000-8000-000000000140",
+  "transaction_id": "example-transaction-001",
+  "transaction_status": "settlement",
+  "status_code": "200",
+  "gross_amount": "29000.00",
+  "signature_key": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "fraud_status": "accept"
+}
+```
+
+#### Response
+
+Schema: [WebhookResponse](data-contracts.md#webhookresponse).
+
+```json
+{
+  "accepted": true,
+  "verified": true,
+  "orderStatus": "PAID"
+}
+```
+
+- Bukan untuk frontend. Tidak memakai session atau CSRF; keasliannya diperiksa dari signature_key.
+- Signature salah atau order tidak dikenal tetap dijawab 200 dengan accepted=false dan verified=false.
+- Notifikasi berulang tidak menggandakan akses. Batasnya 120 permintaan per menit per IP dan body 16 KB.
+
+#### Error/kondisi yang perlu ditangani
+
+- 400 pada validasi/deserialisasi.
+- 413 PAYLOAD_TOO_LARGE.
+- 429 RATE_LIMITED.
+- 502 PAYMENT_STATUS_UNAVAILABLE.
+- 502 PAYMENT_PROVIDER_ERROR.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Admin voucher
+
+<a id="e185"></a>
+### 185. Daftar voucher
+
+**GET `/api/v1/admin/vouchers`**
+
+Daftar voucher beserta kuota yang sedang dipesan, sudah dipakai, dan masih tersedia.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| offset | query | Tidak | integer (int32); minimum=0 |
+| limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+| includeArchived | query | Tidak | boolean; — |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/vouchers HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PageResponseVoucherResponse](data-contracts.md#pageresponsevoucherresponse).
+
+```json
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000141",
+      "code": "HEMAT10",
+      "planId": "00000000-0000-4000-8000-000000000060",
+      "discountMinor": 10000,
+      "startsAt": "2026-12-28T07:00:00Z",
+      "endsAt": "2027-01-31T16:59:59Z",
+      "totalQuota": 100,
+      "perAccountLimit": 1,
+      "active": true,
+      "archivedAt": null,
+      "reserved": 1,
+      "used": 4,
+      "available": 95
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+- Voucher arsip hanya tampil jika includeArchived=true.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e186"></a>
+### 186. Detail voucher
+
+**GET `/api/v1/admin/vouchers/{id}`**
+
+Membaca satu voucher, termasuk yang sudah diarsipkan.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/vouchers/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [VoucherResponse](data-contracts.md#voucherresponse).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000141",
+  "code": "HEMAT10",
+  "planId": "00000000-0000-4000-8000-000000000060",
+  "discountMinor": 10000,
+  "startsAt": "2026-12-28T07:00:00Z",
+  "endsAt": "2027-01-31T16:59:59Z",
+  "totalQuota": 100,
+  "perAccountLimit": 1,
+  "active": true,
+  "archivedAt": null,
+  "reserved": 1,
+  "used": 4,
+  "available": 95
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 VOUCHER_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e187"></a>
+### 187. Buat voucher
+
+**POST `/api/v1/admin/vouchers`**
+
+Membuat voucher potongan nominal untuk satu versi paket. Aksi dicatat di audit.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 201**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/vouchers HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [CreateVoucherRequest](data-contracts.md#createvoucherrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "code": "HEMAT10",
+  "planId": "00000000-0000-4000-8000-000000000060",
+  "discountMinor": 10000,
+  "startsAt": "2026-12-28T07:00:00Z",
+  "endsAt": "2027-01-31T16:59:59Z",
+  "totalQuota": 100,
+  "perAccountLimit": 1,
+  "active": true,
+  "reason": "Promo akhir tahun yang sudah disetujui"
+}
+```
+
+#### Response
+
+Schema: [VoucherResponse](data-contracts.md#voucherresponse).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000141",
+  "code": "HEMAT10",
+  "planId": "00000000-0000-4000-8000-000000000060",
+  "discountMinor": 10000,
+  "startsAt": "2026-12-28T07:00:00Z",
+  "endsAt": "2027-01-31T16:59:59Z",
+  "totalQuota": 100,
+  "perAccountLimit": 1,
+  "active": true,
+  "archivedAt": null,
+  "reserved": 0,
+  "used": 0,
+  "available": 100
+}
+```
+
+- Kode disimpan huruf besar, 2-40 karakter: huruf, angka, tanda hubung, atau garis bawah.
+- Potongan harus menyisakan nominal yang tetap dibayar.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 INVALID_VOUCHER_CODE.
+- 409 VOUCHER_CODE_EXISTS.
+- 422 INVALID_VOUCHER_PERIOD.
+- 422 INVALID_VOUCHER_QUOTA.
+- 422 VOUCHER_PLAN_INVALID.
+- 422 VOUCHER_DISCOUNT_INVALID.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e188"></a>
+### 188. Ubah voucher
+
+**PATCH `/api/v1/admin/vouchers/{id}`**
+
+Mengubah sebagian aturan voucher. Field yang tidak dikirim atau null tetap memakai nilai lama. Kode tidak bisa diubah.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+PATCH /api/v1/admin/vouchers/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [UpdateVoucherRequest](data-contracts.md#updatevoucherrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "totalQuota": 150,
+  "active": false,
+  "reason": "Promo akhir tahun yang sudah disetujui"
+}
+```
+
+#### Response
+
+Schema: [VoucherResponse](data-contracts.md#voucherresponse).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000141",
+  "code": "HEMAT10",
+  "planId": "00000000-0000-4000-8000-000000000060",
+  "discountMinor": 10000,
+  "startsAt": "2026-12-28T07:00:00Z",
+  "endsAt": "2027-01-31T16:59:59Z",
+  "totalQuota": 150,
+  "perAccountLimit": 1,
+  "active": false,
+  "archivedAt": null,
+  "reserved": 1,
+  "used": 4,
+  "available": 145
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 404 VOUCHER_NOT_FOUND.
+- 409 VOUCHER_ARCHIVED.
+- 422 INVALID_VOUCHER_PERIOD.
+- 422 INVALID_VOUCHER_QUOTA.
+- 422 VOUCHER_PLAN_INVALID.
+- 422 VOUCHER_DISCOUNT_INVALID.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e189"></a>
+### 189. Arsipkan voucher
+
+**DELETE `/api/v1/admin/vouchers/{id}`**
+
+Mengarsipkan voucher tanpa menghapus riwayat pemakaiannya.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 204**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+DELETE /api/v1/admin/vouchers/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+HTTP 204, **body kosong**.
+
+- Pengulangan tetap menghasilkan 204.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 VOUCHER_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Asesmen awal siswa
+
+<a id="e190"></a>
+### 190. Status asesmen terakhir
+
+**GET `/api/v1/users/current/initial-assessment`**
+
+Membaca asesmen terbaru milik akun dari semua jenis ujian.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+GET /api/v1/users/current/initial-assessment HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [AssessmentStatus](data-contracts.md#assessmentstatus).
+
+```json
+{
+  "trackId": "00000000-0000-4000-8000-000000000152",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "status": "COMPLETED",
+  "attemptId": "00000000-0000-4000-8000-000000000006",
+  "completedAt": "2026-12-28T07:00:00Z",
+  "result": {
+    "score": 75,
+    "strengths": [
+      "Penalaran Umum"
+    ],
+    "improvements": [
+      "Penalaran Matematika"
+    ]
+  }
+}
+```
+
+- status: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.
+- strengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e191"></a>
+### 191. Status asesmen per jenis ujian
+
+**GET `/api/v1/users/current/initial-assessments/{examTypeId}`**
+
+Membaca asesmen terbaru milik akun untuk satu jenis ujian.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| examTypeId | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/users/current/initial-assessments/00000000-0000-4000-8000-000000000025 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [AssessmentStatus](data-contracts.md#assessmentstatus).
+
+```json
+{
+  "trackId": "00000000-0000-4000-8000-000000000152",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "status": "COMPLETED",
+  "attemptId": "00000000-0000-4000-8000-000000000006",
+  "completedAt": "2026-12-28T07:00:00Z",
+  "result": {
+    "score": 75,
+    "strengths": [
+      "Penalaran Umum"
+    ],
+    "improvements": [
+      "Penalaran Matematika"
+    ]
+  }
+}
+```
+
+- status: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.
+- Jenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e192"></a>
+### 192. Mulai asesmen tanpa memilih jenis ujian
+
+**POST `/api/v1/initial-assessments/attempts`**
+
+Memulai asesmen aktif jika hanya ada satu jenis ujian yang tersedia.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| Idempotency-Key | header | Ya | string; minLength=8; maxLength=128; pattern=^[A-Za-z0-9._:-]{8,128}$ |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/initial-assessments/attempts HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Idempotency-Key: example-start-001
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [SessionResponse](data-contracts.md#sessionresponse).
+
+```json
+{
+  "attemptId": "00000000-0000-4000-8000-000000000006",
+  "tryoutId": "00000000-0000-4000-8000-000000000002",
+  "mode": "ASSESSMENT",
+  "status": "IN_PROGRESS",
+  "terminalReason": null,
+  "serverNow": "2026-11-19T07:00:00Z",
+  "startedAt": "2026-11-19T07:00:00Z",
+  "deadlineAt": "2026-11-19T08:30:00Z",
+  "questions": [
+    {
+      "position": 1,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    },
+    {
+      "position": 2,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    },
+    {
+      "position": 3,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    }
+  ],
+  "finalizedAt": null,
+  "context": {
+    "title": "Tryout UTBK - Contoh",
+    "category": "UTBK",
+    "examType": "Tes Numerik Contoh",
+    "topicId": null,
+    "topicName": null,
+    "sections": [
+      {
+        "position": 1,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "name": "Penalaran Numerik Contoh",
+        "questionCount": 3
+      }
+    ]
+  },
+  "integrity": null
+}
+```
+
+- Jika tersedia lebih dari satu jenis ujian, pakai endpoint dengan examTypeId.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 ASSESSMENT_EXAM_TYPE_REQUIRED.
+- 400 IDEMPOTENCY_KEY_REQUIRED.
+- 409 IDEMPOTENCY_CONFLICT.
+- 409 ASSESSMENT_NOT_READY.
+- 409 ASSESSMENT_ALREADY_COMPLETED.
+- 409 ACTIVE_ATTEMPT_EXISTS.
+- 409 ACTIVE_ASSESSMENT_EXISTS.
+- 409 POOL_NOT_READY.
+- 409 UNSUPPORTED_SCORING_POLICY.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e193"></a>
+### 193. Mulai asesmen per jenis ujian
+
+**POST `/api/v1/initial-assessments/{examTypeId}/attempts`**
+
+Membuat sesi 12 soal tetap, atau melanjutkan sesi asesmen yang masih berjalan.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| examTypeId | path | Ya | string (uuid); — |
+| Idempotency-Key | header | Ya | string; minLength=8; maxLength=128; pattern=^[A-Za-z0-9._:-]{8,128}$ |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/initial-assessments/00000000-0000-4000-8000-000000000025/attempts HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Idempotency-Key: example-start-001
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [SessionResponse](data-contracts.md#sessionresponse).
+
+```json
+{
+  "attemptId": "00000000-0000-4000-8000-000000000006",
+  "tryoutId": "00000000-0000-4000-8000-000000000002",
+  "mode": "ASSESSMENT",
+  "status": "IN_PROGRESS",
+  "terminalReason": null,
+  "serverNow": "2026-11-19T07:00:00Z",
+  "startedAt": "2026-11-19T07:00:00Z",
+  "deadlineAt": "2026-11-19T08:30:00Z",
+  "questions": [
+    {
+      "position": 1,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    },
+    {
+      "position": 2,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    },
+    {
+      "position": 3,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    }
+  ],
+  "finalizedAt": null,
+  "context": {
+    "title": "Tryout UTBK - Contoh",
+    "category": "UTBK",
+    "examType": "Tes Numerik Contoh",
+    "topicId": null,
+    "topicName": null,
+    "sections": [
+      {
+        "position": 1,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "name": "Penalaran Numerik Contoh",
+        "questionCount": 3
+      }
+    ]
+  },
+  "integrity": null
+}
+```
+
+- Setiap jenis ujian hanya bisa diselesaikan sekali. Sesi belajar lain harus diselesaikan dahulu.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 IDEMPOTENCY_KEY_REQUIRED.
+- 409 IDEMPOTENCY_CONFLICT.
+- 409 ASSESSMENT_NOT_READY.
+- 409 ASSESSMENT_ALREADY_COMPLETED.
+- 409 ACTIVE_ATTEMPT_EXISTS.
+- 409 ACTIVE_ASSESSMENT_EXISTS.
+- 409 POOL_NOT_READY.
+- 409 UNSUPPORTED_SCORING_POLICY.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e194"></a>
+### 194. Sesi asesmen
+
+**GET `/api/v1/initial-assessments/attempts/{id}`**
+
+Membaca navigasi dan batas waktu sesi asesmen milik akun.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/initial-assessments/attempts/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [SessionResponse](data-contracts.md#sessionresponse).
+
+```json
+{
+  "attemptId": "00000000-0000-4000-8000-000000000006",
+  "tryoutId": "00000000-0000-4000-8000-000000000002",
+  "mode": "ASSESSMENT",
+  "status": "IN_PROGRESS",
+  "terminalReason": null,
+  "serverNow": "2026-11-19T07:00:00Z",
+  "startedAt": "2026-11-19T07:00:00Z",
+  "deadlineAt": "2026-11-19T08:30:00Z",
+  "questions": [
+    {
+      "position": 1,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    },
+    {
+      "position": 2,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    },
+    {
+      "position": 3,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    }
+  ],
+  "finalizedAt": null,
+  "context": {
+    "title": "Tryout UTBK - Contoh",
+    "category": "UTBK",
+    "examType": "Tes Numerik Contoh",
+    "topicId": null,
+    "topicName": null,
+    "sections": [
+      {
+        "position": 1,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "name": "Penalaran Numerik Contoh",
+        "questionCount": 3
+      }
+    ]
+  },
+  "integrity": null
+}
+```
+
+- Isi soal dibaca lewat /api/v1/users/current/attempts/{attemptId}/questions/{position}.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 ASSESSMENT_ATTEMPT_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e195"></a>
+### 195. Simpan jawaban asesmen
+
+**PUT `/api/v1/initial-assessments/attempts/{id}/answers/{position}`**
+
+Menyimpan satu jawaban dengan pemeriksaan revisi.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| position | path | Ya | integer (int32); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+PUT /api/v1/initial-assessments/attempts/00000000-0000-4000-8000-000000000006/answers/1 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [AnswerRequest](data-contracts.md#answerrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "selectedOptionId": "00000000-0000-4000-8000-000000000012",
+  "flagged": false,
+  "expectedRevision": 0
+}
+```
+
+#### Response
+
+Schema: [AnswerResponse](data-contracts.md#answerresponse).
+
+```json
+{
+  "position": 1,
+  "selectedOptionId": "00000000-0000-4000-8000-000000000012",
+  "flagged": false,
+  "revision": 1,
+  "receivedAt": "2026-11-19T07:01:00Z",
+  "selectedOptionIds": [
+    "00000000-0000-4000-8000-000000000012"
+  ],
+  "response": null
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 INVALID_OPTION / INVALID_SELECTION / INVALID_RESPONSE / AMBIGUOUS_SELECTION.
+- 404 ASSESSMENT_ATTEMPT_NOT_FOUND.
+- 409 REVISION_CONFLICT.
+- 409 ATTEMPT_CLOSED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e196"></a>
+### 196. Selesaikan asesmen
+
+**POST `/api/v1/initial-assessments/attempts/{id}/finalize`**
+
+Menutup sesi dan mengirimnya ke antrean penilaian.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/initial-assessments/attempts/00000000-0000-4000-8000-000000000006/finalize HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [SessionResponse](data-contracts.md#sessionresponse).
+
+```json
+{
+  "attemptId": "00000000-0000-4000-8000-000000000006",
+  "tryoutId": "00000000-0000-4000-8000-000000000002",
+  "mode": "ASSESSMENT",
+  "status": "FINALIZING",
+  "terminalReason": "SUBMITTED",
+  "serverNow": "2026-11-19T07:00:00Z",
+  "startedAt": "2026-11-19T07:00:00Z",
+  "deadlineAt": "2026-11-19T08:30:00Z",
+  "questions": [
+    {
+      "position": 1,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    },
+    {
+      "position": 2,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    },
+    {
+      "position": 3,
+      "answered": false,
+      "flagged": false,
+      "revision": 0
+    }
+  ],
+  "finalizedAt": null,
+  "context": {
+    "title": "Tryout UTBK - Contoh",
+    "category": "UTBK",
+    "examType": "Tes Numerik Contoh",
+    "topicId": null,
+    "topicName": null,
+    "sections": [
+      {
+        "position": 1,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "name": "Penalaran Numerik Contoh",
+        "questionCount": 3
+      }
+    ]
+  },
+  "integrity": null
+}
+```
+
+- Tidak ada body dan tidak ada pilihan abandon.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 ASSESSMENT_ATTEMPT_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e197"></a>
+### 197. Hasil asesmen
+
+**GET `/api/v1/initial-assessments/attempts/{id}/result`**
+
+Membaca status penilaian dan skor sesi asesmen.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/initial-assessments/attempts/00000000-0000-4000-8000-000000000006/result HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [ResultResponse](data-contracts.md#resultresponse).
+
+```json
+{
+  "attemptId": "00000000-0000-4000-8000-000000000006",
+  "status": "COMPLETED",
+  "terminalReason": "SUBMITTED",
+  "method": "BINARY",
+  "policyVersion": "DEMO_BINARY:1",
+  "totalScore": 33.3333,
+  "details": {
+    "label": "Indeks latihan PastiSiap; bukan skor resmi",
+    "correct": 1,
+    "wrong": 0,
+    "empty": 2
+  },
+  "sections": [
+    {
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "correct": 1,
+      "wrong": 0,
+      "empty": 2,
+      "points": 1,
+      "maxPoints": 3,
+      "accuracy": 33.3333
+    }
+  ],
+  "finalizedAt": "2026-11-19T07:05:00Z",
+  "processing": {
+    "state": "READY",
+    "poll": false,
+    "retryAfterSeconds": 0,
+    "errorCode": null
+  }
+}
+```
+
+- Ulangi hanya selama processing.poll=true dan ikuti retryAfterSeconds.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 404 ASSESSMENT_ATTEMPT_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Pengelolaan asesmen awal
+
+<a id="e198"></a>
+### 198. Daftar versi asesmen
+
+**GET `/api/v1/staff/initial-assessments`**
+
+Semua versi asesmen beserta 12 soalnya, nomor versi terbesar dahulu.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/initial-assessments HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: array dari [AssessmentVersion](data-contracts.md#assessmentversion).
+
+```json
+[
+  {
+    "id": "00000000-0000-4000-8000-000000000151",
+    "trackId": "00000000-0000-4000-8000-000000000152",
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "examTypeCode": "SNBT",
+    "version": 1,
+    "title": "Asesmen awal SNBT",
+    "durationSeconds": 1800,
+    "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+    "status": "ACTIVE",
+    "revision": 1,
+    "publishedAt": "2026-12-28T07:00:00Z",
+    "questions": [
+      {
+        "questionId": "00000000-0000-4000-8000-000000000220",
+        "questionVersionId": "00000000-0000-4000-8000-000000000200",
+        "position": 1,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000221",
+        "questionVersionId": "00000000-0000-4000-8000-000000000201",
+        "position": 2,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000222",
+        "questionVersionId": "00000000-0000-4000-8000-000000000202",
+        "position": 3,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000223",
+        "questionVersionId": "00000000-0000-4000-8000-000000000203",
+        "position": 4,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000224",
+        "questionVersionId": "00000000-0000-4000-8000-000000000204",
+        "position": 5,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000225",
+        "questionVersionId": "00000000-0000-4000-8000-000000000205",
+        "position": 6,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000226",
+        "questionVersionId": "00000000-0000-4000-8000-000000000206",
+        "position": 7,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000227",
+        "questionVersionId": "00000000-0000-4000-8000-000000000207",
+        "position": 8,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000228",
+        "questionVersionId": "00000000-0000-4000-8000-000000000208",
+        "position": 9,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000229",
+        "questionVersionId": "00000000-0000-4000-8000-000000000209",
+        "position": 10,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000230",
+        "questionVersionId": "00000000-0000-4000-8000-000000000210",
+        "position": 11,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000231",
+        "questionVersionId": "00000000-0000-4000-8000-000000000211",
+        "position": 12,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      }
+    ]
+  }
+]
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e199"></a>
+### 199. Cari soal untuk asesmen
+
+**GET `/api/v1/staff/initial-assessments/question-options`**
+
+Mencari soal dari rilis yang sudah disetujui berdasarkan kode, teks soal, jenis ujian, atau subtes.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| search | query | Tidak | string; minLength=0; maxLength=120 |
+| examTypeId | query | Tidak | string (uuid); — |
+| subtestId | query | Tidak | string (uuid); — |
+| offset | query | Tidak | integer (int32); minimum=0 |
+| limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/initial-assessments/question-options HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PageResponseAssessmentQuestionCandidate](data-contracts.md#pageresponseassessmentquestioncandidate).
+
+```json
+{
+  "items": [
+    {
+      "questionId": "00000000-0000-4000-8000-000000000220",
+      "questionVersionId": "00000000-0000-4000-8000-000000000200",
+      "code": "Q-EXAMPLE",
+      "stemText": "Berapa hasil 2 + 3?",
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "examType": "SNBT",
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtest": "Penalaran Umum",
+      "difficulty": "EASY",
+      "sourceYear": 2026
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+- Kirim questionVersionId dari hasil ini saat membuat asesmen.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e200"></a>
+### 200. Detail versi asesmen
+
+**GET `/api/v1/staff/initial-assessments/{id}`**
+
+Membaca satu versi asesmen.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/initial-assessments/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [AssessmentVersion](data-contracts.md#assessmentversion).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000151",
+  "trackId": "00000000-0000-4000-8000-000000000152",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "examTypeCode": "SNBT",
+  "version": 1,
+  "title": "Asesmen awal SNBT",
+  "durationSeconds": 1800,
+  "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+  "status": "ACTIVE",
+  "revision": 1,
+  "publishedAt": "2026-12-28T07:00:00Z",
+  "questions": [
+    {
+      "questionId": "00000000-0000-4000-8000-000000000220",
+      "questionVersionId": "00000000-0000-4000-8000-000000000200",
+      "position": 1,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000221",
+      "questionVersionId": "00000000-0000-4000-8000-000000000201",
+      "position": 2,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000222",
+      "questionVersionId": "00000000-0000-4000-8000-000000000202",
+      "position": 3,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000223",
+      "questionVersionId": "00000000-0000-4000-8000-000000000203",
+      "position": 4,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000224",
+      "questionVersionId": "00000000-0000-4000-8000-000000000204",
+      "position": 5,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000225",
+      "questionVersionId": "00000000-0000-4000-8000-000000000205",
+      "position": 6,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000226",
+      "questionVersionId": "00000000-0000-4000-8000-000000000206",
+      "position": 7,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000227",
+      "questionVersionId": "00000000-0000-4000-8000-000000000207",
+      "position": 8,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000228",
+      "questionVersionId": "00000000-0000-4000-8000-000000000208",
+      "position": 9,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000229",
+      "questionVersionId": "00000000-0000-4000-8000-000000000209",
+      "position": 10,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000230",
+      "questionVersionId": "00000000-0000-4000-8000-000000000210",
+      "position": 11,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000231",
+      "questionVersionId": "00000000-0000-4000-8000-000000000211",
+      "position": 12,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    }
+  ]
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e201"></a>
+### 201. Buat draft asesmen
+
+**POST `/api/v1/staff/initial-assessments`**
+
+Membuat versi DRAFT dari tepat 12 soal berbeda dalam satu jenis ujian.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 201**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/initial-assessments HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [AssessmentAdminRequest](data-contracts.md#assessmentadminrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "title": "Asesmen awal SNBT",
+  "durationSeconds": 1800,
+  "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+  "questionVersionIds": [
+    "00000000-0000-4000-8000-000000000200",
+    "00000000-0000-4000-8000-000000000201",
+    "00000000-0000-4000-8000-000000000202",
+    "00000000-0000-4000-8000-000000000203",
+    "00000000-0000-4000-8000-000000000204",
+    "00000000-0000-4000-8000-000000000205",
+    "00000000-0000-4000-8000-000000000206",
+    "00000000-0000-4000-8000-000000000207",
+    "00000000-0000-4000-8000-000000000208",
+    "00000000-0000-4000-8000-000000000209",
+    "00000000-0000-4000-8000-000000000210",
+    "00000000-0000-4000-8000-000000000211"
+  ],
+  "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [AssessmentVersion](data-contracts.md#assessmentversion).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000151",
+  "trackId": "00000000-0000-4000-8000-000000000152",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "examTypeCode": "SNBT",
+  "version": 1,
+  "title": "Asesmen awal SNBT",
+  "durationSeconds": 1800,
+  "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+  "status": "DRAFT",
+  "revision": 0,
+  "publishedAt": null,
+  "questions": [
+    {
+      "questionId": "00000000-0000-4000-8000-000000000220",
+      "questionVersionId": "00000000-0000-4000-8000-000000000200",
+      "position": 1,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000221",
+      "questionVersionId": "00000000-0000-4000-8000-000000000201",
+      "position": 2,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000222",
+      "questionVersionId": "00000000-0000-4000-8000-000000000202",
+      "position": 3,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000223",
+      "questionVersionId": "00000000-0000-4000-8000-000000000203",
+      "position": 4,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000224",
+      "questionVersionId": "00000000-0000-4000-8000-000000000204",
+      "position": 5,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000225",
+      "questionVersionId": "00000000-0000-4000-8000-000000000205",
+      "position": 6,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000226",
+      "questionVersionId": "00000000-0000-4000-8000-000000000206",
+      "position": 7,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000227",
+      "questionVersionId": "00000000-0000-4000-8000-000000000207",
+      "position": 8,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000228",
+      "questionVersionId": "00000000-0000-4000-8000-000000000208",
+      "position": 9,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000229",
+      "questionVersionId": "00000000-0000-4000-8000-000000000209",
+      "position": 10,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000230",
+      "questionVersionId": "00000000-0000-4000-8000-000000000210",
+      "position": 11,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000231",
+      "questionVersionId": "00000000-0000-4000-8000-000000000211",
+      "position": 12,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    }
+  ]
+}
+```
+
+- Urutan questionVersionIds menjadi urutan soal.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 409 ASSESSMENT_QUESTIONS_INVALID.
+- 409 ASSESSMENT_SCOPE_INVALID.
+- 409 ASSESSMENT_POLICY_INVALID.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e202"></a>
+### 202. Terbitkan asesmen
+
+**POST `/api/v1/staff/initial-assessments/{id}/publish`**
+
+Mengaktifkan versi ini dan mengarsipkan versi aktif sebelumnya untuk jenis ujian yang sama.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/initial-assessments/00000000-0000-4000-8000-000000000006/publish HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [AssessmentPublishRequest](data-contracts.md#assessmentpublishrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedRevision": 0,
+  "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [AssessmentVersion](data-contracts.md#assessmentversion).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000151",
+  "trackId": "00000000-0000-4000-8000-000000000152",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "examTypeCode": "SNBT",
+  "version": 1,
+  "title": "Asesmen awal SNBT",
+  "durationSeconds": 1800,
+  "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+  "status": "ACTIVE",
+  "revision": 1,
+  "publishedAt": "2026-12-28T07:00:00Z",
+  "questions": [
+    {
+      "questionId": "00000000-0000-4000-8000-000000000220",
+      "questionVersionId": "00000000-0000-4000-8000-000000000200",
+      "position": 1,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000221",
+      "questionVersionId": "00000000-0000-4000-8000-000000000201",
+      "position": 2,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000222",
+      "questionVersionId": "00000000-0000-4000-8000-000000000202",
+      "position": 3,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000223",
+      "questionVersionId": "00000000-0000-4000-8000-000000000203",
+      "position": 4,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000224",
+      "questionVersionId": "00000000-0000-4000-8000-000000000204",
+      "position": 5,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000225",
+      "questionVersionId": "00000000-0000-4000-8000-000000000205",
+      "position": 6,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000226",
+      "questionVersionId": "00000000-0000-4000-8000-000000000206",
+      "position": 7,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000227",
+      "questionVersionId": "00000000-0000-4000-8000-000000000207",
+      "position": 8,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000228",
+      "questionVersionId": "00000000-0000-4000-8000-000000000208",
+      "position": 9,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000229",
+      "questionVersionId": "00000000-0000-4000-8000-000000000209",
+      "position": 10,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000230",
+      "questionVersionId": "00000000-0000-4000-8000-000000000210",
+      "position": 11,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000231",
+      "questionVersionId": "00000000-0000-4000-8000-000000000211",
+      "position": 12,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    }
+  ]
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 409 REVISION_CONFLICT.
+- 409 ASSESSMENT_QUESTIONS_INVALID.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e203"></a>
+### 203. Daftar versi asesmen untuk admin
+
+**GET `/api/v1/admin/initial-assessments`**
+
+Daftar baca saja untuk admin.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/initial-assessments HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: array dari [AssessmentVersion](data-contracts.md#assessmentversion).
+
+```json
+[
+  {
+    "id": "00000000-0000-4000-8000-000000000151",
+    "trackId": "00000000-0000-4000-8000-000000000152",
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "examTypeCode": "SNBT",
+    "version": 1,
+    "title": "Asesmen awal SNBT",
+    "durationSeconds": 1800,
+    "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+    "status": "ACTIVE",
+    "revision": 1,
+    "publishedAt": "2026-12-28T07:00:00Z",
+    "questions": [
+      {
+        "questionId": "00000000-0000-4000-8000-000000000220",
+        "questionVersionId": "00000000-0000-4000-8000-000000000200",
+        "position": 1,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000221",
+        "questionVersionId": "00000000-0000-4000-8000-000000000201",
+        "position": 2,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000222",
+        "questionVersionId": "00000000-0000-4000-8000-000000000202",
+        "position": 3,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000223",
+        "questionVersionId": "00000000-0000-4000-8000-000000000203",
+        "position": 4,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000224",
+        "questionVersionId": "00000000-0000-4000-8000-000000000204",
+        "position": 5,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000225",
+        "questionVersionId": "00000000-0000-4000-8000-000000000205",
+        "position": 6,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000226",
+        "questionVersionId": "00000000-0000-4000-8000-000000000206",
+        "position": 7,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000227",
+        "questionVersionId": "00000000-0000-4000-8000-000000000207",
+        "position": 8,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000228",
+        "questionVersionId": "00000000-0000-4000-8000-000000000208",
+        "position": 9,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000229",
+        "questionVersionId": "00000000-0000-4000-8000-000000000209",
+        "position": 10,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000230",
+        "questionVersionId": "00000000-0000-4000-8000-000000000210",
+        "position": 11,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000231",
+        "questionVersionId": "00000000-0000-4000-8000-000000000211",
+        "position": 12,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      }
+    ]
+  }
+]
+```
+
+- Pembuatan dan penerbitan dilakukan QUESTION_STAFF.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e204"></a>
+### 204. Detail asesmen untuk admin
+
+**GET `/api/v1/admin/initial-assessments/{id}`**
+
+Detail baca saja untuk admin.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/initial-assessments/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [AssessmentVersion](data-contracts.md#assessmentversion).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000151",
+  "trackId": "00000000-0000-4000-8000-000000000152",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "examTypeCode": "SNBT",
+  "version": 1,
+  "title": "Asesmen awal SNBT",
+  "durationSeconds": 1800,
+  "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+  "status": "ACTIVE",
+  "revision": 1,
+  "publishedAt": "2026-12-28T07:00:00Z",
+  "questions": [
+    {
+      "questionId": "00000000-0000-4000-8000-000000000220",
+      "questionVersionId": "00000000-0000-4000-8000-000000000200",
+      "position": 1,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000221",
+      "questionVersionId": "00000000-0000-4000-8000-000000000201",
+      "position": 2,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000222",
+      "questionVersionId": "00000000-0000-4000-8000-000000000202",
+      "position": 3,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000223",
+      "questionVersionId": "00000000-0000-4000-8000-000000000203",
+      "position": 4,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000224",
+      "questionVersionId": "00000000-0000-4000-8000-000000000204",
+      "position": 5,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000225",
+      "questionVersionId": "00000000-0000-4000-8000-000000000205",
+      "position": 6,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000226",
+      "questionVersionId": "00000000-0000-4000-8000-000000000206",
+      "position": 7,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000227",
+      "questionVersionId": "00000000-0000-4000-8000-000000000207",
+      "position": 8,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000228",
+      "questionVersionId": "00000000-0000-4000-8000-000000000208",
+      "position": 9,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000229",
+      "questionVersionId": "00000000-0000-4000-8000-000000000209",
+      "position": 10,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000230",
+      "questionVersionId": "00000000-0000-4000-8000-000000000210",
+      "position": 11,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    },
+    {
+      "questionId": "00000000-0000-4000-8000-000000000231",
+      "questionVersionId": "00000000-0000-4000-8000-000000000211",
+      "position": 12,
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum"
+    }
+  ]
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Rilis sumber soal
+
+<a id="e205"></a>
+### 205. Pratinjau isi rilis
+
+**POST `/api/v1/staff/question-sets/{questionSetId}/releases/preview`**
+
+Menghitung soal yang memenuhi syarat dan yang terlewat tanpa menyimpan rilis.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| questionSetId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/question-sets/00000000-0000-4000-8000-000000000100/releases/preview HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [ReleaseSelectionRequest](data-contracts.md#releaseselectionrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "questionIds": [
+    "00000000-0000-4000-8000-000000000007"
+  ]
+}
+```
+
+#### Response
+
+Schema: [ReleasePreview](data-contracts.md#releasepreview).
+
+```json
+{
+  "questionSetId": "00000000-0000-4000-8000-000000000100",
+  "sourceCode": "CPNS_2027_PAKET_A",
+  "sourceTitle": "CPNS Paket A",
+  "usageScope": "BOTH",
+  "requestedCount": 1,
+  "eligibleCount": 1,
+  "excludedCount": 0,
+  "breakdown": [
+    {
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "subtestName": "Penalaran Umum",
+      "questionCount": 1
+    }
+  ]
+}
+```
+
+- questionIds kosong berarti semua soal terbit pada sumber. Maksimal 2000 ID.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 DUPLICATE_QUESTION.
+- 409 SOURCE_ARCHIVED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e206"></a>
+### 206. Buat draft rilis
+
+**POST `/api/v1/staff/question-sets/{questionSetId}/releases`**
+
+Membekukan daftar versi soal terbit menjadi rilis DRAFT dengan nomor berikutnya.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 201**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| questionSetId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/question-sets/00000000-0000-4000-8000-000000000100/releases HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [CreateReleaseRequest](data-contracts.md#createreleaserequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "questionIds": [
+    "00000000-0000-4000-8000-000000000007"
+  ],
+  "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [ReleaseSummary](data-contracts.md#releasesummary).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000130",
+  "questionSetId": "00000000-0000-4000-8000-000000000100",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "sourceCode": "CPNS_2027_PAKET_A",
+  "sourceTitle": "CPNS Paket A",
+  "sourceYear": 2027,
+  "releaseNumber": 1,
+  "status": "DRAFT",
+  "usageScope": "BOTH",
+  "revision": 0,
+  "requestedCount": 110,
+  "itemCount": 110,
+  "excludedCount": 0,
+  "createdBy": "00000000-0000-4000-8000-000000000001",
+  "submittedBy": null,
+  "approvedBy": null,
+  "rejectedBy": null,
+  "supersededBy": null,
+  "decisionReason": null,
+  "createdAt": "2026-12-28T07:00:00Z",
+  "submittedAt": null,
+  "approvedAt": null,
+  "rejectedAt": null,
+  "updatedAt": "2026-12-28T07:00:00Z"
+}
+```
+
+- questionIds kosong berarti semua soal terbit pada sumber. Maksimal 2000 ID.
+- Jika ID dipilih satu per satu, semuanya harus memenuhi syarat.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 DUPLICATE_QUESTION.
+- 409 SOURCE_ARCHIVED.
+- 409 RELEASE_EMPTY.
+- 409 RELEASE_SELECTION_INVALID.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e207"></a>
+### 207. Daftar rilis satu sumber
+
+**GET `/api/v1/staff/question-sets/{questionSetId}/releases`**
+
+Riwayat rilis satu sumber, nomor terbaru dahulu. Bisa difilter dengan status.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| questionSetId | path | Ya | string (uuid); — |
+| status | query | Tidak | string; pattern=DRAFT\|SUBMITTED\|APPROVED\|REJECTED\|SUPERSEDED |
+| offset | query | Tidak | integer (int32); minimum=0 |
+| limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/question-sets/00000000-0000-4000-8000-000000000100/releases HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PageResponseReleaseSummary](data-contracts.md#pageresponsereleasesummary).
+
+```json
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000130",
+      "questionSetId": "00000000-0000-4000-8000-000000000100",
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "sourceCode": "CPNS_2027_PAKET_A",
+      "sourceTitle": "CPNS Paket A",
+      "sourceYear": 2027,
+      "releaseNumber": 1,
+      "status": "SUBMITTED",
+      "usageScope": "BOTH",
+      "revision": 1,
+      "requestedCount": 110,
+      "itemCount": 110,
+      "excludedCount": 0,
+      "createdBy": "00000000-0000-4000-8000-000000000001",
+      "submittedBy": "00000000-0000-4000-8000-000000000001",
+      "approvedBy": null,
+      "rejectedBy": null,
+      "supersededBy": null,
+      "decisionReason": null,
+      "createdAt": "2026-12-28T07:00:00Z",
+      "submittedAt": "2026-12-28T07:00:00Z",
+      "approvedAt": null,
+      "rejectedAt": null,
+      "updatedAt": "2026-12-28T07:00:00Z"
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e208"></a>
+### 208. Detail rilis
+
+**GET `/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}`**
+
+Membaca status dan revisi rilis. Rilis dari sumber lain menghasilkan 404.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| questionSetId | path | Ya | string (uuid); — |
+| releaseId | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/question-sets/00000000-0000-4000-8000-000000000100/releases/00000000-0000-4000-8000-000000000130 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [ReleaseSummary](data-contracts.md#releasesummary).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000130",
+  "questionSetId": "00000000-0000-4000-8000-000000000100",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "sourceCode": "CPNS_2027_PAKET_A",
+  "sourceTitle": "CPNS Paket A",
+  "sourceYear": 2027,
+  "releaseNumber": 1,
+  "status": "SUBMITTED",
+  "usageScope": "BOTH",
+  "revision": 1,
+  "requestedCount": 110,
+  "itemCount": 110,
+  "excludedCount": 0,
+  "createdBy": "00000000-0000-4000-8000-000000000001",
+  "submittedBy": "00000000-0000-4000-8000-000000000001",
+  "approvedBy": null,
+  "rejectedBy": null,
+  "supersededBy": null,
+  "decisionReason": null,
+  "createdAt": "2026-12-28T07:00:00Z",
+  "submittedAt": "2026-12-28T07:00:00Z",
+  "approvedAt": null,
+  "rejectedAt": null,
+  "updatedAt": "2026-12-28T07:00:00Z"
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e209"></a>
+### 209. Isi rilis
+
+**GET `/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}/items`**
+
+Daftar versi soal yang dibekukan dalam rilis.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| questionSetId | path | Ya | string (uuid); — |
+| releaseId | path | Ya | string (uuid); — |
+| offset | query | Tidak | integer (int32); default=0 |
+| limit | query | Tidak | integer (int32); default=20 |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/question-sets/00000000-0000-4000-8000-000000000100/releases/00000000-0000-4000-8000-000000000130/items HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PageResponseReleaseItem](data-contracts.md#pageresponsereleaseitem).
+
+```json
+{
+  "items": [
+    {
+      "position": 1,
+      "questionId": "00000000-0000-4000-8000-000000000007",
+      "questionVersionId": "00000000-0000-4000-8000-000000000008",
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "topicId": null,
+      "sourceItemCode": "PU-001",
+      "difficulty": "EASY",
+      "answerType": "SINGLE_CHOICE"
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 INVALID_FILTER.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e210"></a>
+### 210. Kirim rilis ke admin
+
+**POST `/api/v1/staff/question-sets/{questionSetId}/releases/{releaseId}/submit`**
+
+Mengirim rilis DRAFT ke antrean persetujuan admin.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| questionSetId | path | Ya | string (uuid); — |
+| releaseId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/question-sets/00000000-0000-4000-8000-000000000100/releases/00000000-0000-4000-8000-000000000130/submit HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [ReleaseDecisionRequest](data-contracts.md#releasedecisionrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedRevision": 1,
+  "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [ReleaseSummary](data-contracts.md#releasesummary).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000130",
+  "questionSetId": "00000000-0000-4000-8000-000000000100",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "sourceCode": "CPNS_2027_PAKET_A",
+  "sourceTitle": "CPNS Paket A",
+  "sourceYear": 2027,
+  "releaseNumber": 1,
+  "status": "SUBMITTED",
+  "usageScope": "BOTH",
+  "revision": 1,
+  "requestedCount": 110,
+  "itemCount": 110,
+  "excludedCount": 0,
+  "createdBy": "00000000-0000-4000-8000-000000000001",
+  "submittedBy": "00000000-0000-4000-8000-000000000001",
+  "approvedBy": null,
+  "rejectedBy": null,
+  "supersededBy": null,
+  "decisionReason": null,
+  "createdAt": "2026-12-28T07:00:00Z",
+  "submittedAt": "2026-12-28T07:00:00Z",
+  "approvedAt": null,
+  "rejectedAt": null,
+  "updatedAt": "2026-12-28T07:00:00Z"
+}
+```
+
+- Isi expectedRevision dengan revision terakhir yang dibaca.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 409 RELEASE_SOURCE_MISMATCH.
+- 409 RELEASE_NOT_DRAFT.
+- 409 REVISION_CONFLICT.
+- 409 RELEASE_EMPTY.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e211"></a>
+### 211. Antrean persetujuan rilis
+
+**GET `/api/v1/admin/question-set-releases`**
+
+Daftar rilis dari semua sumber. Tanpa filter status, hanya SUBMITTED yang tampil.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| status | query | Tidak | string; pattern=DRAFT\|SUBMITTED\|APPROVED\|REJECTED\|SUPERSEDED |
+| offset | query | Tidak | integer (int32); minimum=0 |
+| limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/question-set-releases HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PageResponseReleaseSummary](data-contracts.md#pageresponsereleasesummary).
+
+```json
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000130",
+      "questionSetId": "00000000-0000-4000-8000-000000000100",
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "sourceCode": "CPNS_2027_PAKET_A",
+      "sourceTitle": "CPNS Paket A",
+      "sourceYear": 2027,
+      "releaseNumber": 1,
+      "status": "SUBMITTED",
+      "usageScope": "BOTH",
+      "revision": 1,
+      "requestedCount": 110,
+      "itemCount": 110,
+      "excludedCount": 0,
+      "createdBy": "00000000-0000-4000-8000-000000000001",
+      "submittedBy": "00000000-0000-4000-8000-000000000001",
+      "approvedBy": null,
+      "rejectedBy": null,
+      "supersededBy": null,
+      "decisionReason": null,
+      "createdAt": "2026-12-28T07:00:00Z",
+      "submittedAt": "2026-12-28T07:00:00Z",
+      "approvedAt": null,
+      "rejectedAt": null,
+      "updatedAt": "2026-12-28T07:00:00Z"
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e212"></a>
+### 212. Detail rilis untuk admin
+
+**GET `/api/v1/admin/question-set-releases/{id}`**
+
+Membaca satu rilis dari sumber mana pun.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/question-set-releases/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [ReleaseSummary](data-contracts.md#releasesummary).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000130",
+  "questionSetId": "00000000-0000-4000-8000-000000000100",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "sourceCode": "CPNS_2027_PAKET_A",
+  "sourceTitle": "CPNS Paket A",
+  "sourceYear": 2027,
+  "releaseNumber": 1,
+  "status": "SUBMITTED",
+  "usageScope": "BOTH",
+  "revision": 1,
+  "requestedCount": 110,
+  "itemCount": 110,
+  "excludedCount": 0,
+  "createdBy": "00000000-0000-4000-8000-000000000001",
+  "submittedBy": "00000000-0000-4000-8000-000000000001",
+  "approvedBy": null,
+  "rejectedBy": null,
+  "supersededBy": null,
+  "decisionReason": null,
+  "createdAt": "2026-12-28T07:00:00Z",
+  "submittedAt": "2026-12-28T07:00:00Z",
+  "approvedAt": null,
+  "rejectedAt": null,
+  "updatedAt": "2026-12-28T07:00:00Z"
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e213"></a>
+### 213. Isi rilis untuk admin
+
+**GET `/api/v1/admin/question-set-releases/{id}/items`**
+
+Daftar metadata soal dalam rilis, tanpa isi dan kunci.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| offset | query | Tidak | integer (int32); default=0 |
+| limit | query | Tidak | integer (int32); default=20 |
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/question-set-releases/00000000-0000-4000-8000-000000000006/items HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PageResponseReleaseItem](data-contracts.md#pageresponsereleaseitem).
+
+```json
+{
+  "items": [
+    {
+      "position": 1,
+      "questionId": "00000000-0000-4000-8000-000000000007",
+      "questionVersionId": "00000000-0000-4000-8000-000000000008",
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "topicId": null,
+      "sourceItemCode": "PU-001",
+      "difficulty": "EASY",
+      "answerType": "SINGLE_CHOICE"
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 20
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 INVALID_FILTER.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e214"></a>
+### 214. Setujui rilis
+
+**POST `/api/v1/admin/question-set-releases/{id}/approve`**
+
+Menyetujui rilis SUBMITTED. Rilis APPROVED sebelumnya pada sumber dan usageScope yang sama menjadi SUPERSEDED.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/question-set-releases/00000000-0000-4000-8000-000000000006/approve HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [ReleaseDecisionRequest](data-contracts.md#releasedecisionrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedRevision": 1,
+  "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [ReleaseSummary](data-contracts.md#releasesummary).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000130",
+  "questionSetId": "00000000-0000-4000-8000-000000000100",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "sourceCode": "CPNS_2027_PAKET_A",
+  "sourceTitle": "CPNS Paket A",
+  "sourceYear": 2027,
+  "releaseNumber": 1,
+  "status": "APPROVED",
+  "usageScope": "BOTH",
+  "revision": 2,
+  "requestedCount": 110,
+  "itemCount": 110,
+  "excludedCount": 0,
+  "createdBy": "00000000-0000-4000-8000-000000000001",
+  "submittedBy": "00000000-0000-4000-8000-000000000001",
+  "approvedBy": "00000000-0000-4000-8000-000000000001",
+  "rejectedBy": null,
+  "supersededBy": null,
+  "decisionReason": "Isi, kunci, dan komposisi sudah diperiksa",
+  "createdAt": "2026-12-28T07:00:00Z",
+  "submittedAt": "2026-12-28T07:00:00Z",
+  "approvedAt": "2026-12-28T07:00:00Z",
+  "rejectedAt": null,
+  "updatedAt": "2026-12-28T07:00:00Z"
+}
+```
+
+- Isi expectedRevision dengan revision terakhir yang dibaca.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 409 RELEASE_NOT_SUBMITTED.
+- 409 REVISION_CONFLICT.
+- 409 SOURCE_ARCHIVED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e215"></a>
+### 215. Tolak rilis
+
+**POST `/api/v1/admin/question-set-releases/{id}/reject`**
+
+Menolak rilis SUBMITTED dengan alasan.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/admin/question-set-releases/00000000-0000-4000-8000-000000000006/reject HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [ReleaseDecisionRequest](data-contracts.md#releasedecisionrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "expectedRevision": 1,
+  "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [ReleaseSummary](data-contracts.md#releasesummary).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000130",
+  "questionSetId": "00000000-0000-4000-8000-000000000100",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "sourceCode": "CPNS_2027_PAKET_A",
+  "sourceTitle": "CPNS Paket A",
+  "sourceYear": 2027,
+  "releaseNumber": 1,
+  "status": "REJECTED",
+  "usageScope": "BOTH",
+  "revision": 2,
+  "requestedCount": 110,
+  "itemCount": 110,
+  "excludedCount": 0,
+  "createdBy": "00000000-0000-4000-8000-000000000001",
+  "submittedBy": "00000000-0000-4000-8000-000000000001",
+  "approvedBy": null,
+  "rejectedBy": "00000000-0000-4000-8000-000000000001",
+  "supersededBy": null,
+  "decisionReason": "Isi, kunci, dan komposisi sudah diperiksa",
+  "createdAt": "2026-12-28T07:00:00Z",
+  "submittedAt": "2026-12-28T07:00:00Z",
+  "approvedAt": null,
+  "rejectedAt": "2026-12-28T07:00:00Z",
+  "updatedAt": "2026-12-28T07:00:00Z"
+}
+```
+
+- Isi expectedRevision dengan revision terakhir yang dibaca.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 409 RELEASE_NOT_SUBMITTED.
+- 409 REVISION_CONFLICT.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e216"></a>
+### 216. Terbitkan banyak soal
+
+**POST `/api/v1/staff/questions/bulk-publish`**
+
+Menerbitkan beberapa draft yang sudah diperiksa dalam satu transaksi. Satu item gagal membatalkan semuanya.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| Idempotency-Key | header | Ya | string; minLength=8; maxLength=128; pattern=^[A-Za-z0-9._:-]{8,128}$ |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/questions/bulk-publish HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Idempotency-Key: example-start-001
+Content-Type: application/json
+```
+
+Body: [BulkPublishRequest](data-contracts.md#bulkpublishrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "items": [
+    {
+      "questionId": "00000000-0000-4000-8000-000000000007",
+      "expectedVersionId": "00000000-0000-4000-8000-000000000008",
+      "expectedRevision": 2
+    }
+  ],
+  "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [BulkPublishResponse](data-contracts.md#bulkpublishresponse).
+
+```json
+{
+  "operationId": "00000000-0000-4000-8000-000000000153",
+  "replayed": false,
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "versionId": "00000000-0000-4000-8000-000000000008",
+      "code": "Q-00000000-0000-4000-8000-000000000007",
+      "version": 1,
+      "status": "PUBLISHED",
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "topicId": "00000000-0000-4000-8000-000000000005",
+      "sourceYear": 2026,
+      "sourceTitle": "Contoh PDF PastiSiap",
+      "sourcePage": 1,
+      "content": {
+        "stemText": "Berapa hasil 2 + 3?",
+        "options": [
+          {
+            "code": "A",
+            "text": "4",
+            "correct": false,
+            "weight": 0
+          },
+          {
+            "code": "B",
+            "text": "5",
+            "correct": true,
+            "weight": 1
+          }
+        ],
+        "explanation": "Dua ditambah tiga sama dengan lima.",
+        "shuffleAllowed": false,
+        "images": [],
+        "answerType": "SINGLE_CHOICE",
+        "answerPayload": null
+      }
+    }
+  ]
+}
+```
+
+- Key dan body yang sama mengembalikan operasi lama dengan replayed=true.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 IDEMPOTENCY_KEY_REQUIRED.
+- 400 DUPLICATE_QUESTION.
+- 409 IDEMPOTENCY_CONFLICT.
+- 409 REVISION_CONFLICT.
+- 409 QUESTION_INCOMPLETE.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Form tryout
+
+<a id="e217"></a>
+### 217. Buat form set
+
+**POST `/api/v1/staff/blueprints/{blueprintId}/versions/{versionId}/form-sets`**
+
+Membuat dan langsung menerbitkan form berisi soal tetap dari rilis yang disetujui.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 201**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| blueprintId | path | Ya | string (uuid); — |
+| versionId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/staff/blueprints/00000000-0000-4000-8000-000000000002/versions/00000000-0000-4000-8000-000000000003/form-sets HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [GenerateFormSetRequest](data-contracts.md#generateformsetrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "deliveryMode": "BALANCED_VARIANTS",
+  "variantCount": 2,
+  "generationSeed": "tantangan-2026-w53",
+  "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+}
+```
+
+#### Response
+
+Schema: [FormSetResponse](data-contracts.md#formsetresponse).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000155",
+  "blueprintId": "00000000-0000-4000-8000-000000000002",
+  "blueprintVersionId": "00000000-0000-4000-8000-000000000003",
+  "deliveryMode": "BALANCED_VARIANTS",
+  "variantCount": 2,
+  "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "generationSeed": "tantangan-2026-w53",
+  "status": "PUBLISHED",
+  "createdBy": "00000000-0000-4000-8000-000000000001",
+  "createdAt": "2026-12-28T07:00:00Z",
+  "publishedAt": "2026-12-28T07:00:00Z",
+  "forms": [
+    {
+      "id": "00000000-0000-4000-8000-000000000154",
+      "variantNumber": 1,
+      "label": "FS-00000000-V1",
+      "status": "PUBLISHED",
+      "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "items": [
+        {
+          "position": 1,
+          "sectionId": "00000000-0000-4000-8000-000000000023",
+          "questionId": "00000000-0000-4000-8000-000000000007",
+          "questionVersionId": "00000000-0000-4000-8000-000000000008",
+          "difficulty": "EASY",
+          "answerType": "SINGLE_CHOICE"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000156",
+      "variantNumber": 2,
+      "label": "FS-00000000-V2",
+      "status": "PUBLISHED",
+      "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "items": [
+        {
+          "position": 1,
+          "sectionId": "00000000-0000-4000-8000-000000000023",
+          "questionId": "00000000-0000-4000-8000-000000000157",
+          "questionVersionId": "00000000-0000-4000-8000-000000000158",
+          "difficulty": "EASY",
+          "answerType": "SINGLE_CHOICE"
+        }
+      ]
+    }
+  ]
+}
+```
+
+- FIXED_FORM harus 1 varian. BALANCED_VARIANTS 2-20 varian.
+- generationSeed yang sama pada versi blueprint yang sama mengembalikan form set lama.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 INVALID_VARIANT_COUNT.
+- 409 BLUEPRINT_NOT_GENERATABLE.
+- 409 FORM_SET_NOT_READY.
+- 409 VARIANTS_NOT_DISTINCT.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e218"></a>
+### 218. Daftar form set
+
+**GET `/api/v1/staff/blueprint-versions/{versionId}/form-sets`**
+
+Form set milik satu versi blueprint.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| versionId | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/blueprint-versions/00000000-0000-4000-8000-000000000003/form-sets HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: array dari [FormSetResponse](data-contracts.md#formsetresponse).
+
+```json
+[
+  {
+    "id": "00000000-0000-4000-8000-000000000155",
+    "blueprintId": "00000000-0000-4000-8000-000000000002",
+    "blueprintVersionId": "00000000-0000-4000-8000-000000000003",
+    "deliveryMode": "BALANCED_VARIANTS",
+    "variantCount": 2,
+    "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "generationSeed": "tantangan-2026-w53",
+    "status": "PUBLISHED",
+    "createdBy": "00000000-0000-4000-8000-000000000001",
+    "createdAt": "2026-12-28T07:00:00Z",
+    "publishedAt": "2026-12-28T07:00:00Z",
+    "forms": [
+      {
+        "id": "00000000-0000-4000-8000-000000000154",
+        "variantNumber": 1,
+        "label": "FS-00000000-V1",
+        "status": "PUBLISHED",
+        "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "items": [
+          {
+            "position": 1,
+            "sectionId": "00000000-0000-4000-8000-000000000023",
+            "questionId": "00000000-0000-4000-8000-000000000007",
+            "questionVersionId": "00000000-0000-4000-8000-000000000008",
+            "difficulty": "EASY",
+            "answerType": "SINGLE_CHOICE"
+          }
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000156",
+        "variantNumber": 2,
+        "label": "FS-00000000-V2",
+        "status": "PUBLISHED",
+        "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "items": [
+          {
+            "position": 1,
+            "sectionId": "00000000-0000-4000-8000-000000000023",
+            "questionId": "00000000-0000-4000-8000-000000000157",
+            "questionVersionId": "00000000-0000-4000-8000-000000000158",
+            "difficulty": "EASY",
+            "answerType": "SINGLE_CHOICE"
+          }
+        ]
+      }
+    ]
+  }
+]
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e219"></a>
+### 219. Detail form set
+
+**GET `/api/v1/staff/form-sets/{id}`**
+
+Membaca form set beserta susunan soal tiap varian.
+
+Akses: **Session + role QUESTION_STAFF**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+
+#### Contoh request
+
+```http
+GET /api/v1/staff/form-sets/00000000-0000-4000-8000-000000000006 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [FormSetResponse](data-contracts.md#formsetresponse).
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000155",
+  "blueprintId": "00000000-0000-4000-8000-000000000002",
+  "blueprintVersionId": "00000000-0000-4000-8000-000000000003",
+  "deliveryMode": "BALANCED_VARIANTS",
+  "variantCount": 2,
+  "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "generationSeed": "tantangan-2026-w53",
+  "status": "PUBLISHED",
+  "createdBy": "00000000-0000-4000-8000-000000000001",
+  "createdAt": "2026-12-28T07:00:00Z",
+  "publishedAt": "2026-12-28T07:00:00Z",
+  "forms": [
+    {
+      "id": "00000000-0000-4000-8000-000000000154",
+      "variantNumber": 1,
+      "label": "FS-00000000-V1",
+      "status": "PUBLISHED",
+      "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "items": [
+        {
+          "position": 1,
+          "sectionId": "00000000-0000-4000-8000-000000000023",
+          "questionId": "00000000-0000-4000-8000-000000000007",
+          "questionVersionId": "00000000-0000-4000-8000-000000000008",
+          "difficulty": "EASY",
+          "answerType": "SINGLE_CHOICE"
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000156",
+      "variantNumber": 2,
+      "label": "FS-00000000-V2",
+      "status": "PUBLISHED",
+      "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "items": [
+        {
+          "position": 1,
+          "sectionId": "00000000-0000-4000-8000-000000000023",
+          "questionId": "00000000-0000-4000-8000-000000000157",
+          "questionVersionId": "00000000-0000-4000-8000-000000000158",
+          "difficulty": "EASY",
+          "answerType": "SINGLE_CHOICE"
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Pemantauan sesi tryout
+
+<a id="e220"></a>
+### 220. Catat pelanggaran sesi tryout
+
+**POST `/api/v1/users/current/attempts/{id}/integrity-events`**
+
+Mencatat siswa keluar dari tab atau layar penuh. Sesi ditutup otomatis setelah pelanggaran melewati batas server.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| id | path | Ya | string (uuid); — |
+| Idempotency-Key | header | Ya | string; minLength=8; maxLength=128; pattern=^[A-Za-z0-9._:-]{8,128}$ |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+POST /api/v1/users/current/attempts/00000000-0000-4000-8000-000000000006/integrity-events HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Idempotency-Key: example-start-001
+Content-Type: application/json
+```
+
+Body: [IntegrityEventRequest](data-contracts.md#integrityeventrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "eventId": "00000000-0000-4000-8000-000000000150",
+  "type": "TAB_HIDDEN",
+  "occurredAt": "2026-12-28T07:00:00Z"
+}
+```
+
+#### Response
+
+Schema: [IntegrityEventResponse](data-contracts.md#integrityeventresponse).
+
+```json
+{
+  "attemptId": "00000000-0000-4000-8000-000000000006",
+  "status": "IN_PROGRESS",
+  "terminalReason": null,
+  "violationCount": 1,
+  "maximumViolations": 3,
+  "autoFinalized": false
+}
+```
+
+- Hanya untuk sesi TRYOUT. Batas bawaan 3; pelanggaran berikutnya menutup sesi dengan terminalReason INTEGRITY_VIOLATION.
+- Kirim ulang dengan eventId, body, dan key yang sama agar tidak dihitung dua kali.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 400 IDEMPOTENCY_KEY_REQUIRED.
+- 409 IDEMPOTENCY_CONFLICT.
+- 409 INTEGRITY_NOT_APPLICABLE.
+- 409 ATTEMPT_CLOSED.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 ## Sumber dan pemeliharaan

@@ -5,14 +5,15 @@ import java.nio.file.NoSuchFileException;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 import com.pasti_bisa.backend.modules.content.application.ImportFileStorage;
+import com.pasti_bisa.backend.modules.content.application.StoredFileLocation;
 import com.pasti_bisa.backend.modules.exam.application.QuestionAssetStorage;
 import com.pasti_bisa.backend.modules.exam.application.dto.AttemptQuestionDtos.AssetFile;
 
 @Component
-public class LocalQuestionAssetStorage implements QuestionAssetStorage {
+public class StoredQuestionAssetStorage implements QuestionAssetStorage {
     private final ImportFileStorage storage;
 
-    public LocalQuestionAssetStorage(ImportFileStorage storage) {
+    public StoredQuestionAssetStorage(ImportFileStorage storage) {
         this.storage = storage;
     }
 
@@ -22,8 +23,10 @@ public class LocalQuestionAssetStorage implements QuestionAssetStorage {
             return Optional.empty();
         }
         try {
-            return Optional.of(new StoredAsset(storage.resolve(file.relativePath()), file.mimeType()));
-        } catch (NoSuchFileException e) {
+            String name = file.relativePath().substring(file.relativePath().lastIndexOf('/') + 1);
+            return Optional.of(new StoredAsset(
+                    storage.open(new StoredFileLocation(file.provider(), file.relativePath())), name, file.mimeType()));
+        } catch (NoSuchFileException missing) {
             return Optional.empty();
         }
     }

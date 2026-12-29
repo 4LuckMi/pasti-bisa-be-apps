@@ -12,7 +12,6 @@ yang sedang dilakukan; jangan menggunakan file JSON generated sebagai pengganti 
 | `staff/` | Kontrak upload, review, draft, publish, dan lifecycle milik staff soal | [Staff upload and review](staff/staff-upload-review-adjustments.md) |
 | `admin/` | Kontrak paket admin, analytics, visitor tracker, dan OpenAPI tambahan | [Admin catalog](admin/admin-catalog-adjustments.md) |
 | `frontend/` | Rencana eksekusi atau handoff perubahan yang perlu diterapkan di frontend | [Blueprint composition plan](frontend/frontend-blueprint-composition-fix-plan.md) |
-| `reference/` | Referensi generated atau catatan framework yang bukan kontrak produk | [Spring generated help](reference/spring-generated-help.md) |
 
 ## Dokumen Utama
 

@@ -1,7 +1,6 @@
 package com.pasti_bisa.backend.modules.exam.adapter.out.persistence;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.*;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;

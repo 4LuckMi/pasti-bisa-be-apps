@@ -26,7 +26,7 @@ public class PoiWorkbookParser implements WorkbookParser {
     private static final List<String> SYSTEM_SHEETS=List.of("_README","_META","_TOPICS","_STIMULI");
     private static final int MAX_ROWS=2000,MAX_CELLS=40000,MAX_EXPANDED_BYTES=16*1024*1024;
     private static void invalid(String code,String message){throw new BusinessException(400,code,message);}
-    private void preflight(Path path)throws IOException{
+    static void preflight(Path path)throws IOException{
         int total=0,entries=0,rows=0,cells=0;
         try(var zip=new ZipFile(path.toFile())){
             var parts=zip.entries();
