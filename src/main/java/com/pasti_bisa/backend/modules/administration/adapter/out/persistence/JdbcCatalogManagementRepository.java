@@ -146,11 +146,13 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
         return new BusinessException(409,"SCORING_POLICY_IN_USE","Skema penilaian masih digunakan dan tidak dapat dihapus.",Map.of(),Map.of("usage",usage));
     }
     private final RowMapper<BlueprintResponse> blueprintMapper=(rs,row)->new BlueprintResponse(rs.getObject("id",UUID.class),rs.getObject("exam_type_id",UUID.class),rs.getString("code"),rs.getString("title"),rs.getString("status"),rs.getObject("active_version_id",UUID.class),rs.getLong("revision"),rs.getObject("package_number",Integer.class),rs.getObject("edition_year",Integer.class),rs.getString("description"));
+    private record SectionRow(UUID id,int position,UUID subtestId,String subtestName,int questionCount,UUID topicId,
+            Integer sourceYear,long available,List<DifficultyAllocation> allocations,String repeatPolicy) {}
     @Override public PageResponse<BlueprintResponse> blueprints(ListQuery q) { return page("SELECT b.* ","FROM blueprint b WHERE b.mode='TRYOUT' AND NOT b.demo AND b.source_question_set_id IS NULL AND (:search::varchar IS NULL OR b.title ILIKE '%'||:search||'%' OR b.code ILIKE '%'||:search||'%') AND (:status::varchar IS NULL OR b.status=:status)",q,blueprintMapper,"b.created_at DESC,b.id DESC"); }
     private BlueprintResponse master(UUID id,boolean lock) { return jdbc.queryForObject("SELECT * FROM blueprint WHERE id=:id AND mode='TRYOUT' AND NOT demo AND source_question_set_id IS NULL"+(lock?" FOR UPDATE":""),p("id",id),blueprintMapper); }
     @Override public BlueprintDetail blueprint(UUID id) {
         var master=master(id,false);
-        return new BlueprintDetail(master,jdbc.query("SELECT id FROM blueprint_version WHERE blueprint_id=:id ORDER BY version DESC",p("id",id),(rs,row)->rs.getObject(1,UUID.class)).stream().map(v->version(id,v)).toList());
+        return new BlueprintDetail(master,jdbc.query("SELECT id FROM blueprint_version WHERE blueprint_id=:id ORDER BY version DESC",p("id",id),(rs,row)->rs.getObject(1,UUID.class)).stream().map(v->version(master,v)).toList());
     }
     private void activeExamType(UUID id) {
         require(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM exam_type e JOIN exam_category c ON c.id=e.category_id WHERE e.id=:id AND e.active AND c.active)",p("id",id),Boolean.class)),"INVALID_CONTENT_SCOPE","Exam type/category must be active");
@@ -164,12 +166,25 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
         var policy=jdbc.queryForObject("SELECT * FROM scoring_policy WHERE id=:id AND status='ACTIVE' AND aggregation='SUM' AND rounding='HALF_UP'",p("id",policyId),policyMapper);
         var ruleJson=jdbc.queryForObject("SELECT rules::text FROM scoring_policy WHERE id=:id",p("id",policy.id()),String.class);
         ScoreCalculator.validatePolicy(new ScorePolicy(policy.id(),policy.method(),policy.code(),policy.version(),policy.scale(),json.readTree(ruleJson)));
+        var requestedSources=sections.stream().flatMap(section->section.questionSetIds().stream()).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        var validSources=requestedSources.isEmpty()?Set.<UUID>of():new HashSet<>(jdbc.queryForList("""
+            SELECT id FROM question_set WHERE id IN (:ids) AND exam_type_id=:type AND status='ACTIVE'
+              AND usage_scope IN ('BOTH','TRYOUT')
+            """,p("ids",requestedSources).addValue("type",master.examTypeId()),UUID.class));
+        require(validSources.size()==requestedSources.size(),"INVALID_SOURCE_SCOPE","Source must be active, allow tryout and match blueprint exam type");
+        var requestedSubtests=sections.stream().map(SectionRequest::subtestId).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        var validSubtests=new HashSet<>(jdbc.queryForList("""
+            SELECT id FROM subtest WHERE id IN (:ids) AND exam_type_id=:type AND active
+            """,p("ids",requestedSubtests).addValue("type",master.examTypeId()),UUID.class));
+        var requestedTopics=sections.stream().map(SectionRequest::topicId).filter(Objects::nonNull).collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        var topicParents=new HashMap<UUID,UUID>();
+        if(!requestedTopics.isEmpty())jdbc.query("SELECT id,subtest_id FROM topic WHERE id IN (:ids) AND active",p("ids",requestedTopics),
+            (rs,row)->Map.entry(rs.getObject("id",UUID.class),rs.getObject("subtest_id",UUID.class))).forEach(entry->topicParents.put(entry.getKey(),entry.getValue()));
         var used=new HashSet<UUID>();
         for(int index=0;index<sections.size();index++) {
             var section=sections.get(index);
             require(section.questionSetIds().isEmpty()||section.sourceYear()==null,"AMBIGUOUS_SOURCE_FILTER","Use questionSetIds or legacy sourceYear, not both");
             require(new HashSet<>(section.questionSetIds()).size()==section.questionSetIds().size(),"DUPLICATE_SOURCE","Source IDs must be distinct");
-            for(UUID source:section.questionSetIds())require(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM question_set WHERE id=:id AND exam_type_id=:type AND status='ACTIVE' AND usage_scope IN ('BOTH','TRYOUT'))",p("id",source).addValue("type",master.examTypeId()),Boolean.class)),"INVALID_SOURCE_SCOPE","Source must be active, allow tryout and match blueprint exam type");
             if(!section.difficultyQuotas().isEmpty()){
                 require(section.difficultyQuotas().stream().map(DifficultyAllocation::difficulty).distinct().count()==section.difficultyQuotas().size(),"DUPLICATE_DIFFICULTY","Use each difficulty once");
                 int total=section.difficultyQuotas().stream().mapToInt(DifficultyAllocation::count).sum();
@@ -178,10 +193,8 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
                     Map.of("sections["+index+"].difficultyQuotas","Total must equal questionCount ("+section.questionCount()+")"));
             }
             require(used.add(section.subtestId()),"OVERLAPPING_SECTIONS","Use one section per subtest to prevent overlapping pools");
-            require(Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM subtest s WHERE s.id=:subtest AND s.exam_type_id=:type AND s.active
-                  AND (:topic::uuid IS NULL OR EXISTS(SELECT 1 FROM topic t WHERE t.id=:topic AND t.subtest_id=s.id AND t.active)))
-                """,p("subtest",section.subtestId()).addValue("type",master.examTypeId()).addValue("topic",section.topicId()),Boolean.class)),"INVALID_CONTENT_SCOPE","Section must belong to this exam type and topic scope");
+            require(validSubtests.contains(section.subtestId())&&(section.topicId()==null||Objects.equals(topicParents.get(section.topicId()),section.subtestId())),
+                "INVALID_CONTENT_SCOPE","Section must belong to this exam type and topic scope");
         }
         return policy;
     }
@@ -190,20 +203,25 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
         var policy=validateComposition(master,body.scoringPolicyId(),body.sections(),true);
         UUID versionId=UUID.randomUUID();int number=jdbc.queryForObject("SELECT COALESCE(max(version),0)+1 FROM blueprint_version WHERE blueprint_id=:id",p("id",id),Integer.class);
         jdbc.update("INSERT INTO blueprint_version(id,blueprint_id,version,duration_seconds,scoring_policy,scoring_policy_id) VALUES(:id,:master,:number,:duration,'{}',:policy)",p("id",versionId).addValue("master",id).addValue("number",number).addValue("duration",body.durationSeconds()).addValue("policy",policy.id()));
+        var sectionParams=new ArrayList<MapSqlParameterSource>();var sourceParams=new ArrayList<MapSqlParameterSource>();
         int position=1;for(var section:body.sections()) {
             var filter=json.createObjectNode();if(section.topicId()!=null) filter.put("topicId",section.topicId().toString());if(section.sourceYear()!=null) filter.put("sourceYear",section.sourceYear());
             if(!section.difficultyQuotas().isEmpty())filter.set("difficultyQuotas",json.valueToTree(section.difficultyQuotas()));
             if(section.repeatPolicy()!=null)filter.put("repeatPolicy",section.repeatPolicy());
             UUID sectionId=UUID.randomUUID();
-            jdbc.update("INSERT INTO blueprint_section(id,blueprint_version_id,subtest_id,position,item_count,filters) VALUES(:id,:version,:subtest,:position,:count,:filter::jsonb)",p("id",sectionId).addValue("version",versionId).addValue("subtest",section.subtestId()).addValue("position",position++).addValue("count",section.questionCount()).addValue("filter",json.writeValueAsString(filter)));
-            for(UUID source:section.questionSetIds())jdbc.update("INSERT INTO blueprint_section_source(section_id,question_set_id) VALUES(:section,:source)",p("section",sectionId).addValue("source",source));
+            sectionParams.add(p("id",sectionId).addValue("version",versionId).addValue("subtest",section.subtestId()).addValue("position",position++).addValue("count",section.questionCount()).addValue("filter",json.writeValueAsString(filter)));
+            for(UUID source:section.questionSetIds())sourceParams.add(p("section",sectionId).addValue("source",source));
         }
-        return version(id,versionId);
+        jdbc.batchUpdate("INSERT INTO blueprint_section(id,blueprint_version_id,subtest_id,position,item_count,filters) VALUES(:id,:version,:subtest,:position,:count,:filter::jsonb)",sectionParams.toArray(SqlParameterSource[]::new));
+        if(!sourceParams.isEmpty())jdbc.batchUpdate("INSERT INTO blueprint_section_source(section_id,question_set_id) VALUES(:section,:source)",sourceParams.toArray(SqlParameterSource[]::new));
+        return version(master,versionId);
     }
     @Override public BlueprintVersion version(UUID id,UUID versionId) {
-        master(id,false);
-        var p=p("id",versionId).addValue("master",id);
-        var sections=jdbc.query("""
+        return version(master(id,false),versionId);
+    }
+    private BlueprintVersion version(BlueprintResponse master,UUID versionId) {
+        var p=p("id",versionId).addValue("master",master.id());
+        var sectionRows=jdbc.query("""
             SELECT s.id,s.position,s.subtest_id,t.name,s.item_count,s.filters,(s.filters->>'topicId')::uuid AS topic_id,(s.filters->>'sourceYear')::int AS source_year,
               question_section_available(s.id) AS available
             FROM blueprint_section s JOIN subtest t ON t.id=s.subtest_id JOIN exam_type e ON e.id=t.exam_type_id JOIN exam_category c ON c.id=e.category_id
@@ -212,9 +230,16 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
             """,p,(rs,row)->{
                 var filter=json.readTree(rs.getString("filters"));var allocations=new ArrayList<DifficultyAllocation>();
                 if(filter.has("difficultyQuotas"))for(var allocation:filter.get("difficultyQuotas"))allocations.add(new DifficultyAllocation(allocation.get("difficulty").asString(),allocation.get("count").asInt()));
-                var sources=jdbc.query("SELECT question_set_id FROM blueprint_section_source WHERE section_id=:id ORDER BY question_set_id",p("id",rs.getObject("id",UUID.class)),(r,n)->r.getObject(1,UUID.class));
-                return new BlueprintSection(rs.getObject("id",UUID.class),rs.getInt("position"),rs.getObject("subtest_id",UUID.class),rs.getString("name"),rs.getInt("item_count"),rs.getObject("topic_id",UUID.class),rs.getObject("source_year",Integer.class),rs.getLong("available"),sources,allocations,filter.hasNonNull("repeatPolicy")?filter.get("repeatPolicy").asString():null,sourceMetadata(sources));
+                return new SectionRow(rs.getObject("id",UUID.class),rs.getInt("position"),rs.getObject("subtest_id",UUID.class),rs.getString("name"),rs.getInt("item_count"),rs.getObject("topic_id",UUID.class),rs.getObject("source_year",Integer.class),rs.getLong("available"),allocations,filter.hasNonNull("repeatPolicy")?filter.get("repeatPolicy").asString():null);
             });
+        var sourcesBySection=new HashMap<UUID,List<SourceMetadata>>();
+        if(!sectionRows.isEmpty())jdbc.query("""
+            SELECT ss.section_id,qs.* FROM blueprint_section_source ss JOIN question_set qs ON qs.id=ss.question_set_id
+            WHERE ss.section_id IN (:ids) ORDER BY ss.section_id,ss.question_set_id
+            """,p("ids",sectionRows.stream().map(SectionRow::id).toList()),(r,n)->Map.entry(r.getObject("section_id",UUID.class),
+                new SourceMetadata(r.getObject("id",UUID.class),r.getString("code"),r.getString("title"),r.getInt("source_year"),r.getString("status"),r.getString("usage_scope"))))
+            .forEach(entry->sourcesBySection.computeIfAbsent(entry.getKey(),ignored->new ArrayList<>()).add(entry.getValue()));
+        var sections=sectionRows.stream().map(section->{var metadata=sourcesBySection.getOrDefault(section.id(),List.of());return new BlueprintSection(section.id(),section.position(),section.subtestId(),section.subtestName(),section.questionCount(),section.topicId(),section.sourceYear(),section.available(),metadata.stream().map(SourceMetadata::id).toList(),section.allocations(),section.repeatPolicy(),metadata);}).toList();
         return jdbc.queryForObject("SELECT * FROM blueprint_version WHERE id=:id AND blueprint_id=:master",p,(rs,row)->new BlueprintVersion(versionId,rs.getInt("version"),rs.getString("status"),rs.getInt("duration_seconds"),rs.getObject("scoring_policy_id",UUID.class),sections,!sections.isEmpty()&&sections.stream().allMatch(s->s.available()>=s.questionCount()),policy(rs.getObject("scoring_policy_id",UUID.class))));
     }
     @Override public BlueprintDetail publish(UUID id,UUID versionId,PublishRequest body) {
@@ -222,7 +247,7 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
         var master=master(id,true);activeExamType(master.examTypeId());
         if(Objects.equals(master.activeVersionId(),versionId)) return blueprint(id);
         require(Objects.equals(master.activeVersionId(),body.expectedActiveVersionId()),"STALE_BLUEPRINT_VERSION","Active version changed; reload before publishing");
-        var version=version(id,versionId);require(version.status().equals("DRAFT"),"VERSION_NOT_DRAFT","Only a new draft version can be published");
+        var version=version(master,versionId);require(version.status().equals("DRAFT"),"VERSION_NOT_DRAFT","Only a new draft version can be published");
         require(version.ready(),"POOL_NOT_READY","At least one section has insufficient published questions");
         jdbc.update("UPDATE blueprint_version SET status='ACTIVE',effective_at=now() WHERE id=:id",p("id",versionId));
         jdbc.update("UPDATE blueprint SET status='ACTIVE',active_version_id=:version WHERE id=:id",p("id",id).addValue("version",versionId));return blueprint(id);
@@ -231,7 +256,7 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
         jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(149243)",new MapSqlParameterSource(),Object.class);
         var master=master(id,true);
         require(master.revision()==expectedRevision,"REVISION_CONFLICT","Package changed; reload before changing its status");
-        if(status.equals("ACTIVE")) { activeExamType(master.examTypeId());require(master.activeVersionId()!=null,"NO_PUBLISHED_VERSION","Publish a blueprint version before activation");require(version(id,master.activeVersionId()).ready(),"POOL_NOT_READY","Published question stock is insufficient"); }
+        if(status.equals("ACTIVE")) { activeExamType(master.examTypeId());require(master.activeVersionId()!=null,"NO_PUBLISHED_VERSION","Publish a blueprint version before activation");require(version(master,master.activeVersionId()).ready(),"POOL_NOT_READY","Published question stock is insufficient"); }
         jdbc.update("UPDATE blueprint SET status=:status WHERE id=:id",p("id",id).addValue("status",status));return blueprint(id);
     }
     @Override public BlueprintResponse metadata(UUID id,BlueprintMetadataRequest body) {
@@ -243,10 +268,11 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
         return master(id,false);
     }
     private PolicyResponse policy(UUID id){return jdbc.queryForObject("SELECT * FROM scoring_policy WHERE id=:id",p("id",id),policyMapper);}
-    private List<SourceMetadata> sourceMetadata(List<UUID> ids){
-        if(ids.isEmpty())return List.of();
+    private Map<UUID,SourceMetadata> sourceMetadata(Collection<UUID> ids){
+        if(ids.isEmpty())return Map.of();
         return jdbc.query("SELECT * FROM question_set WHERE id IN (:ids) ORDER BY id",p("ids",ids),
-            (r,n)->new SourceMetadata(r.getObject("id",UUID.class),r.getString("code"),r.getString("title"),r.getInt("source_year"),r.getString("status"),r.getString("usage_scope")));
+            (r,n)->new SourceMetadata(r.getObject("id",UUID.class),r.getString("code"),r.getString("title"),r.getInt("source_year"),r.getString("status"),r.getString("usage_scope"))).stream()
+            .collect(java.util.stream.Collectors.toMap(SourceMetadata::id,metadata->metadata));
     }
     private long compositionAvailable(SectionRequest section,String method){
         return jdbc.queryForObject("""
@@ -277,17 +303,13 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
             return new DifficultyReadiness(difficulty,needed,stock,Math.max(0,needed-stock));
         }).toList();
     }
-    private SectionReadiness sectionReadiness(SectionRequest section,String name,long available,List<SourceMetadata> sources,String method){
-        UUID subtest=section.subtestId(),topic=section.topicId();int count=section.questionCount();
+    private SectionReadiness sectionReadiness(SectionRequest section,String name,long available,List<SourceMetadata> sources,List<DifficultyReadiness> difficulties){
+        UUID subtest=section.subtestId();int count=section.questionCount();
         var reasons=new ArrayList<String>();
-        var scope=jdbc.queryForObject("SELECT s.active,(:topic::uuid IS NULL OR EXISTS(SELECT 1 FROM topic WHERE id=:topic AND active)) AS topic_active FROM subtest s WHERE s.id=:id",
-            p("id",subtest).addValue("topic",topic),(r,n)->new boolean[]{r.getBoolean("active"),r.getBoolean("topic_active")});
-        if(!scope[0])reasons.add("SUBTEST_INACTIVE");if(!scope[1])reasons.add("TOPIC_INACTIVE");
         if(sources.stream().anyMatch(s->!s.status().equals("ACTIVE")))reasons.add("SOURCE_INACTIVE");
         if(sources.stream().anyMatch(s->s.usageScope().equals("PRACTICE")))reasons.add("SOURCE_USAGE_MISMATCH");
         int requestedTotal=section.difficultyQuotas().stream().mapToInt(DifficultyAllocation::count).sum();
         boolean quotasValid=section.difficultyQuotas().isEmpty()||requestedTotal==count;
-        var difficulties=difficultyReadiness(section,method);
         if(!quotasValid)reasons.add("DIFFICULTY_TOTAL_MISMATCH");
         if(difficulties.stream().anyMatch(d->d.requested()>0&&d.shortage()>0))reasons.add("INSUFFICIENT_DIFFICULTY_POOL");
         if(available<count)reasons.add("INSUFFICIENT_POOL");
@@ -295,9 +317,14 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
     }
     @Override public CompositionPreview preview(UUID id,PreviewRequest body){
         var master=master(id,false);var policy=validateComposition(master,body.scoringPolicyId(),body.sections(),false);
-        var sections=body.sections().stream().map(s->sectionReadiness(s,
-            jdbc.queryForObject("SELECT name FROM subtest WHERE id=:id",p("id",s.subtestId()),String.class),
-            compositionAvailable(s,policy.method()),sourceMetadata(s.questionSetIds()),policy.method())).toList();
+        var names=jdbc.query("SELECT id,name FROM subtest WHERE id IN (:ids)",p("ids",body.sections().stream().map(SectionRequest::subtestId).toList()),
+            (r,n)->Map.entry(r.getObject("id",UUID.class),r.getString("name"))).stream().collect(java.util.stream.Collectors.toMap(Map.Entry::getKey,Map.Entry::getValue));
+        var metadata=sourceMetadata(body.sections().stream().flatMap(section->section.questionSetIds().stream()).toList());
+        var sections=body.sections().stream().map(section->{
+            var sources=section.questionSetIds().stream().map(metadata::get).filter(Objects::nonNull).toList();
+            var difficulties=difficultyReadiness(section,policy.method());
+            return sectionReadiness(section,names.get(section.subtestId()),compositionAvailable(section,policy.method()),sources,difficulties);
+        }).toList();
         var issues=sections.stream().flatMap(s->s.reasons().stream()).distinct().toList();
         return new CompositionPreview(id,body.durationSeconds(),policy,issues.isEmpty(),issues,sections);
     }
@@ -316,12 +343,16 @@ public class JdbcCatalogManagementRepository implements CatalogManagementReposit
             p("id",master.examTypeId()),(r,n)->new boolean[]{r.getBoolean("active"),r.getBoolean("category_active")});
         if(!scope[0])reasons.add("EXAM_TYPE_INACTIVE");if(!scope[1])reasons.add("CATEGORY_INACTIVE");
         if(master.activeVersionId()==null){reasons.add("NO_ACTIVE_VERSION");return new BlueprintVisibility(id,null,master.revision(),false,false,false,reasons,List.of());}
-        var version=version(id,master.activeVersionId());
+        var version=version(master,master.activeVersionId());
         boolean versionActive=List.of("ACTIVE","PUBLISHED").contains(version.status());
         boolean policyActive=version.scoringPolicy().status().equals("ACTIVE"),supported=supportedPolicy(version.scoringPolicyId());
         if(!versionActive)reasons.add("VERSION_NOT_ACTIVE");if(!policyActive)reasons.add("SCORING_POLICY_INACTIVE");if(!supported)reasons.add("UNSUPPORTED_SCORING_POLICY");
-        var sections=version.sections().stream().map(s->sectionReadiness(new SectionRequest(s.subtestId(),s.questionCount(),s.topicId(),s.sourceYear(),
-            s.questionSetIds(),s.difficultyQuotas(),s.repeatPolicy()),s.subtestName(),s.available(),s.sources(),version.scoringPolicy().method())).toList();
+        var sections=version.sections().stream().map(section->{
+            var request=new SectionRequest(section.subtestId(),section.questionCount(),section.topicId(),section.sourceYear(),
+                section.questionSetIds(),section.difficultyQuotas(),section.repeatPolicy());
+            return sectionReadiness(request,section.subtestName(),section.available(),section.sources(),
+                difficultyReadiness(request,version.scoringPolicy().method()));
+        }).toList();
         if(sections.isEmpty())reasons.add("NO_SECTIONS");
         boolean ready=version.ready()&&policyActive&&supported;
         if(!version.ready())reasons.add("POOL_NOT_READY");

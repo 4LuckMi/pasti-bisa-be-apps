@@ -37,5 +37,5 @@ public class CommerceController {
     @PostMapping("/payments/{id}/refresh") @PreAuthorize("hasRole('CUSTOMER')")
     public PaymentStatus refreshPayment(Authentication authentication,@PathVariable UUID id){return service.refreshPayment(authentication.getName(),id);}
     @PostMapping("/payments/webhooks/midtrans")
-    public WebhookResponse webhook(@RequestBody MidtransNotification notification){return service.webhook(notification);}
+    public WebhookResponse webhook(@Valid @RequestBody MidtransNotification notification){return service.webhook(notification);}
 }

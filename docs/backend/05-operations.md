@@ -49,6 +49,8 @@ dan menghilangkan session yang masih disimpan di memori; frontend/Postman harus 
 | SERVER_PORT | Host port default 8080 |
 | SESSION_TIMEOUT | Idle timeout 30m |
 | COOKIE_SECURE | false untuk HTTP lokal; true untuk deployment HTTPS |
+| DEPLOYMENT_ENV | `local`, `test`, `staging`, atau `production`; wajib eksplisit pada deployment |
+| API_DOCS_ENABLED | true pada local; default false pada compose deployment dan wajib false di production |
 | SPRING_PROFILES_ACTIVE | `demo`, `oauth`, kombinasi `oauth,demo`; worker diatur Compose tersendiri |
 | GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET | Hanya dibaca server pada profil oauth |
 | OAUTH_REDIRECT_URI | Callback Google ke backend |
@@ -57,6 +59,10 @@ dan menghilangkan session yang masih disimpan di memori; frontend/Postman harus 
 | MAX_UPLOAD_BYTES | Batas adapter file default 26214400 byte; Compose belum meneruskan override ini secara eksplisit |
 | IMPORT_MAX_PAGES | Default 100; Compose belum meneruskan override ini secara eksplisit |
 | WORKER_POLL_INTERVAL | Default PT2S; Compose belum meneruskan override ini secara eksplisit |
+| PUBLIC_RATE_LIMIT_ENABLED / RATE_LIMIT_SALT | Rate-limit endpoint publik berbasis PostgreSQL; staging/production wajib salt acak minimal 32 karakter |
+| VISITOR_ANALYTICS_SALT | Salt hash visitor; staging/production wajib berbeda dari default dan minimal 32 karakter |
+| VISITOR_RETENTION_DAYS | Retensi analytics visitor, default 395 hari |
+| RETENTION_DELETE_BATCH_SIZE / RETENTION_INTERVAL | Ukuran batch cleanup dan interval worker, default 5000 / PT6H |
 
 Multipart HTTP juga mempunyai batas file 25MB dan request 26MB pada application.properties; mengubah batas
 adapter saja tidak mengubah semua batas HTTP. OCR per halaman 20 detik, loop ekstraksi tiga menit dan render
@@ -80,6 +86,16 @@ scoring dan pemeriksaan expiry. Pemisahan antrean/kapasitas worker termasuk road
 | V7 | Revision sesi/draft, keluarga/revisi harga immutable, ledger permintaan refund dan index audit |
 | V8 | Index read dashboard/riwayat siswa, versi soal terbit terbaru, dan periode cohort |
 | V9 | Kumpulan sumber/N:M, staging Excel/sheet, guard lingkup dan versi stale, sumber section immutable, view/function pool |
+| V10–V38 | Publikasi, template/gambar, commerce/analytics, Midtrans, release sumber soal, form ujian, assessment, dan tipe jawaban universal |
+| V39 | Voucher checkout: kuota, reservasi, dan rincian diskon order |
+| V40 | Seed taxonomy produk UTBK, CPNS, Kedinasan, dan Sekolah beserta subtes minimal |
+| V41–V42 | Provider object storage pada file dan revision status kumpulan sumber soal |
+| V43 | Window rate-limit publik bersama pada PostgreSQL |
+| V44 | Template soal V3 CPNS SKD, topik SKD, penjelasan error unggahan, dan pengiriman paket ke admin |
+| V45 | Peringkat tantangan mingguan menerima semua varian dari form set cohort |
+| V46 | Template soal V3 UTBK SNBT, topik SNBT, dan penilaian Benar/Salah dari answer_key |
+| V47 | Publikasi sumber soal ke siswa oleh admin, terpisah dari persetujuan release |
+| V48 | Jumlah soal per sesi latihan untuk tiap subtes, diatur admin |
 
 Migrasi berjalan otomatis saat startup aplikasi. File migration harus berada dalam JAR image terbaru.
 
@@ -116,9 +132,26 @@ Script tidak membuat akun atau memberi PLATFORM_ADMIN. Unique role mencegah dupl
 Login ulang setelah perubahan role; session lama dicabut oleh revision DB. Setelah admin pertama tersedia,
 gunakan API admin untuk role/status/pembuatan akun internal agar alasan dan pelakunya tercatat.
 
-### Bootstrap admin pertama
+### Bootstrap admin dan petugas staging
 
-Tidak ada akun/password admin otomatis. Operator memilih akun existing ACTIVE, lalu menjalankan:
+Startup staging dapat membuat tepat satu PLATFORM_ADMIN dan satu QUESTION_STAFF secara idempoten. Simpan
+password hanya pada secret environment deployment, bukan source code atau dokumentasi:
+
+```dotenv
+DEPLOYMENT_ENV=staging
+INTERNAL_ACCESS_BOOTSTRAP_ENABLED=true
+INTERNAL_ACCESS_ADMIN_EMAIL=admin.staging@example.com
+INTERNAL_ACCESS_ADMIN_PASSWORD=<password acak kuat>
+INTERNAL_ACCESS_STAFF_EMAIL=staff.staging@example.com
+INTERNAL_ACCESS_STAFF_PASSWORD=<password acak kuat yang berbeda>
+```
+
+Bootstrap juga mencabut role PLATFORM_ADMIN/QUESTION_STAFF dari akun lain sehingga hasil akhirnya hanya dua
+akun yang ditentukan. Setelah login dan batas akses keduanya terverifikasi, ubah
+`INTERNAL_ACCESS_BOOTSTRAP_ENABLED=false` lalu deploy ulang. Fitur ini hanya diizinkan pada staging/test dan
+startup production akan gagal bila bootstrap masih aktif.
+
+Sebagai fallback manual untuk akun existing ACTIVE, operator dapat menjalankan:
 
 ```powershell
 Get-Content docs/provision-platform-admin.sql | docker compose exec -T postgres psql -U pastisiap -d pastisiap -v admin_email='admin@example.com' -f -
@@ -201,17 +234,18 @@ yang mengikuti request/job terkait. Log normal tidak mencetak payload password, 
 
 ## Sebelum deployment produksi
 
-Pekerjaan yang masih perlu dibuat/diverifikasi: HTTPS dan reverse proxy, origin/CORS yang sesuai frontend,
-session persistence dan revokasi, secret management, rate limits, monitoring/recovery job, backup/restore
-PostgreSQL **dan** storage, retensi/orphan cleanup, kualitas parser PDF nyata dan scanner/CDR.
+Rate-limit publik, validasi deployment, security headers, scan image/SBOM, dan retensi analytics visitor sudah
+tersedia. Pekerjaan yang masih perlu dibuat/diverifikasi: HTTPS dan reverse proxy, origin/CORS yang sesuai
+frontend, session persistence lintas instance/restart, secret manager platform, monitoring/alert,
+backup/restore PostgreSQL **dan** storage, orphan cleanup file, kualitas parser PDF nyata dan scanner/CDR.
 Jangan menganggap bind mount storage lokal otomatis merupakan backup off-host.
 
 ## Memperbarui dokumentasi
 
 1. Review controller, DTO, service, migrasi dan konfigurasi yang berubah.
 2. Perbarui snapshot runtime `/api-docs` setelah rebuild, tanpa menyalin secret/session atau baris pengguna.
-3. Perbarui catatan/example pada `generate-reference.mjs`, `student-reference.mjs`, `internal-reference.mjs` atau `workbook-reference.mjs`. Export ulang metadata skema jika ada migrasi baru.
-4. Jalankan generator reference, `node postman/update-internal.mjs`, `node postman/update-student-experience.mjs`, `node postman/update-workbook.mjs`, lalu `node docs/backend/validate-docs.mjs`.
+3. Perbarui catatan dan contoh di modul `docs/backend/*-reference.mjs` yang sesuai. Field baru pada DTO lama ditambahkan di `existing-dto-reference.mjs`. Jika ada migrasi baru, export ulang metadata skema dan jelaskan tabel baru di `table-purposes.mjs`.
+4. Jalankan generator reference, `node postman/update-internal.mjs`, `node postman/update-student-experience.mjs`, `node postman/update-workbook.mjs`, `node postman/update-workbook-v3.mjs`, `node postman/update-new-modules.mjs`, `node postman/update-admin-catalog.mjs`, lalu `node docs/backend/validate-docs.mjs`. Jalankan `update-admin-catalog.mjs` paling akhir karena ia menambah aturan revisi pada folder admin.
 5. Review hasil Markdown, diagram dan schema; update Postman bila kontrak berubah.
 
 Generator tidak melakukan deployment, migrasi atau mutasi data pengguna; hanya membaca snapshot JSON lokal

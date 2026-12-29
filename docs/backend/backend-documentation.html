@@ -64,7 +64,7 @@ yang sudah dirender, navigasi bab, dan tombol Cetak/Simpan PDF. HTML dapat dibac
 <p>Mulai dari arsitektur untuk gambaran besar; frontend dapat langsung membaca referensi endpoint dan kamus DTO.
 Diagram Mermaid disertakan di Markdown agar dapat dipelihara bersama kode; versi SVG tersedia pada
 <a href="diagrams/manifest.json">folder diagram</a> dan sudah tertanam di HTML.</p>
-<h2 id="c-readme-ringkasan-sistem">Ringkasan sistem</h2><p>Backend berbentuk modular monolith Spring Boot 4.1.2 / Java 25. Satu image menjalankan proses API dan proses worker
+<h2 id="c-readme-ringkasan-sistem">Ringkasan sistem</h2><p>Backend berbentuk modular monolith Spring Boot 4.1.4 / Java 25. Satu image menjalankan proses API dan proses worker
 terpisah. PostgreSQL 17 menyimpan akun, konten terversi, sesi, jawaban, hasil, metadata file dan job persisten.
 PDF berada di storage disk privat yang dibagi API/worker. Login menggunakan session cookie, baik melalui password
 maupun Google OAuth2/OIDC; mutasi memakai CSRF.</p>
@@ -1937,7 +1937,7 @@ Content-Type: application/json</code></pre><p>Body: <a href="#c-data-contracts-r
     ]
   }
 }</code></pre><ul>
-<li>Password 12–72 karakter, displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.</li>
+<li>Password 7–72 karakter, displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.</li>
 <li>Respons membuat/merotasi cookie session. Tidak ada accessToken atau refreshToken.</li>
 </ul>
 <h4>Error/kondisi yang perlu ditangani</h4><ul>
@@ -17225,7 +17225,7 @@ Content-Type: application/json</code></pre><p>Body: <a href="#c-data-contracts-u
 <td>password</td>
 <td>string</td>
 <td>Ya</td>
-<td>minLength=12; maxLength=72</td>
+<td>minLength=7; maxLength=72</td>
 <td>Password input saja; tidak pernah dikembalikan. Contoh bukan kredensial akun nyata.</td>
 </tr>
 </tbody></table></div>

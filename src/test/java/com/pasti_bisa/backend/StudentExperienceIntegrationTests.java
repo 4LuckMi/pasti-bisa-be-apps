@@ -13,18 +13,23 @@ import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import com.pasti_bisa.backend.modules.content.adapter.out.demo.DemoDataSeeder;
+import com.pasti_bisa.backend.modules.exam.application.ExamFormSetService;
 import com.pasti_bisa.backend.modules.exam.application.LeaderboardEventService;
 import com.pasti_bisa.backend.modules.exam.application.StudentExperienceRepository;
 import com.pasti_bisa.backend.modules.exam.application.dto.LeaderboardEventDtos.CreateEventRequest;
+import com.pasti_bisa.backend.modules.exam.application.dto.LeaderboardEventDtos.CreateWeeklyChallengeRequest;
+import com.pasti_bisa.backend.modules.exam.application.dto.ExamFormSetDtos.GenerateFormSetRequest;
 import static org.assertj.core.api.Assertions.*;
 
 @ActiveProfiles("demo")
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties={"springdoc.api-docs.enabled=true","springdoc.swagger-ui.enabled=false"})
 class StudentExperienceIntegrationTests {
     @LocalServerPort int port;
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
     @Autowired LeaderboardEventService leaderboardEvents;
+    @Autowired ExamFormSetService formSets;
     @Autowired StudentExperienceRepository studentExperience;
     private class Browser {
         final HttpClient client=HttpClient.newBuilder().cookieHandler(new CookieManager(null,CookiePolicy.ACCEPT_ALL)).build();
@@ -43,6 +48,11 @@ class StudentExperienceIntegrationTests {
             var account=send("POST","/auth/register",json.writeValueAsString(Map.of("email",email,"displayName","Test Student","password","ExperienceTest123!")),201);
             id=UUID.fromString(account.get("user").get("id").asString());return this;
         }
+    }
+    private String adminEmail() throws Exception {
+        var admin = new Browser().register();
+        jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'PLATFORM_ADMIN')", admin.id);
+        return admin.email;
     }
     private UUID completed(Browser b,String category,Instant at,UUID form,int points){
         UUID attempt=UUID.randomUUID(),score=UUID.randomUUID();
@@ -93,7 +103,13 @@ class StudentExperienceIntegrationTests {
         return new TestGrant(plan,order,grant,startsAt,endsAt,code);
     }
     @Test void openApiKeepsStudentAndAdminDashboardContractsSeparate()throws Exception{
-        var response=HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api-docs")).GET().build(),HttpResponse.BodyHandlers.ofString());
+        var uri=URI.create("http://localhost:"+port+"/api-docs");
+        var anonymous=HttpClient.newHttpClient().send(HttpRequest.newBuilder(uri).GET().build(),HttpResponse.BodyHandlers.ofString());
+        assertThat(anonymous.statusCode()).isEqualTo(401);
+        var admin=new Browser().register();
+        jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'PLATFORM_ADMIN')",admin.id);
+        admin.send("POST","/auth/login",json.writeValueAsString(Map.of("email",admin.email,"password","ExperienceTest123!")),200);
+        var response=admin.client.send(HttpRequest.newBuilder(uri).GET().build(),HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
         var spec=json.readTree(response.body());
         assertThat(spec.get("components").get("schemas").get("StudentDashboard").get("properties").has("scoreGroups")).isTrue();
@@ -261,10 +277,12 @@ class StudentExperienceIntegrationTests {
         jdbc.update("UPDATE plan SET active=false WHERE id=?",plan);
     }
     @Test void competitiveEventRequiresRegistrationUsesOneFixedAttemptAndPublishesRanking()throws Exception{
+        String admin=adminEmail();
         var participant=new Browser().register();
         var source=participant.send("POST","/attempts","{\"tryoutId\":\""+DemoDataSeeder.id("UTBK:blueprint")+"\"}",200);
         UUID sourceAttempt=UUID.fromString(source.get("attemptId").asString()),form=UUID.randomUUID();
-        jdbc.update("UPDATE attempt SET status='COMPLETED',terminal_reason='SUBMITTED',finalized_at=now() WHERE id=?",sourceAttempt);
+        // Selesai sebelum periode lomba, supaya tidak ikut dihitung berapa pun lamanya test berjalan.
+        jdbc.update("UPDATE attempt SET status='COMPLETED',terminal_reason='SUBMITTED',started_at=now()-interval '10 minutes',finalized_at=now()-interval '5 minutes' WHERE id=?",sourceAttempt);
         jdbc.update("INSERT INTO exam_form(id,blueprint_version_id,label,status) VALUES (?,?,?,'DRAFT')",form,DemoDataSeeder.id("UTBK:blueprint-version"),"Competition "+form);
         jdbc.update("""
                 INSERT INTO exam_form_item(form_id,question_version_id,section_id,position)
@@ -272,9 +290,9 @@ class StudentExperienceIntegrationTests {
                 """,form,sourceAttempt);
         jdbc.update("UPDATE exam_form SET status='ACTIVE' WHERE id=?",form);
         Instant now=Instant.now();
-        var created=leaderboardEvents.create(new CreateEventRequest("EVENT-"+UUID.randomUUID(),"Tryout Bersama",form,DemoDataSeeder.id("policy"),
-                now.minusSeconds(3600),now.plusSeconds(3600),now.minusSeconds(60),now.plusSeconds(7200),now.plusSeconds(10800)));
-        UUID cohort=created.cohortId();leaderboardEvents.open(cohort);
+        var created=leaderboardEvents.create(admin,new CreateEventRequest("EVENT-"+UUID.randomUUID(),"Tryout Bersama",form,DemoDataSeeder.id("policy"),
+                now.minusSeconds(3600),now.plusSeconds(3600),now.minusSeconds(60),now.plusSeconds(7200),now.plusSeconds(10800)),"test-request");
+        UUID cohort=created.cohortId();leaderboardEvents.open(admin, cohort, "test-request");
         assertThat(participant.send("POST","/leaderboards/cohorts/"+cohort+"/registrations",null,200).get("status").asString()).isEqualTo("REGISTERED");
         var eventAttempt=participant.send("POST","/leaderboards/cohorts/"+cohort+"/attempts",null,200);
         UUID attempt=UUID.fromString(eventAttempt.get("attemptId").asString());
@@ -284,11 +302,15 @@ class StudentExperienceIntegrationTests {
         jdbc.update("UPDATE attempt SET status='COMPLETED',terminal_reason='SUBMITTED',finalized_at=started_at+interval '20 minutes' WHERE id=?",attempt);
         jdbc.update("INSERT INTO score_run(id,attempt_id,policy_version,input_hash,total_score,details,scoring_policy_id) VALUES (?,?,'DEMO_BINARY:1',?,88,'{\"correct\":8}'::jsonb,?)",
                 score,attempt,"2".repeat(64),DemoDataSeeder.id("policy"));
-        participant.send("GET","/users/current/attempts/"+attempt+"/result",null,409);
+        assertCompetitionResultWithheld(participant,attempt);
         jdbc.update("UPDATE leaderboard_cohort SET registration_end=now()-interval '2 seconds',attempt_end=now()-interval '1 second',period_end=now()-interval '1 second',publication_at=now() WHERE id=?",cohort);
-        leaderboardEvents.close(cohort);var ranking=leaderboardEvents.recalculate(cohort);
-        assertThat(ranking.rankedCount()).isEqualTo(1);leaderboardEvents.recalculate(cohort);leaderboardEvents.publish(cohort);
-        assertThat(participant.send("GET","/users/current/attempts/"+attempt+"/result",null,200).get("totalScore").asInt()).isEqualTo(88);
+        leaderboardEvents.close(admin, cohort, "test-request");var ranking=leaderboardEvents.recalculate(admin, cohort, "test-request");
+        assertThat(ranking.rankedCount()).isEqualTo(1);leaderboardEvents.recalculate(admin, cohort, "test-request");
+        var withheld=participant.send("GET","/leaderboards/cohorts/"+cohort+"/entries",null,409);
+        assertThat(withheld.get("code").asString()).isEqualTo("LEADERBOARD_NOT_PUBLISHED");
+        int streak=assertCompetitionResultWithheld(participant,attempt);
+        leaderboardEvents.publish(admin, cohort, "test-request");
+        assertCompetitionResultReleased(participant,attempt,88,streak);
         var entries=participant.send("GET","/leaderboards/cohorts/"+cohort+"/entries",null,200);
         assertThat(entries.get("items").get(0).get("rank").asInt()).isEqualTo(1);
         assertThat(entries.get("items").get(0).get("totalScore").asInt()).isEqualTo(88);
@@ -301,5 +323,186 @@ class StudentExperienceIntegrationTests {
         assertThat(entries.get("rankingPolicy").get("tieBreakers").size()).isEqualTo(4);
         assertThat(entries.get("calculatedAt").isNull()).isFalse();
         assertThat(entries.get("publishedAt").isNull()).isFalse();
+    }
+    @Test
+    void weeklyChallengeRankingIsWithheldUntilPublished() throws Exception {
+        String admin = adminEmail();
+        var staff = new Browser().register();
+        jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'QUESTION_STAFF')", staff.id);
+        var set = formSets.generate(staff.email, DemoDataSeeder.id("UTBK:blueprint"), DemoDataSeeder.id("UTBK:blueprint-version"),
+                new GenerateFormSetRequest("BALANCED_VARIANTS", 2, "weekly-" + UUID.randomUUID(), "Publication check"));
+        Instant now = Instant.now();
+        UUID cohort = leaderboardEvents.createWeekly(admin, new CreateWeeklyChallengeRequest("WEEKLY-" + UUID.randomUUID(), "Tantangan Mingguan",
+                set.id(), now.minusSeconds(3600), now.plusSeconds(3600), now.minusSeconds(60), now.plusSeconds(7200),
+                now.plusSeconds(10800)), "test-request").cohortId();
+        leaderboardEvents.open(admin, cohort, "test-request");
+        var participant = new Browser().register();
+        String route = "/leaderboards/cohorts/" + cohort;
+        participant.send("POST", route + "/registrations", null, 200);
+        UUID attempt = UUID.fromString(participant.send("POST", route + "/attempts", null, 200).get("attemptId").asString());
+        jdbc.update("""
+                UPDATE attempt SET status='COMPLETED',terminal_reason='SUBMITTED',finalized_at=started_at+interval '20 minutes'
+                WHERE id=?
+                """, attempt);
+        jdbc.update("""
+                INSERT INTO score_run(id,attempt_id,policy_version,input_hash,total_score,details,scoring_policy_id)
+                VALUES (?,?,'DEMO_BINARY:1',?,77,'{"correct":7}'::jsonb,?)
+                """, UUID.randomUUID(), attempt, "3".repeat(64), DemoDataSeeder.id("policy"));
+        // period_end stays in the future so the legacy endpoint is held back by publication, not by the period.
+        jdbc.update("""
+                UPDATE leaderboard_cohort SET registration_end=now()-interval '2 seconds',attempt_end=now()-interval '1 second',
+                  publication_at=now() WHERE id=?
+                """, cohort);
+        leaderboardEvents.close(admin, cohort, "test-request");
+        assertThat(leaderboardEvents.recalculate(admin, cohort, "test-request").rankedCount()).isEqualTo(1);
+
+        assertThat(participant.send("GET", "/leaderboard?category=UTBK", null, 200).isEmpty()).isTrue();
+        var withheld = participant.send("GET", route + "/entries", null, 409);
+        assertThat(withheld.get("code").asString()).isEqualTo("LEADERBOARD_NOT_PUBLISHED");
+
+        int streak = assertCompetitionResultWithheld(participant, attempt);
+        leaderboardEvents.publish(admin, cohort, "test-request");
+        assertCompetitionResultReleased(participant, attempt, 77, streak);
+        var entries = participant.send("GET", route + "/entries", null, 200);
+        assertThat(entries.get("items").get(0).get("totalScore").asInt()).isEqualTo(77);
+        var policy = entries.get("rankingPolicy");
+        assertThat(policy.get("attemptPolicy").asString()).isEqualTo("SINGLE_ATTEMPT");
+        assertThat(policy.get("scorePolicy").asString()).isEqualTo("BALANCED_VARIANT_FORMS");
+        assertThat(policy.get("tieBreakers").size()).isEqualTo(4);
+        assertThat(policy.get("integrityReviewRequired").asBoolean()).isTrue();
+        assertThat(participant.send("GET", "/leaderboard?category=UTBK", null, 200).size()).isEqualTo(1);
+        jdbc.update("UPDATE leaderboard_cohort SET status='ARCHIVED' WHERE id=?", cohort);
+    }
+
+    @Test
+    void weeklyChallengeRanksEveryAssignedVariantAndRejectsFormsOutsideTheSet() throws Exception {
+        String admin = adminEmail();
+        var staff = new Browser().register();
+        jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'QUESTION_STAFF')", staff.id);
+        var set = formSets.generate(staff.email, DemoDataSeeder.id("UTBK:blueprint"), DemoDataSeeder.id("UTBK:blueprint-version"),
+                new GenerateFormSetRequest("BALANCED_VARIANTS", 2, "variants-" + UUID.randomUUID(), "Variant ranking check"));
+        Instant now = Instant.now();
+        UUID cohort = leaderboardEvents.createWeekly(admin, new CreateWeeklyChallengeRequest("WEEKLY-" + UUID.randomUUID(), "Tantangan Varian",
+                set.id(), now.minusSeconds(3600), now.plusSeconds(3600), now.minusSeconds(60), now.plusSeconds(7200),
+                now.plusSeconds(10800)), "test-request").cohortId();
+        leaderboardEvents.open(admin, cohort, "test-request");
+        var first = new Browser().register();
+        var second = new Browser().register();
+        finishWeeklyVariant(first, cohort, set.id(), 1, 90);
+        finishWeeklyVariant(second, cohort, set.id(), 2, 70);
+        jdbc.update("""
+                UPDATE leaderboard_cohort SET registration_end=now()-interval '2 seconds',attempt_end=now()-interval '1 second',
+                  publication_at=now() WHERE id=?
+                """, cohort);
+        leaderboardEvents.close(admin, cohort, "test-request");
+
+        assertThat(leaderboardEvents.recalculate(admin, cohort, "test-request").rankedCount()).isEqualTo(2);
+        assertThat(jdbc.queryForList("SELECT user_id FROM leaderboard_entry WHERE cohort_id=? ORDER BY rank", UUID.class, cohort))
+                .containsExactly(first.id, second.id);
+
+        var outsider = new Browser().register();
+        outsider.send("PATCH", "/users/current/privacy", "{\"leaderboardOptIn\":true}", 200);
+        UUID otherForm = UUID.randomUUID();
+        jdbc.update("INSERT INTO exam_form(id,blueprint_version_id,label,status) VALUES (?,?,?,'ACTIVE')",
+                otherForm, DemoDataSeeder.id("UTBK:blueprint-version"), "Outside set " + otherForm);
+        for (UUID form : Arrays.asList(otherForm, null)) {
+            UUID score = completed(outsider, "UTBK", Instant.now(), form, 99);
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO leaderboard_entry(cohort_id,user_id,score_run_id,rank,display_name_snapshot)
+                    VALUES (?,?,?,3,'Siswa')
+                    """, cohort, outsider.id, score))
+                    .hasMessageContaining("Leaderboard entry requires a matching result");
+        }
+        jdbc.update("UPDATE leaderboard_cohort SET status='ARCHIVED' WHERE id=?", cohort);
+    }
+
+    /** Returns the current streak, which must not change when the result is released. */
+    private int assertCompetitionResultWithheld(Browser participant, UUID attempt) throws Exception {
+        String route = "/users/current/attempts/" + attempt;
+        assertThat(participant.send("GET", route + "/result", null, 409).get("code").asString()).isEqualTo("RESULT_EMBARGOED");
+        assertThat(participant.send("GET", route + "/review", null, 409).get("code").asString()).isEqualTo("RESULT_EMBARGOED");
+        var question = participant.send("GET", route + "/questions/1", null, 200);
+        assertThat(question.get("explanation").isNull()).isTrue();
+        assertThat(question.get("options").get(0).get("correct").isNull()).isTrue();
+        var history = item(participant.send("GET", "/users/current/attempts", null, 200), "id", attempt);
+        assertThat(history.get("total_score").isNull()).isTrue();
+        assertThat(history.get("details").isNull()).isTrue();
+        assertThat(item(participant.send("GET", "/users/current/learning-history", null, 200).get("items"), "attemptId", attempt)
+                .get("totalScore").isNull()).isTrue();
+        UUID tryout = DemoDataSeeder.id("UTBK:blueprint");
+        assertThat(item(participant.send("GET", "/tryouts", null, 200), "id", tryout).get("latest_score").isNull()).isTrue();
+        assertThat(item(participant.send("GET", "/catalog/tryouts?category=UTBK&limit=100", null, 200).get("items"), "id", tryout)
+                .get("latestScore").isNull()).isTrue();
+        var dashboard = participant.send("GET", "/users/current/dashboard", null, 200);
+        assertThat(dashboard.get("scoreGroups").isEmpty()).isTrue();
+        return dashboard.get("currentStreakDays").asInt();
+    }
+
+    private void assertCompetitionResultReleased(Browser participant, UUID attempt, int score, int streak) throws Exception {
+        String route = "/users/current/attempts/" + attempt;
+        assertThat(participant.send("GET", route + "/result", null, 200).get("totalScore").asInt()).isEqualTo(score);
+        assertThat(participant.send("GET", route + "/review", null, 200).isEmpty()).isFalse();
+        assertThat(participant.send("GET", route + "/questions/1", null, 200).get("options").get(0).get("correct").isNull()).isFalse();
+        assertThat(item(participant.send("GET", "/users/current/attempts", null, 200), "id", attempt)
+                .get("total_score").asInt()).isEqualTo(score);
+        assertThat(item(participant.send("GET", "/users/current/learning-history", null, 200).get("items"), "attemptId", attempt)
+                .get("totalScore").asInt()).isEqualTo(score);
+        UUID tryout = DemoDataSeeder.id("UTBK:blueprint");
+        assertThat(item(participant.send("GET", "/tryouts", null, 200), "id", tryout).get("latest_score").asInt()).isEqualTo(score);
+        assertThat(item(participant.send("GET", "/catalog/tryouts?category=UTBK&limit=100", null, 200).get("items"), "id", tryout)
+                .get("latestScore").asInt()).isEqualTo(score);
+        var dashboard = participant.send("GET", "/users/current/dashboard", null, 200);
+        assertThat(dashboard.get("scoreGroups").get(0).get("average").asInt()).isEqualTo(score);
+        assertThat(dashboard.get("currentStreakDays").asInt()).isEqualTo(streak);
+    }
+
+    private static JsonNode item(JsonNode items, String key, UUID id) {
+        for (var item : items) if (item.get(key).asString().equals(id.toString())) return item;
+        throw new AssertionError("Missing " + key + " " + id);
+    }
+
+    /** Pins the variant before the attempt starts, because the service otherwise picks it from a hash. */
+    private void finishWeeklyVariant(Browser participant, UUID cohort, UUID formSet, int variant, int points) throws Exception {
+        String route = "/leaderboards/cohorts/" + cohort;
+        participant.send("POST", route + "/registrations", null, 200);
+        UUID form = jdbc.queryForObject("SELECT id FROM exam_form WHERE form_set_id=? AND variant_number=?", UUID.class, formSet, variant);
+        jdbc.update("INSERT INTO leaderboard_form_assignment(cohort_id,user_id,form_id) VALUES (?,?,?)", cohort, participant.id, form);
+        UUID attempt = UUID.fromString(participant.send("POST", route + "/attempts", null, 200).get("attemptId").asString());
+        assertThat(jdbc.queryForObject("SELECT form_id FROM attempt WHERE id=?", UUID.class, attempt)).isEqualTo(form);
+        jdbc.update("""
+                UPDATE attempt SET status='COMPLETED',terminal_reason='SUBMITTED',finalized_at=started_at+interval '20 minutes'
+                WHERE id=?
+                """, attempt);
+        jdbc.update("""
+                INSERT INTO score_run(id,attempt_id,policy_version,input_hash,total_score,details,scoring_policy_id)
+                VALUES (?,?,'DEMO_BINARY:1',?,?,'{"correct":7}'::jsonb,?)
+                """, UUID.randomUUID(), attempt, "4".repeat(64), points, DemoDataSeeder.id("policy"));
+    }
+
+    @Test
+    void weeklyPerformanceRankingIsReadableWithoutPublication() throws Exception {
+        var viewer = new Browser().register();
+        viewer.send("PATCH", "/users/current/privacy", "{\"leaderboardOptIn\":true}", 200);
+        UUID form = UUID.randomUUID();
+        UUID cohort = UUID.randomUUID();
+        jdbc.update("INSERT INTO exam_form(id,blueprint_version_id,label,status) VALUES (?,?,?,'ACTIVE')",
+                form, DemoDataSeeder.id("UTBK:blueprint-version"), "Performance " + form);
+        jdbc.update("""
+                INSERT INTO leaderboard_cohort(id,form_id,scoring_policy_id,period_start,period_end,attempt_policy,status,
+                  cohort_type,publication_at)
+                VALUES (?,?,?,now()-interval '1 hour',now()+interval '1 day','BEST','ACTIVE','WEEKLY_PERFORMANCE',now()+interval '2 days')
+                """, cohort, form, DemoDataSeeder.id("policy"));
+        UUID score = completed(viewer, "UTBK", Instant.now(), form, 66);
+        jdbc.update("INSERT INTO leaderboard_entry(cohort_id,user_id,score_run_id,rank,display_name_snapshot) VALUES (?,?,?,1,'Siswa')",
+                cohort, viewer.id, score);
+
+        var entries = viewer.send("GET", "/leaderboards/cohorts/" + cohort + "/entries", null, 200);
+        assertThat(entries.get("items").get(0).get("totalScore").asInt()).isEqualTo(66);
+        var policy = entries.get("rankingPolicy");
+        assertThat(policy.get("attemptPolicy").asString()).isEqualTo("BEST");
+        assertThat(policy.get("scorePolicy").asString()).isEqualTo("COHORT_SCORE");
+        assertThat(policy.get("integrityReviewRequired").asBoolean()).isFalse();
+        assertThat(viewer.send("GET", "/leaderboard?category=UTBK", null, 200).size()).isEqualTo(1);
+        jdbc.update("UPDATE leaderboard_cohort SET status='ARCHIVED' WHERE id=?", cohort);
     }
 }

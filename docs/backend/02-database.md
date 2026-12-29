@@ -2,7 +2,7 @@
 
 [Indeks dokumentasi](README.md) · [Kamus kolom lengkap](database-dictionary.md)
 
-Skema aplikasi terdiri dari 50 tabel pada migrasi V1–V14, di luar `flyway_schema_history`, serta view read-only `published_question_pool`.
+Skema aplikasi berkembang melalui migrasi V1–V48, di luar `flyway_schema_history`, serta memakai view/function read-only untuk pool soal dan readiness.
 ERD di bawah memakai nama camelCase untuk keterbacaan; nama tabel SQL padanannya adalah snake_case.
 Diagram menunjukkan relasi utama, sedangkan seluruh foreign key/composite constraint ada pada kamus tabel.
 
@@ -341,7 +341,7 @@ dapat menonaktifkan guard, sehingga operasi langsung ke database harus dibatasi 
 - Skor dan bobot NUMERIC/BigDecimal; jangan menghitung ulang score resmi di browser.
 - JSONB dipakai untuk konten fleksibel, filter, payload dan detail; identitas/relasi utama tetap kolom/FK.
 - Array list kosong sah. Nilai NULL punya makna berbeda dengan 0 atau string kosong.
-- Migrasi V1–V14 immutable. Tambahkan V15+ untuk perubahan schema berikutnya; jangan memakai ddl-auto=update.
+- Migrasi V1–V48 immutable. Tambahkan V49+ untuk perubahan schema berikutnya; jangan memakai ddl-auto=update.
 
 ## Tambahan V7 untuk operasi internal
 
@@ -391,6 +391,7 @@ erDiagram
         string code UK
         int source_year
         string status
+        bigint revision
     }
     questionSetItem {
         uuid question_set_id PK, FK
@@ -424,6 +425,8 @@ kode asal unik per set/subtes. Composite FK memastikan jenis ujian set, subtes d
 Kode, examType dan tahun sumber immutable. Sumber tidak sama dengan katalog atau file upload; satu sumber
 bisa menerima beberapa batch, satu master bisa dipakai beberapa sumber. Tahun versi lama dipertahankan
 sebagai provenance; membership sumber menjadi pilihan tahun eksplisit pada blueprint baru.
+`revision` dimulai dari 0 dan dinaikkan trigger pada setiap update sumber untuk melindungi mutasi status
+Admin/Staff dari request yang memakai state lama.
 
 ## V9: staging workbook per sheet
 

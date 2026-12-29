@@ -332,9 +332,10 @@ public class JdbcExamRepository implements ExamRepository {
     }
     @Override public Optional<Instant> eventPublication(UUID attemptId) {
         return jdbc.query("""
-                SELECT coalesce(h.publication_at,now()+interval '100 years') AS publication_at FROM attempt a JOIN leaderboard_cohort h ON h.id=a.leaderboard_cohort_id
-                WHERE a.id=:id AND h.cohort_type='EVENT' AND (h.event_status<>'PUBLISHED' OR h.publication_at>now())
-                """,p("id",attemptId),(rs,row)->instant(rs,"publication_at")).stream().findFirst();
+                SELECT coalesce(h.publication_at,now()+interval '100 years') AS publication_at
+                FROM attempt a JOIN leaderboard_cohort h ON h.id=a.leaderboard_cohort_id
+                WHERE a.id=:id AND
+                """ + CompetitionEmbargoSql.UNPUBLISHED_COHORT,p("id",attemptId),(rs,row)->instant(rs,"publication_at")).stream().findFirst();
     }
     @Override public ResultResponse result(UUID id) {
         var rows=jdbc.query("""

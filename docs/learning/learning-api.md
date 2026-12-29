@@ -17,6 +17,8 @@ snapshot dan hasil sesi sebelumnya dipertahankan. Akun internal development teta
 
 Semua endpoint ini membutuhkan role CUSTOMER. Soal harus sudah disimpan sebagai master dan **dipublish**
 oleh petugas. Upload yang masih antre, kandidat, draft, sumber arsip atau soal ditarik tidak masuk katalog.
+Sejak V47, sumber juga harus **diterbitkan admin** lewat `PATCH /admin/question-sets/{id}/publication`.
+Persetujuan release saja tidak menampilkan sumber atau soalnya di katalog sumber dan latihan topik.
 Soal tanpa topic_id tetap bisa dipakai. Scope PRACTICE/TRYOUT/BOTH dari petugas tetap berlaku.
 
 | Method | Path (prefix `/api/v1`) | Kegunaan |
@@ -36,9 +38,11 @@ ujian resmi lengkap. Durasi 120 detik per soal, BINARY skala 0–100 (indeks lat
 Katalog paket yang dikurasi admin tetap tersedia lewat `/catalog/tryouts` dan `/attempts` dengan
 jumlah/durasi/policy yang diatur admin. Snapshot sumber tidak ditambahkan sebagai kartu paket admin.
 
-Latihan: `{"mode":"PRACTICE","subtestId":"uuid","questionCount":5}`. subtestId wajib jika sumber
-memuat lebih dari satu subtes; questionCount opsional (default min(10,stok), batas 1–50).
-Jumlah melebihi stok ditolak, tidak dipotong diam-diam. Latihan memakai RECYCLE_OLDEST dan tanpa kuota
+Latihan: `{"mode":"PRACTICE","subtestId":"uuid","questionCount":5}`. subtestId opsional; tanpa subtestId
+soal dicampur dari semua subtes. questionCount opsional (default min(10,batas), batas 1–50).
+Sejak V48 batasnya adalah jumlah per sesi yang diatur admin per subtes saat publish (`practiceSections`).
+`source.questionCount`, `maxPracticeQuestionCount` dan `sections[].questionCount` mode PRACTICE memuat batas itu,
+bukan stok. Sesi yang lebih pendek dibagi sebanding dengan pengaturan admin. Jumlah melebihi batas ditolak, tidak dipotong diam-diam. Latihan memakai RECYCLE_OLDEST dan tanpa kuota
 tryout. Tryout memakai UNSEEN_TODAY dan kuota dua kali per hari WIB; stok personal kurang memberi
 409 POOL_NOT_READY tanpa attempt, blueprint snapshot atau pemotongan kuota yang tersisa.
 

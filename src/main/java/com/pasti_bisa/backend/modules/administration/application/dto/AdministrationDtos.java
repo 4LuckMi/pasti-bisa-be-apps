@@ -1,6 +1,5 @@
 package com.pasti_bisa.backend.modules.administration.application.dto;
 
-import com.pasti_bisa.backend.shared.web.MutationReason;
 
 import java.time.Instant;
 import java.util.List;

@@ -105,15 +105,21 @@ public class JdbcEngagementRepository implements EngagementRepository {
     }
     @Override public List<GoalConfiguration> goals(){return jdbc.query("SELECT * FROM goal_configuration ORDER BY membership_tier,version DESC",new MapSqlParameterSource(),
         (r,n)->new GoalConfiguration(r.getString("membership_tier"),r.getInt("daily_target_questions"),r.getInt("daily_target_minutes"),r.getInt("weekly_target_sessions"),r.getInt("version"),r.getBoolean("active")));}
-    @Override public GoalConfiguration configureGoal(GoalConfigurationRequest request){
+    @Override
+    public void lockGoals(String membershipTier) {
+        jdbc.query("SELECT id FROM goal_configuration WHERE membership_tier=:tier ORDER BY version FOR UPDATE",
+            p("tier", membershipTier), (r, n) -> r.getObject("id", UUID.class));
+    }
+
+    @Override public GoalConfiguration configureGoal(UUID id,GoalConfigurationRequest request){
         jdbc.update("UPDATE goal_configuration SET active=false WHERE membership_tier=:tier AND active",p("tier",request.membershipTier()));
         int version=jdbc.queryForObject("SELECT coalesce(max(version),0)+1 FROM goal_configuration WHERE membership_tier=:tier",p("tier",request.membershipTier()),Integer.class);
         jdbc.update("INSERT INTO goal_configuration(id,membership_tier,daily_target_questions,daily_target_minutes,weekly_target_sessions,version) VALUES(:id,:tier,:daily,:minutes,:weekly,:version)",
-            p("id",UUID.randomUUID()).addValue("tier",request.membershipTier()).addValue("daily",request.dailyTargetQuestions())
+            p("id",id).addValue("tier",request.membershipTier()).addValue("daily",request.dailyTargetQuestions())
                 .addValue("minutes",request.resolvedDailyTargetMinutes()).addValue("weekly",request.weeklyTargetSessions()).addValue("version",version));
         return new GoalConfiguration(request.membershipTier(),request.dailyTargetQuestions(),request.resolvedDailyTargetMinutes(),request.weeklyTargetSessions(),version,true);
     }
-    @Override public SnapshotResponse snapshot(UUID cohortId,LocalDate period,Instant now){
+    @Override public SnapshotResult snapshot(UUID cohortId,LocalDate period,Instant now){
         var found=jdbc.query("SELECT id,comparison_at FROM leaderboard_snapshot_run WHERE cohort_id=:id AND comparison_period=:period",p("id",cohortId).addValue("period",period),(r,n)->new Object[]{r.getObject(1,UUID.class),time(r,"comparison_at")});
         UUID run;if(found.isEmpty()){
             run=UUID.randomUUID();var params=p("run",run).addValue("id",cohortId).addValue("period",period).addValue("at",now.atOffset(ZoneOffset.UTC));
@@ -121,15 +127,15 @@ public class JdbcEngagementRepository implements EngagementRepository {
             jdbc.update("INSERT INTO leaderboard_snapshot_entry(snapshot_run_id,user_id,rank,total_score) SELECT :run,le.user_id,le.rank,sr.total_score FROM leaderboard_entry le JOIN score_run sr ON sr.id=le.score_run_id WHERE le.cohort_id=:id",params);
         }else run=(UUID)found.getFirst()[0];
         int count=jdbc.queryForObject("SELECT count(*) FROM leaderboard_snapshot_entry WHERE snapshot_run_id=:id",p("id",run),Integer.class);
-        return new SnapshotResponse(run,cohortId,period,found.isEmpty()?now:(Instant)found.getFirst()[1],count);
+        return new SnapshotResult(found.isEmpty(),new SnapshotResponse(run,cohortId,period,found.isEmpty()?now:(Instant)found.getFirst()[1],count));
     }
-    @Override public PointsAccount adjust(PointsAdjustmentRequest request,String key,Instant now){
+    @Override public PointsAdjustmentResult adjust(PointsAdjustmentRequest request,String key,Instant now){
         UUID user=request.userId();jdbc.update("INSERT INTO points_balance(user_id,balance) VALUES(:id,0) ON CONFLICT DO NOTHING",p("id",user));
         int balance=jdbc.queryForObject("SELECT balance FROM points_balance WHERE user_id=:id FOR UPDATE",p("id",user),Integer.class);
         if(balance+request.delta()<0)throw new BusinessException(409,"INSUFFICIENT_POINTS","Adjustment would make the balance negative");
         int inserted=jdbc.update("INSERT INTO points_ledger(id,user_id,event_type,delta,idempotency_key,metadata) VALUES(:id,:user,'ADMIN_ADJUSTMENT',:delta,:key,jsonb_build_object('reason',:reason)) ON CONFLICT(user_id,idempotency_key) DO NOTHING",
             p("id",UUID.randomUUID()).addValue("user",user).addValue("delta",request.delta()).addValue("key",key).addValue("reason",request.reason()));
         if(inserted>0)jdbc.update("UPDATE points_balance SET balance=balance+:delta,updated_at=now() WHERE user_id=:user",p("user",user).addValue("delta",request.delta()));
-        return points(user);
+        return new PointsAdjustmentResult(inserted>0,balance,points(user));
     }
 }

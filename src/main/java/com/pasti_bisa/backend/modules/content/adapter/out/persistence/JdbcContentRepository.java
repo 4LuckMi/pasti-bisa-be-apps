@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 import com.pasti_bisa.backend.modules.content.application.ContentRepository;
+import com.pasti_bisa.backend.modules.content.application.StorageProvider;
 import com.pasti_bisa.backend.modules.content.application.dto.ContentDtos.*;
 import com.pasti_bisa.backend.modules.content.domain.QuestionValidator;
 import com.pasti_bisa.backend.modules.content.domain.ContentModels.ExtractedPage;
@@ -60,13 +61,13 @@ public class JdbcContentRepository implements ContentRepository {
     }
     @Override public UUID createImport(UUID actor,StoredUpload file,ImportMetadata metadata) {
         UUID id=UUID.randomUUID();
-        var params=p("id",id).addValue("fileId",file.id()).addValue("actor",actor).addValue("path",file.path())
+        var params=p("id",id).addValue("fileId",file.id()).addValue("actor",actor).addValue("provider",file.provider().name()).addValue("path",file.path())
                 .addValue("size",file.size()).addValue("hash",file.sha256()).addValue("name",file.originalName())
                 .addValue("subtest",metadata.subtestId()).addValue("topic",metadata.topicId()).addValue("title",metadata.sourceTitle().trim())
                 .addValue("year",metadata.sourceYear(),java.sql.Types.INTEGER).addValue("usage",metadata.usageScope()==null?"BOTH":metadata.usageScope());
         jdbc.update("""
-                INSERT INTO stored_file(id,relative_path,sha256,size_bytes,mime_type,uploaded_by,original_name,purpose)
-                VALUES (:fileId,:path,:hash,:size,'application/pdf',:actor,:name,'IMPORT_SOURCE')
+                INSERT INTO stored_file(id,storage_provider,relative_path,sha256,size_bytes,mime_type,uploaded_by,original_name,purpose)
+                VALUES (:fileId,:provider,:path,:hash,:size,'application/pdf',:actor,:name,'IMPORT_SOURCE')
                 """,params);
         jdbc.update("""
                 INSERT INTO import_batch(id,file_id,uploader_id,status,subtest_id,topic_id,source_title,source_year,usage_scope)
@@ -92,8 +93,8 @@ public class JdbcContentRepository implements ContentRepository {
     }
     @Override public ImportWork work(UUID id) { ImportBatchGuard.active(jdbc,id,false);
         return jdbc.queryForObject("""
-                SELECT b.id,f.relative_path,b.subtest_id,b.topic_id FROM import_batch b JOIN stored_file f ON f.id=b.file_id WHERE b.id=:id
-                """,p("id",id),(rs,row)->new ImportWork(id,rs.getString("relative_path"),rs.getObject("subtest_id",UUID.class),rs.getObject("topic_id",UUID.class)));
+                SELECT b.id,f.storage_provider,f.relative_path,b.subtest_id,b.topic_id FROM import_batch b JOIN stored_file f ON f.id=b.file_id WHERE b.id=:id
+                """,p("id",id),(rs,row)->new ImportWork(id,StorageProvider.parse(rs.getString("storage_provider")),rs.getString("relative_path"),rs.getObject("subtest_id",UUID.class),rs.getObject("topic_id",UUID.class)));
     }
     @Override public void extracted(UUID id,List<ExtractedPage> pages,List<ParsedCandidate> candidates) {
         for(var candidate:candidates) jdbc.update("""
@@ -230,7 +231,6 @@ public class JdbcContentRepository implements ContentRepository {
         jdbc.update("UPDATE question SET publication_revision=publication_revision+1,archived_at=COALESCE(archived_at,now()) WHERE id=:id",p("id",id));
         audit(actor,"QUESTION_ARCHIVED",id);
     }
-    @Override public String sourcePath(UUID id) { return work(id).path(); }
     private void refreshCounts(UUID id) {
         jdbc.update("""
                 UPDATE import_batch SET candidate_count=counts.total,valid_count=counts.valid,invalid_count=counts.total-counts.valid,

@@ -21,17 +21,24 @@ public class JdbcSourceLearningRepository implements SourceLearningRepository {
         if(!List.of("TRYOUT","PRACTICE").contains(mode==null?"":mode))
             throw new BusinessException(400,"INVALID_MODE","Use TRYOUT or PRACTICE");
     }
-    // A source with no reviewed, published questions is not student content.
+    // Student content needs an approved release and an explicit admin publication.
+    // Practice counts follow the admin mapping per session, not the whole stock.
     private static final String SOURCES="""
-        WITH sources AS (
+        WITH stock AS (
+          SELECT question_set_id,sum(session_count) AS question_count FROM practice_source_section
+          WHERE :mode='PRACTICE' GROUP BY question_set_id
+          UNION ALL
+          SELECT question_set_id,count(*) FROM distributable_question_pool
+          WHERE :mode='TRYOUT' AND question_usage_allowed(question_id,:mode) GROUP BY question_set_id
+        ), sources AS (
           SELECT qs.id,qs.title,qs.source_year,qs.exam_type_id,qs.usage_scope,qs.created_at,
-                 c.code AS category,e.name AS exam_type,count(p.question_id) AS question_count
+                 c.code AS category,e.name AS exam_type,stock.question_count
           FROM question_set qs JOIN exam_type e ON e.id=qs.exam_type_id AND e.active
           JOIN exam_category c ON c.id=e.category_id AND c.active
-          JOIN distributable_question_pool p ON p.question_set_id=qs.id
-          WHERE qs.status='ACTIVE' AND (qs.usage_scope='BOTH' OR qs.usage_scope=:mode)
-            AND question_usage_allowed(p.question_id,:mode)
-          GROUP BY qs.id,c.code,e.name
+          JOIN stock ON stock.question_set_id=qs.id
+          WHERE qs.status='ACTIVE' AND qs.student_published_at IS NOT NULL
+            AND (qs.usage_scope='BOTH' OR qs.usage_scope=:mode)
+            AND stock.question_count>0
         )
         """;
     private static SourceCard card(java.sql.ResultSet r)throws java.sql.SQLException {
@@ -58,13 +65,15 @@ public class JdbcSourceLearningRepository implements SourceLearningRepository {
         var p=new MapSqlParameterSource("id",id).addValue("mode",mode);
         var source=jdbc.queryForObject(SOURCES+"SELECT * FROM sources WHERE id=:id",p,(r,n)->card(r));
         var sections=jdbc.query("""
-            SELECT s.id,s.code,s.name,count(*) AS question_count FROM distributable_question_pool pool
-            JOIN subtest s ON s.id=pool.subtest_id
-            WHERE pool.question_set_id=:id AND question_usage_allowed(pool.question_id,:mode)
-            GROUP BY s.id ORDER BY coalesce((SELECT ws.position FROM workbook_template_sheet ws
-              JOIN workbook_template_version wv ON wv.id=ws.version_id AND wv.status='PUBLISHED'
-              JOIN workbook_template wt ON wt.id=wv.template_id AND wt.exam_type_id=s.exam_type_id
-              WHERE ws.subtest_id=s.id ORDER BY wv.version DESC,wt.id LIMIT 1),2147483647),s.code,s.id
+            SELECT s.id,s.code,s.name,chosen.question_count FROM (
+              SELECT subtest_id,session_count AS question_count FROM practice_source_section
+              WHERE question_set_id=:id AND :mode='PRACTICE' AND session_count>0
+              UNION ALL
+              SELECT subtest_id,count(*)::int FROM distributable_question_pool
+              WHERE question_set_id=:id AND :mode='TRYOUT' AND question_usage_allowed(question_id,:mode)
+              GROUP BY subtest_id) chosen
+            JOIN subtest s ON s.id=chosen.subtest_id
+            ORDER BY subtest_template_position(s.id),s.code,s.id
             """,p,(r,n)->new SourceSection(r.getObject("id",UUID.class),r.getString("code"),r.getString("name"),r.getInt("question_count")));
         return new SourceDetail(source,mode,120,(int)Math.min(50,source.questionCount()),sections);
     }
@@ -120,23 +129,16 @@ public class JdbcSourceLearningRepository implements SourceLearningRepository {
         return new Blueprint(version,blueprint,detail.source().examTypeId(),count*120,policy,"BINARY",BigDecimal.valueOf(100),json.readTree(RULES),"SOURCE_BINARY",1);
     }
 
+    /** Membagi jumlah pilihan siswa sebanding dengan pemetaan admin. Sisa terbesar mendapat soal lebih dulu. */
     static Map<UUID,Integer> practiceSectionCounts(List<SourceSection> sections,int count) {
+        int total=sections.stream().mapToInt(SourceSection::questionCount).sum();
         var allocated=new LinkedHashMap<UUID,Integer>();
-        sections.forEach(section->allocated.put(section.subtestId(),0));
-        int remaining=count;
-        while(remaining>0) {
-            boolean assigned=false;
-            for(var section:sections) {
-                int current=allocated.get(section.subtestId());
-                if(current<section.questionCount()) {
-                    allocated.put(section.subtestId(),current+1);
-                    remaining--;
-                    assigned=true;
-                    if(remaining==0)break;
-                }
-            }
-            if(!assigned)break;
-        }
+        sections.forEach(section->allocated.put(section.subtestId(),count*section.questionCount()/total));
+        int remaining=count-allocated.values().stream().mapToInt(Integer::intValue).sum();
+        sections.stream()
+                .sorted(Comparator.comparingInt((SourceSection section)->count*section.questionCount()%total).reversed())
+                .limit(remaining)
+                .forEach(section->allocated.merge(section.subtestId(),1,Integer::sum));
         return allocated;
     }
 }

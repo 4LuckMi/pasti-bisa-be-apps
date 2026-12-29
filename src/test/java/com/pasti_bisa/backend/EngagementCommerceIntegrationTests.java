@@ -71,7 +71,11 @@ class EngagementCommerceIntegrationTests {
         assertThat(student.send("GET","/api/v1/users/current/dashboard",null,200,null).get("dailyGoal").get("targetQuestions").asInt()).isEqualTo(25);
         var anonymous=HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1/payments/webhooks/midtrans")).header("Content-Type","application/json")
             .POST(HttpRequest.BodyPublishers.ofString("{\"order_id\":\"invalid\",\"transaction_status\":\"settlement\"}")).build(),HttpResponse.BodyHandlers.ofString());
-        assertThat(anonymous.statusCode()).isEqualTo(200);assertThat(json.readTree(anonymous.body()).get("verified").asBoolean()).isFalse();
+        assertThat(anonymous.statusCode()).isEqualTo(400);assertThat(json.readTree(anonymous.body()).get("code").asString()).isEqualTo("VALIDATION_FAILED");
+        String oversized="{\"order_id\":\""+"x".repeat(17000)+"\"}";
+        var rejected=HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/v1/payments/webhooks/midtrans")).header("Content-Type","application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(oversized)).build(),HttpResponse.BodyHandlers.ofString());
+        assertThat(rejected.statusCode()).isEqualTo(413);assertThat(json.readTree(rejected.body()).get("code").asString()).isEqualTo("PAYLOAD_TOO_LARGE");
     }
     @Test void freeGoalRewardsUseStudyMinutesAndAreIdempotent()throws Exception{
         Browser student=new Browser().register();

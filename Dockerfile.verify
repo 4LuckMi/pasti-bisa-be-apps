@@ -1,4 +1,4 @@
-FROM maven:3.9-eclipse-temurin-25
+FROM maven:3.9-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976
 RUN apt-get update \
     && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ind tesseract-ocr-eng fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*

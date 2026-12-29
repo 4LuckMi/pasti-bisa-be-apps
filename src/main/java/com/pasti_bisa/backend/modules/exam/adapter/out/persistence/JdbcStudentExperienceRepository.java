@@ -32,7 +32,9 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
               WHERE s.blueprint_version_id=v.id AND a.mode='PRACTICE' ORDER BY s.position LIMIT 1) scope ON true
             LEFT JOIN topic t ON t.id=scope.topic_id
             LEFT JOIN LATERAL (SELECT total_score,policy_version,computed_at FROM score_run
-              WHERE attempt_id=a.id ORDER BY computed_at DESC,id DESC LIMIT 1) score ON true
+              WHERE attempt_id=a.id AND
+                """ + CompetitionEmbargoSql.resultReleased("a.id") + """
+              ORDER BY computed_at DESC,id DESC LIMIT 1) score ON true
             LEFT JOIN job j ON j.dedup_key='score:'||a.id::text AND j.type='SCORE_ATTEMPT'
             WHERE u.email_canonical=:email
               AND (:category::varchar IS NULL OR c.code=:category)
@@ -81,7 +83,9 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
                 count(*) FILTER(WHERE a.status='COMPLETED' AND a.terminal_reason IN ('SUBMITTED','TIMED_OUT')) AS completed,
                 coalesce(sum(greatest(0,extract(epoch FROM least(coalesce(a.finalized_at,:now),a.deadline_at,:now)-a.started_at))),0)::bigint AS elapsed
                 """+HISTORY,p,(r,n)->new Totals(r.getLong("tryouts"),r.getLong("practices"),r.getLong("completed"),r.getLong("elapsed")));
-        String eligible=" AND a.status='COMPLETED' AND a.terminal_reason IN ('SUBMITTED','TIMED_OUT') AND score.total_score IS NOT NULL";
+        // The streak counts finished sessions even while a competition score is withheld.
+        String finished = " AND a.status='COMPLETED' AND a.terminal_reason IN ('SUBMITTED','TIMED_OUT')";
+        String eligible = finished + " AND score.total_score IS NOT NULL";
         var scopes=jdbc.query("SELECT e.id,e.name,score.policy_version,count(*) AS count,round(avg(score.total_score),2) AS average "+HISTORY+eligible+
                 " GROUP BY e.id,e.name,score.policy_version ORDER BY e.name,score.policy_version",p,(r,n)->new ScoreScope(r.getObject("id",UUID.class),r.getString("name"),r.getString("policy_version"),r.getLong("count"),r.getBigDecimal("average")));
         var groups=scopes.stream().map(s->{
@@ -91,7 +95,7 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
                     (r,n)->new ScorePoint(r.getObject("id",UUID.class),time(r,"finalized_at"),r.getBigDecimal("total_score")));
             return new ScoreGroup(s.id(),s.name(),s.policy(),s.count(),s.average(),points.reversed());
         }).toList();
-        var days=jdbc.query("SELECT DISTINCT (a.finalized_at AT TIME ZONE 'Asia/Jakarta')::date AS day "+HISTORY+eligible+
+        var days=jdbc.query("SELECT DISTINCT (a.finalized_at AT TIME ZONE 'Asia/Jakarta')::date AS day "+HISTORY+finished+
                 " ORDER BY day DESC",p,(r,n)->r.getObject("day",LocalDate.class));
         LocalDate day=now.atZone(WIB).toLocalDate(),expected=day;int streak=0;
         if(!days.isEmpty()&&days.getFirst().equals(day.minusDays(1)))expected=day.minusDays(1);
@@ -250,7 +254,11 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
         var cohort=jdbc.queryForObject(COHORT_COLUMNS+COHORT_FROM+" AND h.id=:id",p,(r,n)->cohort(r,now));
         var eventState=jdbc.queryForObject("SELECT cohort_type,event_status,publication_at,last_calculated_at,published_at,ranking_policy_version,attempt_policy FROM leaderboard_cohort WHERE id=:id",p,
             (r,n)->new Object[]{r.getString(1),r.getString(2),time(r,"publication_at"),time(r,"last_calculated_at"),time(r,"published_at"),r.getString("ranking_policy_version"),r.getString("attempt_policy")});
-        if("EVENT".equals(eventState[0])&&eventState[2]!=null&&(!"PUBLISHED".equals(eventState[1])||now.isBefore((Instant)eventState[2])))
+        boolean weeklyChallenge = "WEEKLY_CHALLENGE".equals(eventState[0]);
+        // Both types go through the admin open, close, recalculate, publish flow. WEEKLY_PERFORMANCE has no publication step.
+        boolean competitive = weeklyChallenge || "EVENT".equals(eventState[0]);
+        if (competitive && eventState[2] != null
+                && (!"PUBLISHED".equals(eventState[1]) || now.isBefore((Instant) eventState[2])))
             throw new BusinessException(409,"LEADERBOARD_NOT_PUBLISHED","Competition ranking is not published yet");
         boolean full=membership(email,now).benefits().fullLeaderboard();
         if(!full&&q.filtered())throw new BusinessException(403,"PREMIUM_REQUIRED","Target filters require full leaderboard access");
@@ -278,9 +286,12 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
         String scopeType=q.targetProgram()!=null?"PROGRAM":q.targetInstitution()!=null?"INSTITUTION":q.targetKind()!=null?"TARGET_KIND":"GLOBAL";
         String label=q.targetProgram()!=null?q.targetProgram():q.targetInstitution()!=null?q.targetInstitution():q.targetKind()!=null?q.targetKind():"Peringkat Global";
         var scope=new RankingScope(scopeType,q.targetKind(),q.targetInstitution(),q.targetProgram(),label);
-        boolean event="EVENT".equals(eventState[0]);
-        var policy=new RankingPolicy((String)eventState[5],event?"SINGLE_ATTEMPT":String.valueOf(eventState[6]),event?"FIXED_EVENT_FORM":"COHORT_SCORE",
-            event?List.of("TOTAL_SCORE_DESC","CORRECT_COUNT_DESC","EFFECTIVE_DURATION_ASC","FINALIZED_AT_ASC"):List.of("TOTAL_SCORE_DESC"),event);
+        String scorePolicy = weeklyChallenge ? "BALANCED_VARIANT_FORMS" : competitive ? "FIXED_EVENT_FORM" : "COHORT_SCORE";
+        var tieBreakers = competitive
+            ? List.of("TOTAL_SCORE_DESC", "CORRECT_COUNT_DESC", "EFFECTIVE_DURATION_ASC", "FINALIZED_AT_ASC")
+            : List.of("TOTAL_SCORE_DESC");
+        var policy = new RankingPolicy((String) eventState[5], competitive ? "SINGLE_ATTEMPT" : String.valueOf(eventState[6]),
+            scorePolicy, tieBreakers, competitive);
         return new Rankings(cohort,full?"FULL":"PREVIEW",opted,total,full?total:Math.min(3,total),q.offset(),limit,rows,own,
             scope,statistics,policy,(Instant)eventState[3],(Instant)eventState[4]);
     }
@@ -305,6 +316,8 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
             LEFT JOIN LATERAL(SELECT sr.total_score,sr.computed_at FROM score_run sr JOIN attempt a ON a.id=sr.attempt_id
               JOIN blueprint_version av ON av.id=a.blueprint_version_id WHERE av.blueprint_id=b.id AND a.mode='TRYOUT'
               AND a.terminal_reason IN ('SUBMITTED','TIMED_OUT') AND a.user_id=(SELECT id FROM app_user WHERE email_canonical=:email)
+              AND
+                """ + CompetitionEmbargoSql.resultReleased("a.id") + """
               ORDER BY sr.computed_at DESC,sr.id DESC LIMIT 1) latest ON true
             WHERE b.mode='TRYOUT' AND b.status IN ('ACTIVE','PUBLISHED')
             AND b.source_question_set_id IS NULL
@@ -324,7 +337,7 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
     private static final String TOPIC_CTE="""
             WITH cards AS (SELECT t.id,t.name AS topic,s.id AS subtest_id,s.code AS subtest_code,s.name AS subtest,
             e.id AS exam_type_id,e.name AS exam_type,c.code AS category,
-            (SELECT count(*) FROM approved_question_pool p WHERE p.topic_id=t.id AND question_usage_allowed(p.question_id,'PRACTICE')) AS question_count
+            (SELECT count(*) FROM student_practice_question_pool p WHERE p.topic_id=t.id) AS question_count
             FROM topic t JOIN subtest s ON s.id=t.subtest_id AND s.active JOIN exam_type e ON e.id=s.exam_type_id AND e.active
             JOIN exam_category c ON c.id=e.category_id AND c.active WHERE t.active
             AND (:category::varchar IS NULL OR c.code=:category) AND (:examType::uuid IS NULL OR e.id=:examType)

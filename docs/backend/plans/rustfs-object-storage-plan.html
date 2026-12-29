@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backend Plan - RustFS Object Storage</title>
+  <style>
+    :root {
+      --navy: #132238;
+      --navy-2: #1d3553;
+      --paper: #f4f1e8;
+      --surface: #fffdf8;
+      --ink: #1b2735;
+      --muted: #667281;
+      --line: #d8d2c5;
+      --cyan: #057d8d;
+      --cyan-soft: #dceff0;
+      --amber: #b66a19;
+      --amber-soft: #f7e8d1;
+      --green: #35724b;
+      --green-soft: #e0eee4;
+      --red: #a24335;
+      --red-soft: #f5e1dc;
+      --slate-soft: #e9edf1;
+      --shadow: 0 20px 55px rgba(19, 34, 56, .12);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; min-width: 0; }
+    html { max-width: 100%; scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      overflow-x: hidden;
+      color: var(--ink);
+      background:
+        linear-gradient(135deg, rgba(5,125,141,.08), transparent 32rem),
+        repeating-linear-gradient(0deg, transparent 0 31px, rgba(19,34,56,.035) 31px 32px),
+        var(--paper);
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      line-height: 1.55;
+    }
+    button, select, textarea, input { font: inherit; }
+    a { color: inherit; }
+    code { font-family: Consolas, "Courier New", monospace; color: #006c78; }
+    .shell { width: 100%; min-width: 0; max-width: 1480px; margin: 0 auto; padding: 24px; }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(280px, .6fr);
+      gap: 28px;
+      padding: 36px;
+      border-radius: 28px;
+      background: var(--navy);
+      color: #f8fbfb;
+      box-shadow: var(--shadow);
+    }
+    .hero:after {
+      content: "";
+      position: absolute;
+      right: -90px;
+      top: -120px;
+      width: 330px;
+      height: 330px;
+      border: 45px solid rgba(220,239,240,.08);
+      border-radius: 50%;
+    }
+    .hero > * { min-width: 0; }
+    .kicker { color: #8fd7de; font: 800 12px/1 Consolas, monospace; letter-spacing: .15em; text-transform: uppercase; }
+    h1, h2, h3 { margin: 0; font-family: Georgia, "Times New Roman", serif; line-height: 1.1; }
+    h1 { margin-top: 12px; max-width: 850px; font-size: clamp(38px, 5.4vw, 72px); font-weight: 650; }
+    h2 { font-size: clamp(27px, 3vw, 40px); }
+    h3 { font-size: 21px; }
+    p { margin: 0; }
+    .lead { max-width: 820px; margin-top: 18px; color: #d8e3e8; font-size: 17px; }
+    .meta { position: relative; z-index: 1; align-self: end; display: grid; gap: 12px; }
+    .meta-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.16); }
+    .meta-row span:first-child { color: #aebdca; }
+    .status { display: inline-flex; align-items: center; gap: 8px; color: #ffd29e; font-weight: 800; }
+    .status:before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #ef9a49; box-shadow: 0 0 0 5px rgba(239,154,73,.16); }
+    .toolbar {
+      position: sticky;
+      top: 12px;
+      z-index: 12;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin: 18px 0;
+      padding: 12px 14px;
+      border: 1px solid rgba(216,210,197,.9);
+      border-radius: 16px;
+      background: rgba(255,253,248,.94);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 10px 28px rgba(19,34,56,.08);
+    }
+    .scope-buttons { display: flex; flex-wrap: wrap; gap: 7px; }
+    .scope-button, .ghost-button {
+      border: 0;
+      border-radius: 999px;
+      padding: 9px 14px;
+      cursor: pointer;
+      background: #e9e4d9;
+      color: var(--ink);
+      font-weight: 800;
+    }
+    .scope-button[aria-pressed="true"] { background: var(--cyan); color: white; }
+    .ghost-button { border: 1px solid var(--line); background: transparent; }
+    .layout { display: grid; grid-template-columns: 245px minmax(0, 1fr); gap: 20px; align-items: start; }
+    .nav {
+      position: sticky;
+      top: 88px;
+      display: grid;
+      gap: 5px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(255,253,248,.88);
+    }
+    .nav a { padding: 9px 11px; border-radius: 9px; text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 750; }
+    .nav a:hover { color: var(--navy); background: var(--cyan-soft); }
+    main { display: grid; gap: 18px; min-width: 0; }
+    .section { min-width: 0; padding: 27px; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255,253,248,.94); box-shadow: 0 8px 28px rgba(19,34,56,.055); }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 20px; }
+    .section-copy { max-width: 800px; margin-top: 8px; color: var(--muted); }
+    .badge { display: inline-flex; padding: 5px 9px; border-radius: 999px; font: 800 10px/1 Consolas, monospace; letter-spacing: .04em; text-transform: uppercase; }
+    .badge.verified { color: var(--green); background: var(--green-soft); }
+    .badge.proposed { color: var(--amber); background: var(--amber-soft); }
+    .badge.deferred { color: #50667c; background: var(--slate-soft); }
+    .stats, .card-grid, .decision-grid, .risk-grid { display: grid; gap: 12px; }
+    .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .decision-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .risk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat, .card, .decision, .risk { padding: 16px; border-radius: 14px; background: #f0ece3; }
+    .stat-value { margin-top: 5px; color: var(--cyan); font: 800 clamp(24px, 3.6vw, 38px)/1 Georgia, serif; }
+    .small { color: var(--muted); font-size: 13px; }
+    .card strong, .decision strong, .risk strong { display: block; margin: 8px 0 5px; }
+    .decision select { width: 100%; margin-top: 12px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); }
+    .callout { padding: 15px 17px; border-left: 5px solid var(--amber); border-radius: 0 12px 12px 0; background: var(--amber-soft); }
+    .callout + .callout { margin-top: 10px; }
+    .flow { display: grid; grid-template-columns: repeat(6, minmax(115px, 1fr)); gap: 8px; }
+    .flow-step { position: relative; min-height: 135px; padding: 15px; border-radius: 14px; background: var(--cyan-soft); }
+    .flow.current .flow-step { background: #f0ece3; }
+    .flow-step:nth-child(4), .flow-step:nth-child(5) { background: var(--amber-soft); }
+    .flow-step:nth-child(6) { background: var(--green-soft); }
+    .flow-step:not(:last-child):after { content: "\2192"; position: absolute; right: -9px; top: 46%; z-index: 2; color: var(--cyan); font-weight: 900; }
+    .flow.current .flow-step:not(:last-child):after { color: var(--muted); }
+    .step-no { display: block; margin-bottom: 11px; color: var(--cyan); font: 800 12px/1 Consolas, monospace; }
+    .flow-step strong { display: block; margin-bottom: 7px; }
+    .finding { display: grid; grid-template-columns: 56px minmax(180px, .7fr) minmax(300px, 1.6fr); gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fbf8f0; }
+    .finding + .finding { margin-top: 10px; }
+    .severity { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: white; background: var(--red); font: 800 12px/1 Consolas, monospace; }
+    .severity.high { background: var(--amber); }
+    .severity.med { background: var(--cyan); }
+    .phase-list { display: grid; gap: 12px; }
+    .phase {
+      display: grid;
+      grid-template-columns: 54px minmax(190px, .72fr) minmax(320px, 1.6fr) minmax(170px, .62fr);
+      gap: 14px;
+      align-items: start;
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fbf8f0;
+    }
+    .phase[data-visible="false"] { display: none; }
+    .phase-number { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; color: white; background: var(--cyan); font: 800 14px/1 Consolas, monospace; }
+    .phase-title { font-weight: 850; }
+    .phase-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .tag { padding: 4px 7px; border-radius: 7px; background: #e7e2d8; color: #52606f; font: 700 10px/1 Consolas, monospace; text-transform: uppercase; }
+    details { grid-column: 2 / -1; border-top: 1px dashed var(--line); padding-top: 10px; }
+    summary { cursor: pointer; color: var(--cyan); font-weight: 800; }
+    .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+    .detail-box { padding: 13px; border-radius: 11px; background: #f0ece3; }
+    .detail-box strong { display: block; margin-bottom: 6px; }
+    ul, ol { margin: 7px 0 0; padding-left: 20px; }
+    li + li { margin-top: 5px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 800px; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font: 800 11px/1.2 Consolas, monospace; text-transform: uppercase; letter-spacing: .04em; }
+    pre { overflow-x: auto; margin: 12px 0 0; padding: 15px; border-radius: 12px; background: var(--navy); color: #d9edf0; font: 12px/1.55 Consolas, monospace; }
+    .checklist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+    .check-row { display: flex; align-items: flex-start; gap: 9px; padding: 11px; border-radius: 10px; background: #f0ece3; }
+    .check-row input { margin-top: 4px; accent-color: var(--cyan); }
+    .notes { width: 100%; min-height: 155px; resize: vertical; margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #fbf8f0; color: var(--ink); }
+    .footer { padding: 22px 0 8px; text-align: center; color: var(--muted); font-size: 12px; }
+    @media (max-width: 1100px) {
+      .layout { grid-template-columns: minmax(0, 1fr); }
+      .nav { position: static; display: flex; overflow-x: auto; }
+      .nav a { white-space: nowrap; }
+      .flow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .flow-step:nth-child(3):after { display: none; }
+      .phase { grid-template-columns: 48px 1fr; }
+      .phase > :nth-child(3), .phase > :nth-child(4), .phase > details { grid-column: 2; }
+    }
+    @media (max-width: 760px) {
+      .shell { padding: 12px; }
+      .hero, .toolbar, .section { width: calc(100vw - 24px); max-width: calc(100vw - 24px); }
+      .hero { grid-template-columns: minmax(0, 1fr); padding: 24px; }
+      h1 { font-size: clamp(32px, 11vw, 46px); overflow-wrap: anywhere; }
+      .kicker, .lead { max-width: 100%; overflow-wrap: anywhere; }
+      .lead { font-size: 15px; }
+      .meta-row { align-items: flex-start; flex-direction: column; }
+      .meta-row strong, .meta-row .status { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+      .toolbar { position: static; align-items: stretch; flex-direction: column; }
+      .toolbar > div, .scope-buttons { width: 100%; min-width: 0; max-width: 100%; overflow: hidden; }
+      .scope-button { flex: 0 0 calc(50% - 4px); white-space: normal; }
+      .stats, .card-grid, .decision-grid, .risk-grid, .checklist, .detail-grid { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: 1fr; }
+      .flow-step:not(:last-child):after { content: "\2193"; right: 50%; top: auto; bottom: -17px; }
+      .finding { grid-template-columns: 48px 1fr; }
+      .finding > :last-child { grid-column: 2; }
+      .section { padding: 19px; }
+      .section-head { align-items: start; flex-direction: column; }
+    }
+    @media print {
+      body { background: white; }
+      .toolbar, .nav { display: none; }
+      .layout { display: block; }
+      .section, .hero { break-inside: avoid; box-shadow: none; }
+      .phase[data-visible="false"] { display: grid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="hero">
+      <div>
+        <div class="kicker">Backend plan artifact / PB-STORAGE-01</div>
+        <h1>RustFS Object Storage</h1>
+        <p class="lead">Rencana migrasi penyimpanan sumber XLSX/XLSM, PDF impor, dan asset gambar dari shared local volume ke object storage S3-compatible RustFS tanpa memutus upload lama, worker extraction, source download, atau delivery asset soal.</p>
+      </div>
+      <div class="meta">
+        <div class="meta-row"><span>Status</span><span class="status">Implemented - Awaiting Staging Cutover</span></div>
+        <div class="meta-row"><span>Tanggal</span><strong>21 Desember 2026</strong></div>
+        <div class="meta-row"><span>Scope</span><strong>Backend + deployment</strong></div>
+        <div class="meta-row"><span>Owner</span><strong>Backend / Platform Ops</strong></div>
+        <div class="meta-row"><span>Execution</span><strong>Code complete; RustFS provisioning/cutover pending</strong></div>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="scope-buttons" aria-label="Filter scope plan">
+        <button class="scope-button" data-scope="xlsm" aria-pressed="false">XLSM only</button>
+        <button class="scope-button" data-scope="unified" aria-pressed="true">Unified storage</button>
+        <button class="scope-button" data-scope="migration" aria-pressed="false">Full migration</button>
+      </div>
+      <div>
+        <button class="ghost-button" id="print-plan" type="button">Print plan</button>
+        <button class="ghost-button" id="reset-review" type="button">Reset review</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <nav class="nav" aria-label="Daftar isi">
+        <a href="#summary">Ringkasan</a>
+        <a href="#current">Flow saat ini</a>
+        <a href="#findings">Temuan</a>
+        <a href="#decisions">Keputusan review</a>
+        <a href="#target">Target flow</a>
+        <a href="#phases">Fase</a>
+        <a href="#contracts">Kontrak dan data</a>
+        <a href="#operations">Operasional</a>
+        <a href="#risks">Risiko</a>
+        <a href="#acceptance">Acceptance</a>
+        <a href="#review">Catatan review</a>
+      </nav>
+
+      <main>
+        <section class="section" id="summary">
+          <div class="section-head">
+            <div><span class="badge proposed">Recommended plan</span><h2>Ringkasan keputusan</h2><p class="section-copy" id="scope-description">Gunakan RustFS untuk seluruh objek pada <code>stored_file</code>, pertahankan local backend untuk membaca file lama, lalu pindahkan file existing secara bertahap setelah staging stabil.</p></div>
+          </div>
+          <div class="stats">
+            <div class="stat"><div class="small">Fase inti</div><div class="stat-value">6</div></div>
+            <div class="stat"><div class="small">HTTP breaking change</div><div class="stat-value">0</div></div>
+            <div class="stat"><div class="small">DB migration</div><div class="stat-value">1 additive</div></div>
+            <div class="stat"><div class="small">Rollout</div><div class="stat-value">2 deploy</div></div>
+          </div>
+          <div class="callout" style="margin-top:16px"><strong>Rekomendasi utama:</strong> jangan mengganti <code>STORAGE_ROOT</code> dengan URL RustFS. Backend saat ini bergantung pada filesystem <code>Path</code>. Implementasi harus menambahkan storage provider S3, locator per file, streaming download, dan materialization sementara untuk parser.</div>
+          <div class="callout"><strong>Strategi aman:</strong> deploy dual-read lebih dahulu dengan default write tetap LOCAL. Setelah tervalidasi, ubah default write ke S3. API lama tetap berjalan dan file existing tetap dapat dibaca.</div>
+        </section>
+
+        <section class="section" id="current">
+          <div class="section-head"><div><span class="badge verified">Verified current behavior</span><h2>Flow penyimpanan saat ini</h2><p class="section-copy">Diverifikasi dari controller, application service, storage adapter, worker, persistence, schema, tests, dan deployment compose.</p></div></div>
+          <div class="flow current">
+            <div class="flow-step"><span class="step-no">01</span><strong>Multipart upload</strong><p class="small"><code>WorkbookImportController</code> menerima XLSX/XLSM dan metadata.</p></div>
+            <div class="flow-step"><span class="step-no">02</span><strong>Local write</strong><p class="small"><code>LocalImportFileStorage</code> validasi signature dan ukuran, lalu menulis UUID file.</p></div>
+            <div class="flow-step"><span class="step-no">03</span><strong>DB locator</strong><p class="small"><code>stored_file.relative_path</code> menyimpan <code>workbooks/&lt;uuid&gt;.xlsm</code>.</p></div>
+            <div class="flow-step"><span class="step-no">04</span><strong>Shared volume</strong><p class="small">API dan worker berbagi volume <code>/app/storage</code>.</p></div>
+            <div class="flow-step"><span class="step-no">05</span><strong>Path parser</strong><p class="small">POI/PDFBox membaca <code>java.nio.file.Path</code> dari storage.</p></div>
+            <div class="flow-step"><span class="step-no">06</span><strong>FileSystemResource</strong><p class="small">Source dan image dikirim dari file lokal ke staff atau siswa.</p></div>
+          </div>
+          <div class="detail-grid" style="margin-top:16px">
+            <div class="detail-box"><strong>Write path</strong><code>LocalImportFileStorage.java</code><br><code>WorkbookImportService.java</code><br><code>ContentImportService.java</code></div>
+            <div class="detail-box"><strong>Read path</strong><code>WorkbookParser.parse(Path)</code><br><code>PdfExtractor.extract(Path)</code><br><code>ContentController.source()</code></div>
+            <div class="detail-box"><strong>Asset path</strong><code>StaffImageController</code><br><code>QuestionAssetStorage</code><br><code>AttemptQuestionController</code></div>
+            <div class="detail-box"><strong>Deployment coupling</strong><code>compose.deploy.yaml</code> memasang named volume yang sama ke API dan worker.</div>
+          </div>
+        </section>
+
+        <section class="section" id="findings">
+          <div class="section-head"><div><span class="badge verified">Evidence based</span><h2>Temuan prioritas</h2></div></div>
+          <div class="finding">
+            <div class="severity">P0</div>
+            <div><strong>RustFS belum dapat dipakai melalui konfigurasi saja</strong><p class="small">Confidence: high</p></div>
+            <div>Storage implementation mengubah root menjadi normalized local <code>Path</code>, membuat direktori, melakukan atomic move, dan mengembalikan file path. URL S3 bukan filesystem path sehingga mengganti environment variable saja akan gagal.</div>
+          </div>
+          <div class="finding">
+            <div class="severity high">P1</div>
+            <div><strong>Semua consumer terikat ke local Path</strong><p class="small">Confidence: high</p></div>
+            <div>Worker parser, source download, staff image preview, dan student asset delivery memakai <code>Path</code> atau <code>FileSystemResource</code>. Adapter S3 membutuhkan dua mode baca: stream untuk HTTP dan temporary materialization untuk POI/PDFBox.</div>
+          </div>
+          <div class="finding">
+            <div class="severity high">P1</div>
+            <div><strong>File existing tidak memiliki provider locator</strong><p class="small">Confidence: high</p></div>
+            <div><code>stored_file</code> hanya menyimpan <code>relative_path</code>. Jika default storage langsung dialihkan ke S3, record lama akan dicari di bucket dan tidak lagi terbaca. Dibutuhkan kolom provider additive dan dual-read routing.</div>
+          </div>
+          <div class="finding">
+            <div class="severity high">P1</div>
+            <div><strong>API dan worker harus mendapat konfigurasi identik</strong><p class="small">Confidence: high</p></div>
+            <div>Saat ini konsistensi dicapai dengan shared Docker volume. Pada target flow, keduanya harus memakai endpoint, bucket, region, prefix, TLS trust, dan secret yang sama. Worker outage terhadap RustFS harus masuk retry job, bukan menghasilkan data parsial.</div>
+          </div>
+          <div class="finding">
+            <div class="severity med">P2</div>
+            <div><strong>Trash tidak menghapus file fisik</strong><p class="small">Confidence: high</p></div>
+            <div>Trash/restore adalah soft delete dan dokumentasi menyatakan purge fisik belum tersedia. Lifecycle RustFS tidak boleh menghapus prefix aplikasi secara otomatis karena dapat merusak restore, provenance, atau asset yang masih dipakai master question.</div>
+          </div>
+          <div class="finding">
+            <div class="severity med">P2</div>
+            <div><strong>Bucket pada gambar berisi data sensitif lain</strong><p class="small">Confidence: medium, berdasarkan screenshot</p></div>
+            <div>Prefix <code>creds/</code> dan <code>vpn/</code> terlihat dalam bucket yang sama. Access key backend harus dibatasi hanya ke prefix aplikasi; dedicated bucket lebih aman bila tersedia.</div>
+          </div>
+        </section>
+
+        <section class="section" id="decisions">
+          <div class="section-head"><div><span class="badge proposed">Review required</span><h2>Keputusan yang perlu disetujui</h2><p class="section-copy">Pilihan tersimpan lokal di browser agar reviewer dapat menutup dan membuka kembali plan ini.</p></div></div>
+          <div class="decision-grid">
+            <div class="decision"><span class="badge proposed">Recommended</span><strong>Cakupan provider</strong><p class="small">Unified menghindari split operational model dan memungkinkan shared volume dihentikan setelah migrasi.</p><select data-review-field="providerScope"><option value="unified" selected>Unified: workbook, PDF, dan image</option><option value="workbook">Workbook source saja</option></select></div>
+            <div class="decision"><span class="badge proposed">Recommended</span><strong>Bucket strategy</strong><p class="small">Jika harus memakai bucket pada gambar, gunakan prefix terisolasi dan access policy sempit.</p><select data-review-field="bucketStrategy"><option value="same" selected>pastisiap-docs / question-bank/</option><option value="dedicated">Dedicated bucket pastisiap-uploads</option></select></div>
+            <div class="decision"><span class="badge proposed">Recommended</span><strong>Existing files</strong><p class="small">Dual-read dahulu, lalu migrasikan existing files setelah cutover terbukti stabil.</p><select data-review-field="existingFiles"><option value="later" selected>Migrate setelah staging soak</option><option value="keep">Tetap local tanpa batas waktu</option><option value="before">Migrate sebelum S3 write cutover</option></select></div>
+            <div class="decision"><span class="badge proposed">Recommended</span><strong>Delivery mode</strong><p class="small">Backend streaming mempertahankan authorization dan tidak mengekspos RustFS ke browser.</p><select data-review-field="deliveryMode"><option value="backend" selected>Backend streams private objects</option><option value="presigned">Presigned URL langsung ke browser</option></select></div>
+          </div>
+          <div class="callout" style="margin-top:16px"><strong>Asumsi plan:</strong> RustFS menyediakan S3 API HTTPS yang dapat dijangkau oleh container API dan worker. URL console <code>cmd.storage...</code> tidak diasumsikan sebagai endpoint S3.</div>
+        </section>
+
+        <section class="section" id="target">
+          <div class="section-head"><div><span class="badge proposed">Target architecture</span><h2>Flow target</h2><p class="section-copy">HTTP contract tetap sama. Perubahan dibatasi pada storage boundary, locator persistence, deployment configuration, dan observability.</p></div></div>
+          <div class="flow">
+            <div class="flow-step"><span class="step-no">01</span><strong>Validate and spool</strong><p class="small">Upload dibatasi 25 MiB, signature diperiksa, hash dan size dihitung pada temporary file.</p></div>
+            <div class="flow-step"><span class="step-no">02</span><strong>Put object</strong><p class="small">S3 client mengunggah ke key UUID di prefix aplikasi dengan content type privat.</p></div>
+            <div class="flow-step"><span class="step-no">03</span><strong>Persist locator</strong><p class="small">DB menyimpan provider <code>S3</code>, object key, SHA-256, size, MIME, dan original name.</p></div>
+            <div class="flow-step"><span class="step-no">04</span><strong>Worker materializes</strong><p class="small">Worker download object ke temp file, parser membaca Path, lalu temp file selalu dihapus.</p></div>
+            <div class="flow-step"><span class="step-no">05</span><strong>Private streaming</strong><p class="small">Source dan image di-stream backend setelah authorization yang sama seperti sekarang.</p></div>
+            <div class="flow-step"><span class="step-no">06</span><strong>Dual read and migrate</strong><p class="small">LOCAL dan S3 dapat dibaca bersamaan sampai semua object existing tervalidasi.</p></div>
+          </div>
+          <div class="card-grid" style="margin-top:16px">
+            <div class="card"><span class="badge proposed">Boundary</span><strong>Routing storage facade</strong><p class="small"><code>ImportFileStorage</code> menjadi facade yang memilih backend berdasarkan locator per file dan default provider untuk write baru.</p></div>
+            <div class="card"><span class="badge proposed">Read mode</span><strong>Stream + materialize</strong><p class="small">HTTP memakai stream. Parser memakai <code>AutoCloseable</code> materialized file agar cleanup eksplisit dan testable.</p></div>
+            <div class="card"><span class="badge proposed">Integrity</span><strong>Application SHA-256</strong><p class="small">Jangan memakai S3 ETag sebagai checksum karena multipart ETag bukan SHA-256 konten.</p></div>
+          </div>
+        </section>
+
+        <section class="section" id="phases">
+          <div class="section-head"><div><span class="badge proposed">Dependency ordered</span><h2>Fase implementasi</h2><p class="section-copy" id="phase-count">Menampilkan 5 dari 6 fase.</p></div></div>
+          <div class="phase-list">
+            <article class="phase" data-scopes="xlsm unified migration">
+              <div class="phase-number">0</div>
+              <div><div class="phase-title">RustFS provisioning gate</div><div class="phase-tags"><span class="tag">Ops</span><span class="tag">Security</span></div></div>
+              <div>Pastikan endpoint S3, bucket/prefix, TLS, DNS, clock sync, credential, dan policy tersedia sebelum production code menggunakan provider S3.</div>
+              <div><strong>Exit</strong><p class="small">API dan worker dapat menjalankan put/get/delete smoke test tanpa akses ke prefix lain.</p></div>
+              <details open><summary>Work items dan evidence</summary><div class="detail-grid"><div class="detail-box"><strong>RustFS</strong><ul><li>Konfirmasi endpoint S3 API, bukan console URL.</li><li>Buat access key khusus backend.</li><li>Batasi resource ke <code>pastisiap-docs/question-bank/*</code>.</li><li>Izinkan PutObject, GetObject, DeleteObject, ListBucket prefix, dan GetBucketLocation bila diperlukan health check.</li></ul></div><div class="detail-box"><strong>Deployment</strong><ul><li>Secret tersedia untuk service API dan worker.</li><li>CA certificate dipercaya Java runtime jika private CA.</li><li>Tidak ada public-read ACL.</li></ul></div></div></details>
+            </article>
+
+            <article class="phase" data-scopes="xlsm unified migration">
+              <div class="phase-number">1</div>
+              <div><div class="phase-title">Additive locator and configuration</div><div class="phase-tags"><span class="tag">DB</span><span class="tag">Config</span><span class="tag">No behavior change</span></div></div>
+              <div>Tambahkan provider locator pada <code>stored_file</code>, typed storage properties, dan dual backend wiring. Default write tetap LOCAL pada deploy pertama.</div>
+              <div><strong>Exit</strong><p class="small">Seluruh test existing lulus dan upload masih tersimpan local.</p></div>
+              <details open><summary>Perubahan yang direncanakan</summary><div class="detail-grid"><div class="detail-box"><strong>Database</strong><ul><li>Migration additive next available version, saat ini diperkirakan V40.</li><li><code>storage_provider VARCHAR(16) NOT NULL DEFAULT 'LOCAL'</code>.</li><li>Check constraint <code>LOCAL|S3</code>.</li><li><code>relative_path</code> tetap menyimpan local relative path atau fully prefixed S3 object key.</li></ul></div><div class="detail-box"><strong>Configuration</strong><ul><li><code>pastisiap.storage.provider=local|s3</code>.</li><li>Endpoint, bucket, region, prefix, path-style, access key, secret key.</li><li>Timeout dan retry settings dengan default konservatif.</li><li><code>STORAGE_ROOT</code> tetap diperlukan untuk LOCAL reads selama transisi.</li></ul></div></div></details>
+            </article>
+
+            <article class="phase" data-scopes="xlsm unified migration">
+              <div class="phase-number">2</div>
+              <div><div class="phase-title">Storage port refactor</div><div class="phase-tags"><span class="tag">Application port</span><span class="tag">Streaming</span><span class="tag">Temp cleanup</span></div></div>
+              <div>Evolusikan storage port dari <code>resolve(Path)</code> menjadi provider-aware read stream dan materialized local file. Pertahankan parser POI/PDFBox tanpa rewrite.</div>
+              <div><strong>Exit</strong><p class="small">Semua caller tidak lagi mengasumsikan object selalu ada sebagai file permanen lokal.</p></div>
+              <details open><summary>Responsibility boundaries</summary><div class="detail-grid"><div class="detail-box"><strong>Facade</strong><ul><li>Default provider hanya menentukan write baru.</li><li>Read/delete ditentukan oleh locator record.</li><li><code>StoredUpload</code> membawa provider dan path.</li></ul></div><div class="detail-box"><strong>Read contracts</strong><ul><li><code>open()</code>: closeable input stream, length, mime metadata.</li><li><code>materialize()</code>: closeable temp Path; LOCAL close no-op, S3 close deletes temp.</li><li>Missing object dibedakan dari provider unavailable.</li></ul></div></div></details>
+            </article>
+
+            <article class="phase" data-scopes="xlsm unified migration">
+              <div class="phase-number">3</div>
+              <div><div class="phase-title">RustFS S3 adapter</div><div class="phase-tags"><span class="tag">AWS SDK v2</span><span class="tag">S3 compatible</span><span class="tag">Integrity</span></div></div>
+              <div>Tambahkan S3-compatible adapter dengan path-style access, bounded spool, private objects, timeout, retry, safe cleanup, dan deterministic UUID keys.</div>
+              <div><strong>Exit</strong><p class="small">Adapter contract tests membuktikan upload, read, materialize, delete, missing object, timeout, dan oversize behavior.</p></div>
+              <details open><summary>Implementation shape</summary><div class="detail-grid"><div class="detail-box"><strong>Write</strong><ul><li>Spool ke temp file agar size/hash diketahui sebelum PutObject.</li><li>Validasi signature PDF/ZIP dan max size sebelum network write.</li><li>Upload key: <code>question-bank/workbooks/&lt;uuid&gt;.xlsm</code>, <code>imports/</code>, atau <code>images/</code>.</li><li>Temp file selalu dihapus.</li></ul></div><div class="detail-box"><strong>Failure handling</strong><ul><li>Delete uploaded object bila DB create gagal atau duplicate batch dipakai.</li><li>Cleanup failure dicatat tanpa menutupi primary exception.</li><li>Provider timeout menjadi retriable worker failure.</li><li>Jangan log access key, secret, atau signed headers.</li></ul></div></div></details>
+            </article>
+
+            <article class="phase" data-scopes="xlsm unified migration">
+              <div class="phase-number">4</div>
+              <div><div class="phase-title">Call path migration and validation</div><div class="phase-tags"><span class="tag">Worker</span><span class="tag">HTTP</span><span class="tag">Tests</span></div></div>
+              <div>Ubah workbook/PDF processing, answer-key refresh, source download, staff preview, dan student asset delivery memakai contract baru tanpa mengubah endpoint publik.</div>
+              <div><strong>Exit</strong><p class="small">Local dan S3 integration flow menghasilkan response, hash, authorization, dan candidate state yang sama.</p></div>
+              <details open><summary>Affected backend areas</summary><div class="detail-grid"><div class="detail-box"><strong>Application and web</strong><ul><li><code>WorkbookImportService</code> dan <code>ContentImportService</code> memakai materialized file dalam try-with-resources.</li><li><code>ContentController</code>, <code>StaffImageController</code>, dan <code>AttemptQuestionController</code> streaming private object.</li><li>Content-Disposition, MIME, Cache-Control, dan authorization dipertahankan.</li></ul></div><div class="detail-box"><strong>Persistence and DTO</strong><ul><li>Semua insert/select <code>stored_file</code> membawa provider.</li><li><code>ImportWork</code>, <code>ImageFile</code>, dan <code>AssetFile</code> membawa locator.</li><li>Duplicate detection tetap berdasarkan uploader, scope, mapping hash, dan SHA-256.</li></ul></div></div></details>
+            </article>
+
+            <article class="phase" data-scopes="unified migration">
+              <div class="phase-number">5</div>
+              <div><div class="phase-title">Staging cutover</div><div class="phase-tags"><span class="tag">Deploy 2</span><span class="tag">Observability</span><span class="tag">Rollback guard</span></div></div>
+              <div>Set default write ke S3 pada staging, jalankan smoke suite, restart API dan worker, lalu soak sebelum production. Local volume tetap dipasang untuk read lama.</div>
+              <div><strong>Exit</strong><p class="small">Upload baru tersimpan S3, worker memproses setelah restart, source/image dapat dibaca, dan existing LOCAL records tetap berfungsi.</p></div>
+              <details open><summary>Deployment checks</summary><div class="detail-grid"><div class="detail-box"><strong>Smoke flow</strong><ul><li>Upload XLSM dan PDF; status mencapai READY/NEEDS_INPUT.</li><li>Download source menghasilkan SHA-256 yang sama.</li><li>Preview staff dan asset siswa mematuhi authorization.</li><li>Duplicate upload tidak meninggalkan object tambahan.</li><li>Trash/restore tidak menghapus object.</li></ul></div><div class="detail-box"><strong>Rollback</strong><ul><li>Rollback config dapat mengembalikan write baru ke LOCAL dengan binary dual-provider yang sama.</li><li>Jangan rollback ke binary lama setelah row S3 dibuat.</li><li>Jika binary rollback wajib, copy object S3 ke local dan ubah provider row terlebih dahulu.</li></ul></div></div></details>
+            </article>
+
+            <article class="phase" data-scopes="migration">
+              <div class="phase-number">6</div>
+              <div><div class="phase-title">Existing object migration</div><div class="phase-tags"><span class="tag">Optional</span><span class="tag">Batch migration</span><span class="tag">Volume retirement</span></div></div>
+              <div>Copy existing LOCAL objects ke key yang sama di S3, verifikasi size dan SHA-256, lalu ubah provider per row secara transactionally. Hapus local copy hanya setelah retention window.</div>
+              <div><strong>Exit</strong><p class="small">Semua active locator memakai S3 dan shared volume dapat dihentikan tanpa kehilangan source atau asset.</p></div>
+              <details open><summary>Migration safety</summary><div class="detail-grid"><div class="detail-box"><strong>Per object</strong><ol><li>Lock/claim row batch kecil.</li><li>Read local file dan verifikasi stored hash.</li><li>Put ke S3, lalu get/head verification.</li><li>Update provider LOCAL ke S3 dengan compare-and-set.</li><li>Catat hasil dan lanjutkan idempotently.</li></ol></div><div class="detail-box"><strong>Do not delete yet</strong><ul><li>Pertahankan local object selama rollback window.</li><li>Jangan memakai bucket lifecycle untuk menghapus application objects.</li><li>Retirement volume adalah change terpisah setelah reconciliation count dan byte total sama.</li></ul></div></div></details>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="contracts">
+          <div class="section-head"><div><span class="badge proposed">Compatibility</span><h2>Kontrak, data, dan konfigurasi</h2></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Area</th><th>Saat ini</th><th>Target</th><th>Compatibility</th></tr></thead>
+              <tbody>
+                <tr><td>HTTP upload</td><td>Multipart, XLSX/XLSM/PDF, response 202</td><td>Tetap sama</td><td>Tidak ada perubahan frontend</td></tr>
+                <tr><td>Source download</td><td><code>FileSystemResource</code></td><td>Backend streaming dari provider</td><td>Status/header dipertahankan</td></tr>
+                <tr><td>Parser input</td><td>Permanent local <code>Path</code></td><td>Closeable materialized temp <code>Path</code></td><td>POI/PDFBox tidak diubah</td></tr>
+                <tr><td>DB locator</td><td><code>relative_path</code></td><td><code>storage_provider + relative_path</code></td><td>Additive, existing rows default LOCAL</td></tr>
+                <tr><td>Dedup</td><td>SHA-256 + uploader/scope</td><td>Tetap sama</td><td>S3 ETag tidak digunakan</td></tr>
+                <tr><td>Trash</td><td>Soft delete batch</td><td>Tetap soft delete</td><td>Tidak ada purge fisik pada scope ini</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <pre>STORAGE_PROVIDER=s3
+STORAGE_ROOT=/app/storage
+STORAGE_S3_ENDPOINT=https://&lt;rustfs-s3-api-endpoint&gt;
+STORAGE_S3_BUCKET=pastisiap-docs
+STORAGE_S3_REGION=us-east-1
+STORAGE_S3_PREFIX=question-bank
+STORAGE_S3_PATH_STYLE=true
+STORAGE_S3_ACCESS_KEY=&lt;secret&gt;
+STORAGE_S3_SECRET_KEY=&lt;secret&gt;
+STORAGE_S3_CONNECT_TIMEOUT=PT5S
+STORAGE_S3_REQUEST_TIMEOUT=PT30S
+STORAGE_S3_MAX_ATTEMPTS=3</pre>
+          <p class="small" style="margin-top:10px">Nama final environment variable dapat disesuaikan dengan convention repository saat implementasi. Secret harus berasal dari deployment secret store, bukan committed <code>.env</code>.</p>
+        </section>
+
+        <section class="section" id="operations">
+          <div class="section-head"><div><span class="badge proposed">Runbook</span><h2>Operasional dan observability</h2></div></div>
+          <div class="card-grid">
+            <div class="card"><span class="badge proposed">Health</span><strong>Storage health indicator</strong><p class="small">Short-timeout bucket/prefix probe. Pastikan behavior health endpoint disetujui agar outage RustFS tidak memicu restart loop tanpa batas.</p></div>
+            <div class="card"><span class="badge proposed">Metrics</span><strong>Provider metrics</strong><p class="small">Counter success/failure dan timer untuk put, get, delete, materialize; ukur bytes tanpa label object key yang high-cardinality.</p></div>
+            <div class="card"><span class="badge proposed">Logs</span><strong>Actionable diagnostics</strong><p class="small">Log provider, operation, requestId, batch/file ID, error category, dan latency. Jangan log credential, signed URL, atau request headers rahasia.</p></div>
+            <div class="card"><span class="badge proposed">Retry</span><strong>Bounded retries</strong><p class="small">S3 client retry hanya untuk transient network/provider failures. Worker job retry tetap menjadi recovery lapis luar.</p></div>
+            <div class="card"><span class="badge proposed">Capacity</span><strong>Temp disk budget</strong><p class="small">API dan worker tetap membutuhkan ruang temp maksimum sekitar ukuran upload concurrent. Temp cleanup harus diuji pada success dan exception.</p></div>
+            <div class="card"><span class="badge deferred">Deferred</span><strong>Physical purge</strong><p class="small">Retention, trash purge, orphan sweeper, dan object lifecycle adalah feature terpisah karena membutuhkan reference checks dan recovery policy.</p></div>
+          </div>
+        </section>
+
+        <section class="section" id="risks">
+          <div class="section-head"><div><span class="badge proposed">Risk controls</span><h2>Risiko dan mitigasi</h2></div></div>
+          <div class="risk-grid">
+            <div class="risk"><strong>Console URL dipakai sebagai S3 endpoint</strong><p class="small">Mitigasi: provisioning smoke test menggunakan SDK sebelum code cutover.</p></div>
+            <div class="risk"><strong>Credential dapat membaca creds/ atau vpn/</strong><p class="small">Mitigasi: prefix-scoped policy atau dedicated bucket, tidak ada wildcard bucket-wide.</p></div>
+            <div class="risk"><strong>File lama hilang setelah switch</strong><p class="small">Mitigasi: provider column default LOCAL, dual-read, dan shared volume tetap terpasang.</p></div>
+            <div class="risk"><strong>Temp file bocor pada worker failure</strong><p class="small">Mitigasi: AutoCloseable materialization, try-with-resources, cleanup test, dan startup temp sweep terbatas bila diperlukan.</p></div>
+            <div class="risk"><strong>Response stream ditutup terlalu cepat</strong><p class="small">Mitigasi: controller streaming contract test dengan payload lengkap dan simulated slow consumer.</p></div>
+            <div class="risk"><strong>DB row ada tetapi object tidak ada</strong><p class="small">Mitigasi: put sebelum DB insert, cleanup pada transaction failure, explicit missing-object error, dan reconciliation report.</p></div>
+            <div class="risk"><strong>RustFS outage menahan worker</strong><p class="small">Mitigasi: client timeout, retry bounded, job retry, observable 503/failed status, dan no partial DB extraction.</p></div>
+            <div class="risk"><strong>Rollback ke binary lama gagal membaca S3</strong><p class="small">Mitigasi: two-deploy rollout; setelah S3 writes mulai, rollback hanya ke binary dual-provider.</p></div>
+          </div>
+          <div class="callout" style="margin-top:16px"><strong>Non-goals:</strong> direct browser upload, public bucket, CDN, presigned asset delivery, automatic trash purge, cross-region replication, dan perubahan frontend tidak termasuk dalam implementasi inti.</div>
+        </section>
+
+        <section class="section" id="acceptance">
+          <div class="section-head"><div><span class="badge proposed">Execution gate</span><h2>Acceptance criteria</h2></div></div>
+          <div class="checklist" id="acceptance-list">
+            <label class="check-row"><input type="checkbox" data-check="a1"><span>Upload XLSM valid mengembalikan 202, membuat object S3 private, dan membuat row <code>stored_file.storage_provider=S3</code>.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="a2"><span>Worker memproses workbook dari S3 sampai READY/NEEDS_INPUT setelah API dan worker direstart.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="a3"><span>Download source memiliki bytes dan SHA-256 yang sama dengan upload asli.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="a4"><span>Invalid signature dan oversize upload tidak meninggalkan object S3 atau DB row.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="a5"><span>Duplicate upload memakai batch existing dan object upload baru dibersihkan.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="a6"><span>LOCAL records existing tetap dapat diproses, di-download, dan dipakai sebagai asset.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="a7"><span>Staff image dan student asset authorization tetap identik; explanation image tetap tertutup sebelum scoring.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="a8"><span>RustFS timeout menghasilkan error terkontrol, worker retry, dan tidak membuat extraction state parsial.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="a9"><span>Trash/restore tidak menghapus object dan upload terbuang tetap menghasilkan 410 pada source access.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="a10"><span>API dan worker metrics/log menunjukkan provider, operation, latency, bytes, dan failure category tanpa secret.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="a11"><span>Production cutover memiliki documented config rollback ke LOCAL write pada binary dual-provider.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="a12"><span>Jika migration scope dipilih, count, total bytes, dan sampled hashes S3 cocok sebelum volume retirement.</span></label>
+          </div>
+        </section>
+
+        <section class="section" id="review">
+          <div class="section-head"><div><span class="badge proposed">Reviewer workspace</span><h2>Execution checklist dan catatan</h2><p class="section-copy">Checklist ini bukan status implementasi. Gunakan untuk mencatat persetujuan sebelum meminta eksekusi.</p></div></div>
+          <div class="checklist" id="review-list">
+            <label class="check-row"><input type="checkbox" data-check="r1"><span>Scope provider disetujui.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="r2"><span>Bucket dan prefix disetujui.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="r3"><span>S3 API endpoint dan TLS trust sudah tersedia.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="r4"><span>Access policy tidak dapat membaca prefix creds/ dan vpn/.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="r5"><span>Strategi existing file disetujui.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="r6"><span>Two-deploy rollout dan rollback boundary disetujui.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="r7"><span>Non-goals dan deferred purge dipahami.</span></label>
+            <label class="check-row"><input type="checkbox" data-check="r8"><span>Plan siap dieksekusi.</span></label>
+          </div>
+          <textarea class="notes" id="review-notes" placeholder="Catatan reviewer, perubahan scope, endpoint RustFS, atau keputusan deployment..."></textarea>
+        </section>
+      </main>
+    </div>
+
+    <div class="footer">PB-STORAGE-01 / Implemented in backend / Staging cutover requires RustFS credentials</div>
+  </div>
+
+  <script>
+    (function () {
+      var storageKey = "pb-storage-plan-review-v1";
+      var descriptions = {
+        xlsm: "Scope minimum: hanya source XLSX/XLSM baru yang ditulis ke RustFS. PDF dan image tetap local sehingga shared volume masih wajib.",
+        unified: "Scope rekomendasi: seluruh object stored_file memakai provider abstraction yang sama. Existing LOCAL objects tetap terbaca selama transisi.",
+        migration: "Scope penuh: unified storage ditambah copy existing objects, reconciliation, rollback window, dan retirement shared volume."
+      };
+      function load() {
+        try { return JSON.parse(localStorage.getItem(storageKey) || "{}"); }
+        catch (error) { return {}; }
+      }
+      function save(state) { localStorage.setItem(storageKey, JSON.stringify(state)); }
+      var state = load();
+      var currentScope = state.scope || "unified";
+
+      function applyScope(scope) {
+        currentScope = scope;
+        document.querySelectorAll(".scope-button").forEach(function (button) {
+          button.setAttribute("aria-pressed", String(button.dataset.scope === scope));
+        });
+        var visible = 0;
+        document.querySelectorAll(".phase").forEach(function (phase) {
+          var show = phase.dataset.scopes.split(" ").indexOf(scope) >= 0;
+          phase.dataset.visible = String(show);
+          if (show) visible += 1;
+        });
+        document.getElementById("scope-description").textContent = descriptions[scope];
+        document.getElementById("phase-count").textContent = "Menampilkan " + visible + " dari 7 fase.";
+        state.scope = scope;
+        save(state);
+      }
+
+      document.querySelectorAll(".scope-button").forEach(function (button) {
+        button.addEventListener("click", function () { applyScope(button.dataset.scope); });
+      });
+
+      document.querySelectorAll("[data-review-field]").forEach(function (field) {
+        var key = field.dataset.reviewField;
+        if (state.fields && state.fields[key]) field.value = state.fields[key];
+        field.addEventListener("change", function () {
+          state.fields = state.fields || {};
+          state.fields[key] = field.value;
+          save(state);
+        });
+      });
+
+      document.querySelectorAll("[data-check]").forEach(function (box) {
+        var key = box.dataset.check;
+        box.checked = Boolean(state.checks && state.checks[key]);
+        box.closest(".check-row").dataset.verified = String(box.checked);
+        box.addEventListener("change", function () {
+          state.checks = state.checks || {};
+          state.checks[key] = box.checked;
+          box.closest(".check-row").dataset.verified = String(box.checked);
+          save(state);
+        });
+      });
+
+      var notes = document.getElementById("review-notes");
+      notes.value = state.notes || "";
+      notes.addEventListener("input", function () { state.notes = notes.value; save(state); });
+
+      document.getElementById("print-plan").addEventListener("click", function () { window.print(); });
+      document.getElementById("reset-review").addEventListener("click", function () {
+        localStorage.removeItem(storageKey);
+        window.location.reload();
+      });
+
+      applyScope(currentScope);
+    }());
+  </script>
+</body>
+</html>

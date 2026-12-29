@@ -1,6 +1,6 @@
 # Status fitur dan pekerjaan berikutnya
 
-[Indeks dokumentasi](README.md) · Snapshot 21 November 2026.
+[Indeks dokumentasi](README.md) · Snapshot 28 Desember 2026.
 
 Status **tersedia** berarti ada implementasi kode/use case. Status ini tidak sama dengan telah diuji
 pada seluruh skenario produksi, seluruh format PDF atau seluruh provider eksternal.
@@ -10,14 +10,14 @@ pada seluruh skenario produksi, seluruh format PDF atau seluruh provider ekstern
 | Area | Implementasi | Bukti/acuan |
 |---|---|---|
 | Runtime | Java 25, Spring Boot, PostgreSQL, Docker API/worker | Dockerfile, compose.yaml |
-| Migrasi | Flyway V1–V14, 50 tabel dan view pool; FK scope sumber/sheet/master serta snapshot immutable | Migration dan metadata dictionary |
+| Migrasi | Flyway V1–V48, 79 tabel dan view pool; FK scope sumber/sheet/master serta snapshot immutable | Migration dan metadata dictionary |
 | Identity password | Register/login, BCrypt, session, logout, profil | IdentityController dan service/repository |
 | Google SSO | OIDC provider, email verified, provisioning/linking | PastiSiapOidcUserService, OAuthAccountProvisioningService |
 | Tipe dan role | SISWA default, CUSTOMER/QUESTION_STAFF/PLATFORM_ADMIN | V4, user_role dan method security |
 | CSRF/error/log | Token session, error envelope, request ID dan stack trace server | shared/security dan shared/web |
 | Profil siswa | Sekolah/kelas, target institusi/program, skor target | StudentProfileService |
 | Katalog | List/detail, stok section, riwayat ringkas per paket | StudentLearningService, ExamService |
-| Tryout | Idempotent start, satu sesi aktif, kuota WIB 2/hari | Transaksi start dan DB constraint |
+| Tryout | Idempotent start, satu sesi aktif, kuota WIB per keanggotaan (awal: FREE 2, PREMIUM 5 per hari) | Transaksi start dan DB constraint |
 | Practice | Topik, 1–50 soal, blueprint internal, tanpa kuota tryout | practiceBlueprint dan startPractice |
 | Snapshot | Versi soal dan urutan opsi dibekukan per attempt | attempt_item, immutable published versions |
 | Jawaban | Ownership, validasi opsi, optimistic revision | saveAnswer dan trigger |
@@ -43,8 +43,8 @@ pada seluruh skenario produksi, seluruh format PDF atau seluruh provider ekstern
 
 | Area | Yang sudah ada | Yang belum tersedia |
 |---|---|---|
-| Subscription | Paket aktif dan ringkasan membership dari snapshot order/grant; read API legacy | Checkout, webhook payment, eksekusi refund dan entitlement provisioning |
-| Leaderboard | Cohort read, preview server 3 + ownRank, full pagination/filter premium dan consent | Pembentukan cohort/form, enrollment, ranking job dan policy tie-break produk |
+| Subscription | Paket, voucher, checkout dan webhook Midtrans, serta pemberian akses setelah pembayaran | Eksekusi refund lewat provider |
+| Leaderboard | Event dan tantangan mingguan, pendaftaran, perhitungan peringkat, pemeriksaan integritas, preview 3 besar dan filter premium | Penjadwalan otomatis buka, tutup, dan pengumuman event |
 | Admin | 42 endpoint akun/produk/operasi termasuk metadata sumber soal | Integrasi FE, MFA/invitation email, provider rekonsiliasi/refund dan regrade/cohort |
 | Petugas | Upload, kandidat, master, pencarian, versi dan retry | Integrasi FE endpoint baru, retry per halaman dan lampiran kunci terpisah |
 | Refund | Kasus idempoten PENDING_PROVIDER dan guard nominal/order | Eksekusi provider, signature/callback dan transisi sukses terverifikasi |

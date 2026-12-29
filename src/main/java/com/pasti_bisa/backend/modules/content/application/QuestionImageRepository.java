@@ -6,5 +6,5 @@ public interface QuestionImageRepository {
     void bind(UUID version,List<QuestionImage> images);
     List<QuestionImage> images(UUID version);
     ImageFile file(UUID id);
-    record ImageFile(String path,String mime){}
+    record ImageFile(StorageProvider provider,String path,String mime){}
 }

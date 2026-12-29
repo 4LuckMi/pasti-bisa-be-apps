@@ -13,7 +13,7 @@ final class WorkbookImageReader {
         var rows=new HashMap<Integer,RowImages>();var drawing=sheet.getDrawingPatriarch();if(drawing==null)return rows;
         var imageCache=new HashMap<String,ParsedImage>();
         int total=0;
-        for(var shape:drawing.getShapes()){
+        for(var shape:drawing.getShapes())try{
             if(!(shape instanceof XSSFPicture picture))throw new BusinessException(400,"UNSUPPORTED_DRAWING","Only PNG/JPEG pictures anchored to question cells are supported");
             var anchor=picture.getClientAnchor();if(anchor==null||anchor.getRow1()<1||anchor.getRow1()>2000)throw new BusinessException(400,"IMAGE_ANCHOR_INVALID","Place images in a question row, below the header");
             String column=columns.entrySet().stream().filter(e->e.getValue()==anchor.getCol1()).map(Map.Entry::getKey).findFirst().orElse("");
@@ -29,7 +29,14 @@ final class WorkbookImageReader {
             var file=imageCache.get(hash);
             if(file==null){file=new ParsedImage(UUID.randomUUID(),bytes,mime);imageCache.put(hash,file);row.files().add(file);}
             row.references().add(new QuestionImage(file.id(),target,option,row.references().size()));
-        }return rows;
+        }catch(BusinessException e){throw new BusinessException(e.status(),e.code(),e.getMessage(),Map.of(),Map.of("cell",cell(shape)));}
+        return rows;
+    }
+    private static String cell(XSSFShape shape) {
+        if (!(shape.getAnchor() instanceof XSSFClientAnchor anchor)) {
+            return "";
+        }
+        return new org.apache.poi.ss.util.CellReference(anchor.getRow1(), anchor.getCol1()).formatAsString(false);
     }
     private static String validate(byte[] bytes){
         if(bytes.length>4*1024*1024)throw new BusinessException(400,"IMAGE_LIMIT","Image exceeds 4 MiB");

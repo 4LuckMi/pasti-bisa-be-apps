@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 import com.pasti_bisa.backend.modules.exam.application.AttemptQuestionRepository;
@@ -16,12 +17,30 @@ import com.pasti_bisa.backend.modules.exam.application.StudentLearningService;
 import com.pasti_bisa.backend.modules.exam.application.dto.AttemptQuestionDtos.*;
 import com.pasti_bisa.backend.modules.exam.application.dto.StudentLearningDtos.*;
 import com.pasti_bisa.backend.modules.identity.application.dto.AuthResponse;
+import com.pasti_bisa.backend.modules.identity.application.dto.RegisterRequest;
 import com.pasti_bisa.backend.modules.identity.application.dto.UserProfileResponse;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 
 class StudentDtoTests {
     private final JsonMapper json = JsonMapper.builder().build();
+
+    @Test
+    void registrationPasswordAcceptsSevenToSeventyTwoCharacters() {
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            for (int length : List.of(7, 72))
+                assertThat(validator.validate(registration("x".repeat(length)))).isEmpty();
+            for (int length : List.of(6, 73))
+                assertThat(validator.validate(registration("x".repeat(length))))
+                        .singleElement()
+                        .satisfies(violation -> assertThat(violation.getPropertyPath()).hasToString("password"));
+        }
+    }
+
+    private static RegisterRequest registration(String password) {
+        return new RegisterRequest("siswa@example.com", "Nama Siswa", password);
+    }
 
     @Test
     void explicitDtosPreservePublicFieldNamesAndNullFields() {

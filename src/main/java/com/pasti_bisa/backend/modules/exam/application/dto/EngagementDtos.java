@@ -21,6 +21,12 @@ public final class EngagementDtos {
         public int resolvedDailyTargetMinutes(){return dailyTargetMinutes==null?20:dailyTargetMinutes;}
     }
     public record SnapshotResponse(UUID id,UUID cohortId,java.time.LocalDate comparisonPeriod,Instant comparisonAt,int entries) {}
+    /** {@code created} is false when today's snapshot already existed. */
+    public record SnapshotResult(boolean created, SnapshotResponse snapshot) {}
+    /** {@code applied} is false when the idempotency key was already used. */
+    public record PointsAdjustmentResult(boolean applied, int previousBalance, PointsAccount account) {}
+    /** Audit state of a points balance, without the user's ledger entries. */
+    public record PointsBalanceState(int balance) {}
     public record PointsAdjustmentRequest(@NotNull UUID userId,@Min(-1000000) @Max(1000000) int delta,
             @NotBlank @Size(max=500) String reason) {}
 }

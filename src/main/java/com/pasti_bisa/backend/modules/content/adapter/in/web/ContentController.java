@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 import jakarta.validation.Valid;
-import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -20,9 +20,16 @@ import com.pasti_bisa.backend.shared.web.BusinessException;
 public class ContentController {
     private final ContentImportService content;
     private final com.pasti_bisa.backend.modules.content.application.StaffRevisionService revisions;
+    private final com.pasti_bisa.backend.modules.content.application.ImportFileStorage storage;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ContentController(ContentImportService content,com.pasti_bisa.backend.modules.content.application.StaffRevisionService revisions,
+            com.pasti_bisa.backend.modules.content.application.ImportFileStorage storage) {
+        this.content = content;this.revisions=revisions;this.storage=storage;
+    }
 
     public ContentController(ContentImportService content,com.pasti_bisa.backend.modules.content.application.StaffRevisionService revisions) {
-        this.content = content;this.revisions=revisions;
+        this(content,revisions,null);
     }
 
     private int limit(int limit) {
@@ -81,11 +88,11 @@ public class ContentController {
     }
 
     @GetMapping("/imports/{id}/source")
-    public ResponseEntity<FileSystemResource> source(@PathVariable UUID id) throws IOException {
-        var path=content.source(id);boolean macro=path.toString().endsWith(".xlsm"),workbook=macro||path.toString().endsWith(".xlsx");
+    public ResponseEntity<InputStreamResource> source(@PathVariable UUID id) throws IOException {
+        var file=content.source(id);boolean macro=file.path().endsWith(".xlsm"),workbook=macro||file.path().endsWith(".xlsx");
         return ResponseEntity.ok().contentType(workbook?MediaType.parseMediaType(macro?WorkbookImportController.XLSM:WorkbookImportController.XLSX):MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=source"+(macro?".xlsm":workbook?".xlsx":".pdf"))
-                .body(new FileSystemResource(path));
+                .body(new InputStreamResource(storage.open(file)));
     }
 
     @PostMapping("/questions")

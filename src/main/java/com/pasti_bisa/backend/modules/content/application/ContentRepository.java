@@ -28,6 +28,5 @@ public interface ContentRepository {
     QuestionResponse newVersion(UUID actor,UUID questionId,QuestionContent content);
     QuestionResponse publish(UUID actor,UUID questionId);
     void archive(UUID actor,UUID questionId);
-    String sourcePath(UUID batchId);
     void auditContent(UUID actor,String action,UUID id);
 }

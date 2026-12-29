@@ -206,6 +206,10 @@
           "questionCount": 3
         }
       ]
+    },
+    "integrity": {
+      "violationCount": 0,
+      "maximumViolations": 3
     }
   },
   "OptionResponse": {
@@ -252,7 +256,8 @@
     },
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "selectedOptionIds": []
+    "selectedOptionIds": [],
+    "response": null
   },
   "AnswerRequest": {
     "selectedOptionId": "00000000-0000-4000-8000-000000000012",
@@ -267,7 +272,8 @@
     "receivedAt": "2026-11-19T07:01:00Z",
     "selectedOptionIds": [
       "00000000-0000-4000-8000-000000000012"
-    ]
+    ],
+    "response": null
   },
   "FinalizeRequest": {
     "abandon": false
@@ -350,7 +356,8 @@
     "explanation": "Dua ditambah tiga sama dengan lima.",
     "shuffleAllowed": false,
     "images": [],
-    "answerType": "SINGLE_CHOICE"
+    "answerType": "SINGLE_CHOICE",
+    "answerPayload": null
   },
   "ImportMetadata": {
     "subtestId": "00000000-0000-4000-8000-000000000004",
@@ -399,7 +406,8 @@
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     },
     "draftContent": null,
     "validationErrors": [],
@@ -429,7 +437,8 @@
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     },
     "usageScope": "TRYOUT"
   },
@@ -463,7 +472,8 @@
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     }
   },
   "ApiError": {
@@ -598,7 +608,10 @@
     "ready": true,
     "attemptCount": 2,
     "latestScore": 80,
-    "latestCompletedAt": "2026-11-21T07:00:00Z"
+    "latestCompletedAt": "2026-11-21T07:00:00Z",
+    "packageNumber": 1,
+    "editionYear": 2027,
+    "description": "Paket latihan UTBK edisi 2027"
   },
   "TopicCard": {
     "id": "00000000-0000-4000-8000-000000000005",
@@ -622,7 +635,15 @@
     "periodStart": "2026-11-01T00:00:00Z",
     "periodEnd": "2026-12-01T00:00:00Z",
     "attemptPolicy": "BEST",
-    "ended": false
+    "ended": false,
+    "cohortType": "WEEKLY_PERFORMANCE",
+    "code": "UTBK_2026_11",
+    "eventStatus": "OPEN",
+    "registrationStart": null,
+    "registrationEnd": null,
+    "attemptStart": null,
+    "attemptEnd": null,
+    "publicationAt": null
   },
   "RankingEntry": {
     "rank": 1,
@@ -631,7 +652,14 @@
     "targetKind": "CAMPUS",
     "targetInstitution": "Universitas Contoh",
     "targetProgram": "Informatika",
-    "currentUser": true
+    "currentUser": true,
+    "previousRank": 2,
+    "rankDelta": 1,
+    "previousTotalScore": 75,
+    "scoreDelta": 5,
+    "comparisonAt": "2026-11-20T17:00:00Z",
+    "rankMovement": "UP",
+    "completedAttempts": 2
   },
   "Membership": {
     "tier": "PREMIUM",
@@ -649,7 +677,9 @@
       "fullLeaderboard": true
     },
     "leaderboardPreviewLimit": 3,
-    "dailyTryoutLimit": 2
+    "dailyTryoutLimit": 2,
+    "accessEndsAt": "2026-12-01T00:00:00Z",
+    "scheduledRenewals": []
   },
   "HistoryPage": {
     "items": [
@@ -771,7 +801,94 @@
         "fullLeaderboard": true
       },
       "leaderboardPreviewLimit": 3,
-      "dailyTryoutLimit": 2
+      "dailyTryoutLimit": 2,
+      "accessEndsAt": "2026-12-01T00:00:00Z",
+      "scheduledRenewals": []
+    },
+    "dailyGoal": {
+      "targetQuestions": 30,
+      "answeredQuestions": 12,
+      "completed": false
+    },
+    "weeklyGoal": {
+      "targetSessions": 7,
+      "completedSessions": 1,
+      "periodStart": "2026-12-28",
+      "periodEnd": "2027-01-03",
+      "percentage": 14,
+      "completed": false,
+      "rewardEligible": false,
+      "days": [
+        {
+          "date": "2026-12-28",
+          "day": "MONDAY",
+          "completedSessions": 1,
+          "studySeconds": 900,
+          "active": true
+        },
+        {
+          "date": "2026-12-29",
+          "day": "TUESDAY",
+          "completedSessions": 0,
+          "studySeconds": 0,
+          "active": false
+        },
+        {
+          "date": "2026-12-30",
+          "day": "WEDNESDAY",
+          "completedSessions": 0,
+          "studySeconds": 0,
+          "active": false
+        },
+        {
+          "date": "2026-12-31",
+          "day": "THURSDAY",
+          "completedSessions": 0,
+          "studySeconds": 0,
+          "active": false
+        },
+        {
+          "date": "2027-01-01",
+          "day": "FRIDAY",
+          "completedSessions": 0,
+          "studySeconds": 0,
+          "active": false
+        },
+        {
+          "date": "2027-01-02",
+          "day": "SATURDAY",
+          "completedSessions": 0,
+          "studySeconds": 0,
+          "active": false
+        },
+        {
+          "date": "2027-01-03",
+          "day": "SUNDAY",
+          "completedSessions": 0,
+          "studySeconds": 0,
+          "active": false
+        }
+      ]
+    },
+    "dailyStudyGoal": {
+      "date": "2026-12-28",
+      "targetMinutes": 20,
+      "completedSeconds": 900,
+      "completedMinutes": 15,
+      "percentage": 75,
+      "completed": false,
+      "rewardEligible": false
+    },
+    "points": {
+      "balance": 125,
+      "updatedAt": "2026-12-28T07:00:00Z"
+    },
+    "recommendation": {
+      "resourceType": "ATTEMPT",
+      "resourceId": "00000000-0000-4000-8000-000000000006",
+      "title": "Tryout UTBK Contoh",
+      "reasonCode": "RESUME_ATTEMPT",
+      "reasonLabel": "Lanjutkan sesi yang belum selesai"
     }
   },
   "Rankings": {
@@ -785,7 +902,15 @@
       "periodStart": "2026-11-01T00:00:00Z",
       "periodEnd": "2026-12-01T00:00:00Z",
       "attemptPolicy": "BEST",
-      "ended": false
+      "ended": false,
+      "cohortType": "WEEKLY_PERFORMANCE",
+      "code": "UTBK_2026_11",
+      "eventStatus": "OPEN",
+      "registrationStart": null,
+      "registrationEnd": null,
+      "attemptStart": null,
+      "attemptEnd": null,
+      "publicationAt": null
     },
     "accessTier": "FULL",
     "leaderboardOptIn": true,
@@ -801,7 +926,14 @@
         "targetKind": "CAMPUS",
         "targetInstitution": "Universitas Contoh",
         "targetProgram": "Informatika",
-        "currentUser": true
+        "currentUser": true,
+        "previousRank": 2,
+        "rankDelta": 1,
+        "previousTotalScore": 75,
+        "scoreDelta": 5,
+        "comparisonAt": "2026-11-20T17:00:00Z",
+        "rankMovement": "UP",
+        "completedAttempts": 2
       }
     ],
     "ownRank": {
@@ -811,8 +943,40 @@
       "targetKind": "CAMPUS",
       "targetInstitution": "Universitas Contoh",
       "targetProgram": "Informatika",
-      "currentUser": true
-    }
+      "currentUser": true,
+      "previousRank": 2,
+      "rankDelta": 1,
+      "previousTotalScore": 75,
+      "scoreDelta": 5,
+      "comparisonAt": "2026-11-20T17:00:00Z",
+      "rankMovement": "UP",
+      "completedAttempts": 2
+    },
+    "scope": {
+      "type": "GLOBAL",
+      "targetKind": null,
+      "targetInstitution": null,
+      "targetProgram": null,
+      "label": "Peringkat Global"
+    },
+    "statistics": {
+      "averageScore": 80,
+      "highestScore": 80,
+      "lowestScore": 80,
+      "completedAttempts": 2,
+      "rankedParticipants": 1
+    },
+    "rankingPolicy": {
+      "version": "CURRENT_RANK_V1",
+      "attemptPolicy": "BEST",
+      "scorePolicy": "COHORT_SCORE",
+      "tieBreakers": [
+        "TOTAL_SCORE_DESC"
+      ],
+      "integrityReviewRequired": false
+    },
+    "calculatedAt": "2026-11-21T07:00:00Z",
+    "publishedAt": null
   },
   "MutationReason": {
     "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
@@ -863,7 +1027,8 @@
     "subtestId": "00000000-0000-4000-8000-000000000004",
     "name": "Aritmetika",
     "active": true,
-    "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
+    "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh",
+    "code": "ARITMETIKA"
   },
   "PlanBenefits": {
     "fullLeaderboard": true
@@ -958,7 +1123,8 @@
   },
   "BlueprintStatusRequest": {
     "status": "ARCHIVED",
-    "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
+    "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh",
+    "expectedRevision": 0
   },
   "DraftRequest": {
     "expectedVersionId": "00000000-0000-4000-8000-000000000008",
@@ -982,7 +1148,8 @@
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     },
     "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
   },
@@ -1019,7 +1186,11 @@
     "code": "TRYOUT_UTBK_01",
     "title": "Tryout UTBK 01",
     "status": "ACTIVE",
-    "activeVersionId": "00000000-0000-4000-8000-000000000003"
+    "activeVersionId": "00000000-0000-4000-8000-000000000003",
+    "packageNumber": 1,
+    "editionYear": 2027,
+    "description": "Paket latihan UTBK edisi 2027",
+    "revision": 0
   },
   "BlueprintSection": {
     "id": "00000000-0000-4000-8000-000000000023",
@@ -1043,7 +1214,17 @@
         "count": 2
       }
     ],
-    "repeatPolicy": "UNSEEN_TODAY"
+    "repeatPolicy": "UNSEEN_TODAY",
+    "sources": [
+      {
+        "id": "00000000-0000-4000-8000-000000000100",
+        "code": "UTBK_2025_A",
+        "title": "Sumber UTBK 2025 paket A",
+        "sourceYear": 2025,
+        "status": "ACTIVE",
+        "usageScope": "BOTH"
+      }
+    ]
   },
   "PolicyResponse": {
     "id": "00000000-0000-4000-8000-000000000070",
@@ -1056,7 +1237,15 @@
       "wrongPoints": 0,
       "emptyPoints": 0
     },
-    "status": "ACTIVE"
+    "status": "ACTIVE",
+    "deletable": false,
+    "usage": {
+      "blueprintVersions": 1,
+      "assessmentVersions": 0,
+      "scoreRuns": 0,
+      "leaderboardCohorts": 0,
+      "total": 1
+    }
   },
   "DraftView": {
     "question": {
@@ -1089,7 +1278,8 @@
         "explanation": "Dua ditambah tiga sama dengan lima.",
         "shuffleAllowed": false,
         "images": [],
-        "answerType": "SINGLE_CHOICE"
+        "answerType": "SINGLE_CHOICE",
+        "answerPayload": null
       }
     },
     "revision": 0
@@ -1149,10 +1339,41 @@
             "count": 2
           }
         ],
-        "repeatPolicy": "UNSEEN_TODAY"
+        "repeatPolicy": "UNSEEN_TODAY",
+        "sources": [
+          {
+            "id": "00000000-0000-4000-8000-000000000100",
+            "code": "UTBK_2025_A",
+            "title": "Sumber UTBK 2025 paket A",
+            "sourceYear": 2025,
+            "status": "ACTIVE",
+            "usageScope": "BOTH"
+          }
+        ]
       }
     ],
-    "ready": true
+    "ready": true,
+    "scoringPolicy": {
+      "id": "00000000-0000-4000-8000-000000000070",
+      "code": "BINARY_100",
+      "version": 1,
+      "method": "BINARY",
+      "scale": 100,
+      "rules": {
+        "correctPoints": 1,
+        "wrongPoints": 0,
+        "emptyPoints": 0
+      },
+      "status": "ACTIVE",
+      "deletable": false,
+      "usage": {
+        "blueprintVersions": 1,
+        "assessmentVersions": 0,
+        "scoreRuns": 0,
+        "leaderboardCohorts": 0,
+        "total": 1
+      }
+    }
   },
   "QuestionSummary": {
     "id": "00000000-0000-4000-8000-000000000007",
@@ -1170,11 +1391,43 @@
     "stemPreview": "Berapa hasil satu tambah satu?",
     "batchId": null
   },
+  "JsonNode": {},
   "QuestionImage": {
     "fileId": "00000000-0000-4000-8000-000000000130",
     "target": "STEM",
     "optionCode": null,
     "position": 0
+  },
+  "VisitorEventRequest": {
+    "clientEventId": "00000000-0000-4000-8000-000000000164",
+    "visitorId": "visitor-contoh",
+    "source": "instagram",
+    "type": "ACCESS",
+    "path": "/paket",
+    "orderId": null,
+    "occurredAt": "2026-12-28T07:00:00Z"
+  },
+  "VisitorEventAccepted": {
+    "id": "00000000-0000-4000-8000-000000000165",
+    "replayed": false,
+    "occurredAt": "2026-12-28T07:00:00Z"
+  },
+  "IntegrityEventRequest": {
+    "eventId": "00000000-0000-4000-8000-000000000150",
+    "type": "TAB_HIDDEN",
+    "occurredAt": "2026-12-28T07:00:00Z"
+  },
+  "IntegrityEventResponse": {
+    "attemptId": "00000000-0000-4000-8000-000000000006",
+    "status": "IN_PROGRESS",
+    "terminalReason": null,
+    "violationCount": 1,
+    "maximumViolations": 3,
+    "autoFinalized": false
+  },
+  "IntegrityPolicy": {
+    "violationCount": 0,
+    "maximumViolations": 3
   },
   "SheetMapping": {
     "sheetName": "NUMERIK",
@@ -1186,6 +1439,10 @@
     "sourceYear": 2026,
     "sourceTitle": "UTBK 2026 Paket A",
     "usageScope": "PRACTICE"
+  },
+  "UploadUploader": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "displayName": "Tim Konten"
   },
   "WorkbookImport": {
     "id": "00000000-0000-4000-8000-000000000101",
@@ -1210,7 +1467,14 @@
         "invalidCount": 0
       }
     ],
-    "templateVersionId": "00000000-0000-4000-8000-000000000120"
+    "templateVersionId": "00000000-0000-4000-8000-000000000120",
+    "errorDetail": null,
+    "submittedReleaseId": null,
+    "originalName": "soal-utbk.xlsx",
+    "uploader": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "displayName": "Tim Konten"
+    }
   },
   "WorkbookSheet": {
     "id": "00000000-0000-4000-8000-000000000102",
@@ -1248,7 +1512,13 @@
       "deleteBlockedReason": null,
       "canRestore": false,
       "restoreBlockedReason": "NOT_IN_TRASH"
-    }
+    },
+    "invalidUnsavedCount": 44,
+    "validUnsavedCount": 104,
+    "draftCount": 2,
+    "publishedCount": 10,
+    "poolEligibleCount": 10,
+    "snapshotToken": "example-snapshot-token"
   },
   "UploadPermissions": {
     "canDelete": true,
@@ -1256,9 +1526,31 @@
     "canRestore": false,
     "restoreBlockedReason": "NOT_IN_TRASH"
   },
-  "UploadUploader": {
-    "id": "00000000-0000-4000-8000-000000000001",
-    "displayName": "Tim Konten"
+  "ReleaseSummary": {
+    "id": "00000000-0000-4000-8000-000000000130",
+    "questionSetId": "00000000-0000-4000-8000-000000000100",
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "sourceCode": "CPNS_2027_PAKET_A",
+    "sourceTitle": "CPNS Paket A",
+    "sourceYear": 2027,
+    "releaseNumber": 1,
+    "status": "SUBMITTED",
+    "usageScope": "BOTH",
+    "revision": 1,
+    "requestedCount": 110,
+    "itemCount": 110,
+    "excludedCount": 0,
+    "createdBy": "00000000-0000-4000-8000-000000000001",
+    "submittedBy": "00000000-0000-4000-8000-000000000001",
+    "approvedBy": null,
+    "rejectedBy": null,
+    "supersededBy": null,
+    "decisionReason": null,
+    "createdAt": "2026-12-28T07:00:00Z",
+    "submittedAt": "2026-12-28T07:00:00Z",
+    "approvedAt": null,
+    "rejectedAt": null,
+    "updatedAt": "2026-12-28T07:00:00Z"
   },
   "SaveWorkbookCandidates": {
     "candidateIds": [
@@ -1286,6 +1578,71 @@
     "usageScope": "TRYOUT",
     "affectedBlueprintCount": 1
   },
+  "PublishOptions": {
+    "expectedVersionId": "00000000-0000-4000-8000-000000000008",
+    "expectedRevision": 0,
+    "reason": "Isi dan kunci sudah diperiksa"
+  },
+  "PublishReviewedRequest": {
+    "expectedVersionId": "00000000-0000-4000-8000-000000000008",
+    "expectedRevision": 2,
+    "reason": "Isi, kunci dan pembahasan telah diperiksa"
+  },
+  "BulkPublishItem": {
+    "questionId": "00000000-0000-4000-8000-000000000007",
+    "expectedVersionId": "00000000-0000-4000-8000-000000000008",
+    "expectedRevision": 2
+  },
+  "BulkPublishRequest": {
+    "items": [
+      {
+        "questionId": "00000000-0000-4000-8000-000000000007",
+        "expectedVersionId": "00000000-0000-4000-8000-000000000008",
+        "expectedRevision": 2
+      }
+    ],
+    "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+  },
+  "BulkPublishResponse": {
+    "operationId": "00000000-0000-4000-8000-000000000153",
+    "replayed": false,
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "versionId": "00000000-0000-4000-8000-000000000008",
+        "code": "Q-00000000-0000-4000-8000-000000000007",
+        "version": 1,
+        "status": "PUBLISHED",
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "topicId": "00000000-0000-4000-8000-000000000005",
+        "sourceYear": 2026,
+        "sourceTitle": "Contoh PDF PastiSiap",
+        "sourcePage": 1,
+        "content": {
+          "stemText": "Berapa hasil 2 + 3?",
+          "options": [
+            {
+              "code": "A",
+              "text": "4",
+              "correct": false,
+              "weight": 0
+            },
+            {
+              "code": "B",
+              "text": "5",
+              "correct": true,
+              "weight": 1
+            }
+          ],
+          "explanation": "Dua ditambah tiga sama dengan lima.",
+          "shuffleAllowed": false,
+          "images": [],
+          "answerType": "SINGLE_CHOICE",
+          "answerPayload": null
+        }
+      }
+    ]
+  },
   "SourceRequest": {
     "examTypeId": "00000000-0000-4000-8000-000000000025",
     "code": "UTBK_2025_A",
@@ -1303,12 +1660,420 @@
     "status": "ACTIVE",
     "questionCount": 100,
     "publishedCount": 80,
-    "usageScope": "BOTH"
+    "usageScope": "BOTH",
+    "revision": 0,
+    "publishedToStudents": false,
+    "practiceQuestionCount": 40
+  },
+  "CreateReleaseRequest": {
+    "questionIds": [
+      "00000000-0000-4000-8000-000000000007"
+    ],
+    "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+  },
+  "ReleaseDecisionRequest": {
+    "expectedRevision": 1,
+    "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+  },
+  "ReleaseSelectionRequest": {
+    "questionIds": [
+      "00000000-0000-4000-8000-000000000007"
+    ]
+  },
+  "ReleaseBreakdown": {
+    "subtestId": "00000000-0000-4000-8000-000000000004",
+    "subtestName": "Penalaran Umum",
+    "questionCount": 1
+  },
+  "ReleasePreview": {
+    "questionSetId": "00000000-0000-4000-8000-000000000100",
+    "sourceCode": "CPNS_2027_PAKET_A",
+    "sourceTitle": "CPNS Paket A",
+    "usageScope": "BOTH",
+    "requestedCount": 1,
+    "eligibleCount": 1,
+    "excludedCount": 0,
+    "breakdown": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum",
+        "questionCount": 1
+      }
+    ]
   },
   "LinkSourceQuestion": {
     "questionId": "00000000-0000-4000-8000-000000000007",
     "sourceItemCode": "PU_Q001",
     "reason": "Review sumber dan unggahan soal contoh"
+  },
+  "AssessmentAdminRequest": {
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "title": "Asesmen awal SNBT",
+    "durationSeconds": 1800,
+    "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+    "questionVersionIds": [
+      "00000000-0000-4000-8000-000000000200",
+      "00000000-0000-4000-8000-000000000201",
+      "00000000-0000-4000-8000-000000000202",
+      "00000000-0000-4000-8000-000000000203",
+      "00000000-0000-4000-8000-000000000204",
+      "00000000-0000-4000-8000-000000000205",
+      "00000000-0000-4000-8000-000000000206",
+      "00000000-0000-4000-8000-000000000207",
+      "00000000-0000-4000-8000-000000000208",
+      "00000000-0000-4000-8000-000000000209",
+      "00000000-0000-4000-8000-000000000210",
+      "00000000-0000-4000-8000-000000000211"
+    ],
+    "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+  },
+  "AssessmentQuestion": {
+    "questionId": "00000000-0000-4000-8000-000000000220",
+    "questionVersionId": "00000000-0000-4000-8000-000000000200",
+    "position": 1,
+    "subtestId": "00000000-0000-4000-8000-000000000004",
+    "subtestName": "Penalaran Umum"
+  },
+  "AssessmentVersion": {
+    "id": "00000000-0000-4000-8000-000000000151",
+    "trackId": "00000000-0000-4000-8000-000000000152",
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "examTypeCode": "SNBT",
+    "version": 1,
+    "title": "Asesmen awal SNBT",
+    "durationSeconds": 1800,
+    "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+    "status": "ACTIVE",
+    "revision": 1,
+    "publishedAt": "2026-12-28T07:00:00Z",
+    "questions": [
+      {
+        "questionId": "00000000-0000-4000-8000-000000000220",
+        "questionVersionId": "00000000-0000-4000-8000-000000000200",
+        "position": 1,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000221",
+        "questionVersionId": "00000000-0000-4000-8000-000000000201",
+        "position": 2,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000222",
+        "questionVersionId": "00000000-0000-4000-8000-000000000202",
+        "position": 3,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000223",
+        "questionVersionId": "00000000-0000-4000-8000-000000000203",
+        "position": 4,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000224",
+        "questionVersionId": "00000000-0000-4000-8000-000000000204",
+        "position": 5,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000225",
+        "questionVersionId": "00000000-0000-4000-8000-000000000205",
+        "position": 6,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000226",
+        "questionVersionId": "00000000-0000-4000-8000-000000000206",
+        "position": 7,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000227",
+        "questionVersionId": "00000000-0000-4000-8000-000000000207",
+        "position": 8,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000228",
+        "questionVersionId": "00000000-0000-4000-8000-000000000208",
+        "position": 9,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000229",
+        "questionVersionId": "00000000-0000-4000-8000-000000000209",
+        "position": 10,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000230",
+        "questionVersionId": "00000000-0000-4000-8000-000000000210",
+        "position": 11,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      },
+      {
+        "questionId": "00000000-0000-4000-8000-000000000231",
+        "questionVersionId": "00000000-0000-4000-8000-000000000211",
+        "position": 12,
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum"
+      }
+    ]
+  },
+  "AssessmentPublishRequest": {
+    "expectedRevision": 0,
+    "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+  },
+  "GenerateFormSetRequest": {
+    "deliveryMode": "BALANCED_VARIANTS",
+    "variantCount": 2,
+    "generationSeed": "tantangan-2026-w53",
+    "reason": "Isi, kunci, dan komposisi sudah diperiksa"
+  },
+  "FormItem": {
+    "position": 1,
+    "sectionId": "00000000-0000-4000-8000-000000000023",
+    "questionId": "00000000-0000-4000-8000-000000000007",
+    "questionVersionId": "00000000-0000-4000-8000-000000000008",
+    "difficulty": "EASY",
+    "answerType": "SINGLE_CHOICE"
+  },
+  "FormSetResponse": {
+    "id": "00000000-0000-4000-8000-000000000155",
+    "blueprintId": "00000000-0000-4000-8000-000000000002",
+    "blueprintVersionId": "00000000-0000-4000-8000-000000000003",
+    "deliveryMode": "BALANCED_VARIANTS",
+    "variantCount": 2,
+    "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "generationSeed": "tantangan-2026-w53",
+    "status": "PUBLISHED",
+    "createdBy": "00000000-0000-4000-8000-000000000001",
+    "createdAt": "2026-12-28T07:00:00Z",
+    "publishedAt": "2026-12-28T07:00:00Z",
+    "forms": [
+      {
+        "id": "00000000-0000-4000-8000-000000000154",
+        "variantNumber": 1,
+        "label": "FS-00000000-V1",
+        "status": "PUBLISHED",
+        "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "items": [
+          {
+            "position": 1,
+            "sectionId": "00000000-0000-4000-8000-000000000023",
+            "questionId": "00000000-0000-4000-8000-000000000007",
+            "questionVersionId": "00000000-0000-4000-8000-000000000008",
+            "difficulty": "EASY",
+            "answerType": "SINGLE_CHOICE"
+          }
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000156",
+        "variantNumber": 2,
+        "label": "FS-00000000-V2",
+        "status": "PUBLISHED",
+        "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "items": [
+          {
+            "position": 1,
+            "sectionId": "00000000-0000-4000-8000-000000000023",
+            "questionId": "00000000-0000-4000-8000-000000000157",
+            "questionVersionId": "00000000-0000-4000-8000-000000000158",
+            "difficulty": "EASY",
+            "answerType": "SINGLE_CHOICE"
+          }
+        ]
+      }
+    ]
+  },
+  "GeneratedForm": {
+    "id": "00000000-0000-4000-8000-000000000154",
+    "variantNumber": 1,
+    "label": "FS-00000000-V1",
+    "status": "PUBLISHED",
+    "compositionSignature": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "items": [
+      {
+        "position": 1,
+        "sectionId": "00000000-0000-4000-8000-000000000023",
+        "questionId": "00000000-0000-4000-8000-000000000007",
+        "questionVersionId": "00000000-0000-4000-8000-000000000008",
+        "difficulty": "EASY",
+        "answerType": "SINGLE_CHOICE"
+      }
+    ]
+  },
+  "StartSourceRequest": {
+    "mode": "PRACTICE",
+    "subtestId": "00000000-0000-4000-8000-000000000004",
+    "questionCount": 10
+  },
+  "RedemptionRequest": {
+    "productCode": "TRYOUT_PLUS_1"
+  },
+  "RedemptionResponse": {
+    "ledgerId": "00000000-0000-4000-8000-000000000161",
+    "productCode": "TRYOUT_PLUS_1",
+    "pointsSpent": 100,
+    "balance": 25,
+    "quotaGrantId": "00000000-0000-4000-8000-000000000162",
+    "mode": "TRYOUT",
+    "grantedCount": 1,
+    "expiresAt": "2027-01-27T07:00:00Z"
+  },
+  "AccessGrant": {
+    "startsAt": "2026-12-28T07:00:00Z",
+    "endsAt": "2027-01-28T07:00:00Z"
+  },
+  "PaymentStatus": {
+    "id": "00000000-0000-4000-8000-000000000140",
+    "status": "PAID",
+    "provider": "MIDTRANS",
+    "providerReference": "00000000-0000-4000-8000-000000000140",
+    "amountMinor": 29000,
+    "currency": "IDR",
+    "updatedAt": "2026-12-28T07:00:00Z",
+    "accessGrant": {
+      "startsAt": "2026-12-28T07:00:00Z",
+      "endsAt": "2027-01-28T07:00:00Z"
+    }
+  },
+  "MidtransNotification": {
+    "order_id": "00000000-0000-4000-8000-000000000140",
+    "transaction_id": "example-transaction-001",
+    "transaction_status": "settlement",
+    "status_code": "200",
+    "gross_amount": "29000.00",
+    "signature_key": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "fraud_status": "accept"
+  },
+  "WebhookResponse": {
+    "accepted": true,
+    "verified": true,
+    "orderStatus": "PAID"
+  },
+  "Registration": {
+    "cohortId": "00000000-0000-4000-8000-000000000061",
+    "userId": "00000000-0000-4000-8000-000000000001",
+    "status": "REGISTERED",
+    "attemptId": null,
+    "registeredAt": "2027-01-02T00:00:00Z"
+  },
+  "EventAttempt": {
+    "attemptId": "00000000-0000-4000-8000-000000000006",
+    "status": "IN_PROGRESS",
+    "startedAt": "2027-01-05T02:00:00Z",
+    "deadlineAt": "2027-01-05T03:30:00Z",
+    "formId": "00000000-0000-4000-8000-000000000062"
+  },
+  "CheckoutRequest": {
+    "planId": "00000000-0000-4000-8000-000000000060",
+    "paymentMethod": "QRIS",
+    "voucherCode": "HEMAT10"
+  },
+  "BillPaymentPresentation": {
+    "type": "BILL_PAYMENT",
+    "billerCode": "00000",
+    "billKey": "000000000000",
+    "instructions": []
+  },
+  "CheckoutSession": {
+    "id": "00000000-0000-4000-8000-000000000140",
+    "status": "PENDING",
+    "planId": "00000000-0000-4000-8000-000000000060",
+    "planCode": "PREMIUM_MONTH_R1",
+    "paymentMethod": "QRIS",
+    "paymentFlow": "CORE_API",
+    "amountMinor": 29000,
+    "currency": "IDR",
+    "provider": "MIDTRANS",
+    "providerReference": "00000000-0000-4000-8000-000000000140",
+    "snapToken": null,
+    "redirectUrl": null,
+    "expiresAt": "2026-12-29T07:00:00Z",
+    "presentation": {
+      "type": "QR_CODE",
+      "imageUrl": "/api/v1/checkout-sessions/00000000-0000-4000-8000-000000000140/qr",
+      "downloadUrl": "/api/v1/checkout-sessions/00000000-0000-4000-8000-000000000140/qr?download=true",
+      "instructions": []
+    },
+    "createdAt": "2026-12-28T07:00:00Z",
+    "voucher": {
+      "code": "HEMAT10",
+      "originalAmountMinor": 39000,
+      "discountMinor": 10000
+    }
+  },
+  "EWalletPresentation": {
+    "type": "E_WALLET",
+    "wallet": "GOPAY",
+    "deeplinkUrl": "https://example.com/pay",
+    "fallbackUrl": null,
+    "instructions": []
+  },
+  "PaymentInstruction": {
+    "title": "Contoh judul",
+    "steps": [
+      "Contoh langkah"
+    ]
+  },
+  "PaymentPresentation": {},
+  "QrCodePresentation": {
+    "type": "QR_CODE",
+    "imageUrl": "/api/v1/checkout-sessions/00000000-0000-4000-8000-000000000140/qr",
+    "downloadUrl": "/api/v1/checkout-sessions/00000000-0000-4000-8000-000000000140/qr?download=true",
+    "instructions": []
+  },
+  "VirtualAccountPresentation": {
+    "type": "VIRTUAL_ACCOUNT",
+    "bank": "bca",
+    "accountNumber": "00000000000",
+    "instructions": []
+  },
+  "VoucherDiscount": {
+    "code": "HEMAT10",
+    "originalAmountMinor": 39000,
+    "discountMinor": 10000
+  },
+  "CreateVoucherRequest": {
+    "code": "HEMAT10",
+    "planId": "00000000-0000-4000-8000-000000000060",
+    "discountMinor": 10000,
+    "startsAt": "2026-12-28T07:00:00Z",
+    "endsAt": "2027-01-31T16:59:59Z",
+    "totalQuota": 100,
+    "perAccountLimit": 1,
+    "active": true,
+    "reason": "Promo akhir tahun yang sudah disetujui"
+  },
+  "VoucherResponse": {
+    "id": "00000000-0000-4000-8000-000000000141",
+    "code": "HEMAT10",
+    "planId": "00000000-0000-4000-8000-000000000060",
+    "discountMinor": 10000,
+    "startsAt": "2026-12-28T07:00:00Z",
+    "endsAt": "2027-01-31T16:59:59Z",
+    "totalQuota": 100,
+    "perAccountLimit": 1,
+    "active": true,
+    "archivedAt": null,
+    "reserved": 1,
+    "used": 4,
+    "available": 95
   },
   "TaxonomyItem": {
     "id": "00000000-0000-4000-8000-000000000090",
@@ -1340,6 +2105,13 @@
     "endsAt": "2026-11-20T07:00:00Z",
     "revokedAt": "2026-11-20T07:00:00Z"
   },
+  "PolicyUsage": {
+    "blueprintVersions": 1,
+    "assessmentVersions": 0,
+    "scoreRuns": 0,
+    "leaderboardCohorts": 0,
+    "total": 1
+  },
   "PlanResponse": {
     "id": "00000000-0000-4000-8000-000000000090",
     "code": "EXAMPLE",
@@ -1354,9 +2126,95 @@
     },
     "active": true
   },
+  "CreateEventRequest": {
+    "code": "EVENT_UTBK_2027_01",
+    "title": "Event UTBK Januari",
+    "formId": "00000000-0000-4000-8000-000000000062",
+    "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+    "registrationStart": "2027-01-01T00:00:00Z",
+    "registrationEnd": "2027-01-05T00:00:00Z",
+    "attemptStart": "2027-01-05T01:00:00Z",
+    "attemptEnd": "2027-01-07T00:00:00Z",
+    "publicationAt": "2027-01-08T00:00:00Z"
+  },
+  "RankingBuild": {
+    "cohortId": "00000000-0000-4000-8000-000000000061",
+    "status": "OPEN",
+    "participantCount": 0,
+    "rankedCount": 0,
+    "publicationAt": "2027-01-08T00:00:00Z"
+  },
+  "AdminDecision": {
+    "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+  },
+  "CreateWeeklyChallengeRequest": {
+    "code": "WEEKLY_2027_W01",
+    "title": "Tantangan minggu ke-1",
+    "formSetId": "00000000-0000-4000-8000-000000000155",
+    "registrationStart": "2027-01-01T00:00:00Z",
+    "registrationEnd": "2027-01-05T00:00:00Z",
+    "attemptStart": "2027-01-05T01:00:00Z",
+    "attemptEnd": "2027-01-07T00:00:00Z",
+    "publicationAt": "2027-01-08T00:00:00Z"
+  },
+  "PointsAdjustmentRequest": {
+    "userId": "00000000-0000-4000-8000-000000000001",
+    "delta": 25,
+    "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+  },
+  "PointsAccount": {
+    "balance": 125,
+    "updatedAt": "2026-12-28T07:00:00Z",
+    "recentEntries": [
+      {
+        "id": "00000000-0000-4000-8000-000000000160",
+        "eventType": "TRYOUT_COMPLETED",
+        "sourceId": "00000000-0000-4000-8000-000000000006",
+        "delta": 25,
+        "occurredAt": "2026-12-28T07:00:00Z"
+      }
+    ]
+  },
+  "PointsEntry": {
+    "id": "00000000-0000-4000-8000-000000000160",
+    "eventType": "TRYOUT_COMPLETED",
+    "sourceId": "00000000-0000-4000-8000-000000000006",
+    "delta": 25,
+    "occurredAt": "2026-12-28T07:00:00Z"
+  },
+  "SnapshotResponse": {
+    "id": "00000000-0000-4000-8000-000000000163",
+    "cohortId": "00000000-0000-4000-8000-000000000061",
+    "comparisonPeriod": "2026-12-28",
+    "comparisonAt": "2026-12-28T07:00:00Z",
+    "entries": 50
+  },
+  "GoalConfigurationRequest": {
+    "membershipTier": "FREE",
+    "dailyTargetQuestions": 20,
+    "dailyTargetMinutes": 20,
+    "weeklyTargetSessions": 5,
+    "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+  },
+  "GoalConfiguration": {
+    "membershipTier": "FREE",
+    "dailyTargetQuestions": 20,
+    "dailyTargetMinutes": 20,
+    "weeklyTargetSessions": 5,
+    "version": 2,
+    "active": true
+  },
   "DifficultyAllocation": {
     "difficulty": "EASY",
     "count": 1
+  },
+  "SourceMetadata": {
+    "id": "00000000-0000-4000-8000-000000000100",
+    "code": "UTBK_2025_A",
+    "title": "Sumber UTBK 2025 paket A",
+    "sourceYear": 2025,
+    "status": "ACTIVE",
+    "usageScope": "BOTH"
   },
   "BlueprintDetail": {
     "blueprint": {
@@ -1365,7 +2223,11 @@
       "code": "TRYOUT_UTBK_01",
       "title": "Tryout UTBK 01",
       "status": "ACTIVE",
-      "activeVersionId": "00000000-0000-4000-8000-000000000003"
+      "activeVersionId": "00000000-0000-4000-8000-000000000003",
+      "packageNumber": 1,
+      "editionYear": 2027,
+      "description": "Paket latihan UTBK edisi 2027",
+      "revision": 0
     },
     "versions": [
       {
@@ -1397,10 +2259,163 @@
                 "count": 2
               }
             ],
-            "repeatPolicy": "UNSEEN_TODAY"
+            "repeatPolicy": "UNSEEN_TODAY",
+            "sources": [
+              {
+                "id": "00000000-0000-4000-8000-000000000100",
+                "code": "UTBK_2025_A",
+                "title": "Sumber UTBK 2025 paket A",
+                "sourceYear": 2025,
+                "status": "ACTIVE",
+                "usageScope": "BOTH"
+              }
+            ]
           }
         ],
-        "ready": true
+        "ready": true,
+        "scoringPolicy": {
+          "id": "00000000-0000-4000-8000-000000000070",
+          "code": "BINARY_100",
+          "version": 1,
+          "method": "BINARY",
+          "scale": 100,
+          "rules": {
+            "correctPoints": 1,
+            "wrongPoints": 0,
+            "emptyPoints": 0
+          },
+          "status": "ACTIVE",
+          "deletable": false,
+          "usage": {
+            "blueprintVersions": 1,
+            "assessmentVersions": 0,
+            "scoreRuns": 0,
+            "leaderboardCohorts": 0,
+            "total": 1
+          }
+        }
+      }
+    ]
+  },
+  "PreviewRequest": {
+    "durationSeconds": 600,
+    "scoringPolicyId": "00000000-0000-4000-8000-000000000070",
+    "sections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "questionCount": 2,
+        "questionSetIds": [
+          "00000000-0000-4000-8000-000000000026"
+        ],
+        "difficultyQuotas": [],
+        "repeatPolicy": "RECYCLE_OLDEST",
+        "topicId": null,
+        "sourceYear": null
+      }
+    ]
+  },
+  "CompositionPreview": {
+    "blueprintId": "00000000-0000-4000-8000-000000000002",
+    "durationSeconds": 600,
+    "scoringPolicy": {
+      "id": "00000000-0000-4000-8000-000000000070",
+      "code": "BINARY_100",
+      "version": 1,
+      "method": "BINARY",
+      "scale": 100,
+      "rules": {
+        "correctPoints": 1,
+        "wrongPoints": 0,
+        "emptyPoints": 0
+      },
+      "status": "ACTIVE",
+      "deletable": false,
+      "usage": {
+        "blueprintVersions": 1,
+        "assessmentVersions": 0,
+        "scoreRuns": 0,
+        "leaderboardCohorts": 0,
+        "total": 1
+      }
+    },
+    "ready": true,
+    "validationIssues": [],
+    "sections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum",
+        "questionCount": 2,
+        "available": 30,
+        "shortage": 0,
+        "reasons": [],
+        "sources": [
+          {
+            "id": "00000000-0000-4000-8000-000000000026",
+            "code": "UTBK_2025_A",
+            "title": "Sumber UTBK 2025 Paket A",
+            "sourceYear": 2025,
+            "status": "ACTIVE",
+            "usageScope": "BOTH"
+          }
+        ],
+        "requestedDifficultyTotal": 2,
+        "difficultyQuotasValid": true,
+        "difficultyReadiness": [
+          {
+            "difficulty": "EASY",
+            "requested": 1,
+            "available": 12,
+            "shortage": 0
+          },
+          {
+            "difficulty": "MEDIUM",
+            "requested": 1,
+            "available": 10,
+            "shortage": 0
+          },
+          {
+            "difficulty": "HARD",
+            "requested": 0,
+            "available": 8,
+            "shortage": 0
+          }
+        ]
+      }
+    ]
+  },
+  "DifficultyReadiness": {
+    "difficulty": "Contoh",
+    "requested": 1,
+    "available": 1,
+    "shortage": 1
+  },
+  "SectionReadiness": {
+    "subtestId": "00000000-0000-4000-8000-000000000090",
+    "subtestName": "Penalaran Numerik",
+    "questionCount": 1,
+    "available": 1,
+    "shortage": 1,
+    "reasons": [
+      "Contoh"
+    ],
+    "sources": [
+      {
+        "id": "00000000-0000-4000-8000-000000000090",
+        "code": "EXAMPLE",
+        "title": "Tryout contoh",
+        "sourceYear": 2026,
+        "status": "ACTIVE",
+        "usageScope": "Contoh"
+      }
+    ],
+    "requestedDifficultyTotal": 1,
+    "difficultyQuotasValid": true,
+    "difficultyReadiness": [
+      {
+        "difficulty": "Contoh",
+        "requested": 1,
+        "available": 1,
+        "shortage": 1
       }
     ]
   },
@@ -1427,7 +2442,8 @@
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     }
   },
   "ExcelCandidate": {
@@ -1458,17 +2474,214 @@
       "explanation": "Dua ditambah tiga sama dengan lima.",
       "shuffleAllowed": false,
       "images": [],
-      "answerType": "SINGLE_CHOICE"
+      "answerType": "SINGLE_CHOICE",
+      "answerPayload": null
     },
     "draftContent": null,
     "validationErrors": [],
     "expectedVersionId": null,
     "resolvedQuestionId": null,
-    "resolvedVersionId": null
+    "resolvedVersionId": null,
+    "validationIssues": []
+  },
+  "ValidationIssue": {
+    "code": "EXPLANATION_KEY_MISMATCH",
+    "message": "Jawaban di pembahasan berbeda dengan kunci atau skor 5"
   },
   "SourceStatus": {
     "status": "ARCHIVED",
     "reason": "Review sumber dan unggahan soal contoh"
+  },
+  "UpdateVoucherRequest": {
+    "totalQuota": 150,
+    "active": false,
+    "reason": "Promo akhir tahun yang sudah disetujui"
+  },
+  "QuestionSourceStatusRequest": {
+    "status": "ARCHIVED",
+    "expectedRevision": 3,
+    "reason": "Menghentikan sumber selama peninjauan materi"
+  },
+  "QuestionSourceAvailability": {
+    "source": {
+      "id": "00000000-0000-4000-8000-000000000026",
+      "status": "ACTIVE",
+      "revision": 3,
+      "usageScope": "BOTH",
+      "publishedCount": 120,
+      "publishedToStudents": true,
+      "practiceConfigured": true,
+      "practiceSections": [
+        {
+          "subtestId": "00000000-0000-4000-8000-000000000003",
+          "code": "TWK",
+          "name": "Tes Wawasan Kebangsaan",
+          "availableCount": 100,
+          "questionCount": 15
+        }
+      ]
+    },
+    "visibleInPracticeCatalog": true,
+    "referencingActiveTryoutCount": 1,
+    "warnings": [
+      "AFFECTS_PRACTICE_CATALOG",
+      "AFFECTS_ACTIVE_TRYOUTS"
+    ],
+    "calculatedAt": "2026-11-22T07:00:00Z"
+  },
+  "QuestionSourceAvailabilitySource": {
+    "id": "00000000-0000-4000-8000-000000000090",
+    "status": "ACTIVE",
+    "revision": 1,
+    "usageScope": "Contoh",
+    "publishedCount": 1,
+    "publishedToStudents": true,
+    "practiceConfigured": true,
+    "practiceSections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000090",
+        "code": "EXAMPLE",
+        "name": "Nama contoh",
+        "availableCount": 1,
+        "questionCount": 1
+      }
+    ]
+  },
+  "BlueprintMetadataRequest": {
+    "packageNumber": 1,
+    "editionYear": 2027,
+    "description": "Paket latihan UTBK edisi 2027",
+    "expectedRevision": 0,
+    "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+  },
+  "ScheduledRenewal": {
+    "startsAt": "2026-12-01T00:00:00Z",
+    "endsAt": "2027-01-01T00:00:00Z",
+    "plan": {
+      "id": "00000000-0000-4000-8000-000000000060",
+      "code": "PREMIUM_MONTH_R1",
+      "name": "Premium 1 bulan",
+      "months": 1,
+      "amountMinor": 39000,
+      "currency": "IDR"
+    }
+  },
+  "AssessmentResult": {
+    "score": 75,
+    "strengths": [
+      "Penalaran Umum"
+    ],
+    "improvements": [
+      "Penalaran Matematika"
+    ]
+  },
+  "AssessmentStatus": {
+    "trackId": "00000000-0000-4000-8000-000000000152",
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "status": "COMPLETED",
+    "attemptId": "00000000-0000-4000-8000-000000000006",
+    "completedAt": "2026-12-28T07:00:00Z",
+    "result": {
+      "score": 75,
+      "strengths": [
+        "Penalaran Umum"
+      ],
+      "improvements": [
+        "Penalaran Matematika"
+      ]
+    }
+  },
+  "DailyGoal": {
+    "targetQuestions": 30,
+    "answeredQuestions": 12,
+    "completed": false
+  },
+  "DailyStudyGoal": {
+    "date": "2026-12-28",
+    "targetMinutes": 20,
+    "completedSeconds": 900,
+    "completedMinutes": 15,
+    "percentage": 75,
+    "completed": false,
+    "rewardEligible": false
+  },
+  "PointsSummary": {
+    "balance": 125,
+    "updatedAt": "2026-12-28T07:00:00Z"
+  },
+  "Recommendation": {
+    "resourceType": "ATTEMPT",
+    "resourceId": "00000000-0000-4000-8000-000000000006",
+    "title": "Tryout UTBK Contoh",
+    "reasonCode": "RESUME_ATTEMPT",
+    "reasonLabel": "Lanjutkan sesi yang belum selesai"
+  },
+  "WeeklyDay": {
+    "date": "2026-12-28",
+    "day": "MONDAY",
+    "completedSessions": 1,
+    "studySeconds": 900,
+    "active": true
+  },
+  "WeeklyGoal": {
+    "targetSessions": 7,
+    "completedSessions": 1,
+    "periodStart": "2026-12-28",
+    "periodEnd": "2027-01-03",
+    "percentage": 14,
+    "completed": false,
+    "rewardEligible": false,
+    "days": [
+      {
+        "date": "2026-12-28",
+        "day": "MONDAY",
+        "completedSessions": 1,
+        "studySeconds": 900,
+        "active": true
+      },
+      {
+        "date": "2026-12-29",
+        "day": "TUESDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      },
+      {
+        "date": "2026-12-30",
+        "day": "WEDNESDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      },
+      {
+        "date": "2026-12-31",
+        "day": "THURSDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      },
+      {
+        "date": "2027-01-01",
+        "day": "FRIDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      },
+      {
+        "date": "2027-01-02",
+        "day": "SATURDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      },
+      {
+        "date": "2027-01-03",
+        "day": "SUNDAY",
+        "completedSessions": 0,
+        "studySeconds": 0,
+        "active": false
+      }
+    ]
   },
   "QuestionImageResponse": {
     "assetId": "00000000-0000-4000-8000-000000000131",
@@ -1516,7 +2729,8 @@
         "subtestId": "00000000-0000-4000-8000-000000000004",
         "subtestName": "Penalaran Numerik"
       }
-    ]
+    ],
+    "schemaVersion": 1
   },
   "PageResponseWorkbookImport": {
     "items": [
@@ -1543,7 +2757,14 @@
             "invalidCount": 0
           }
         ],
-        "templateVersionId": "00000000-0000-4000-8000-000000000120"
+        "templateVersionId": "00000000-0000-4000-8000-000000000120",
+        "errorDetail": null,
+        "submittedReleaseId": null,
+        "originalName": "soal-utbk.xlsx",
+        "uploader": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "displayName": "Tim Konten"
+        }
       }
     ],
     "total": 1,
@@ -1580,13 +2801,15 @@
           "explanation": "Dua ditambah tiga sama dengan lima.",
           "shuffleAllowed": false,
           "images": [],
-          "answerType": "SINGLE_CHOICE"
+          "answerType": "SINGLE_CHOICE",
+          "answerPayload": null
         },
         "draftContent": null,
         "validationErrors": [],
         "expectedVersionId": null,
         "resolvedQuestionId": null,
-        "resolvedVersionId": null
+        "resolvedVersionId": null,
+        "validationIssues": []
       }
     ],
     "total": 1,
@@ -1604,6 +2827,23 @@
     "invalidCount": 0,
     "savedCount": 0,
     "unsavedCount": 1
+  },
+  "CollectionSummary": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "originalName": "SNBT_TO9.xlsx",
+    "sourceTitle": "SNBT TO9",
+    "uploader": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "displayName": "Tim Konten"
+    },
+    "createdAt": "2026-11-22T01:00:00Z",
+    "revision": 3,
+    "snapshotToken": "upload:3:summary",
+    "invalidUnsavedCount": 4,
+    "validUnsavedCount": 12,
+    "draftCount": 8,
+    "publishedCount": 96,
+    "poolEligibleCount": 92
   },
   "PageResponseUploadHistoryItem": {
     "items": [
@@ -1630,7 +2870,13 @@
           "deleteBlockedReason": null,
           "canRestore": false,
           "restoreBlockedReason": "NOT_IN_TRASH"
-        }
+        },
+        "invalidUnsavedCount": 44,
+        "validUnsavedCount": 104,
+        "draftCount": 2,
+        "publishedCount": 10,
+        "poolEligibleCount": 10,
+        "snapshotToken": "example-snapshot-token"
       }
     ],
     "total": 1,
@@ -1648,12 +2894,75 @@
         "status": "ACTIVE",
         "questionCount": 100,
         "publishedCount": 80,
-        "usageScope": "BOTH"
+        "usageScope": "BOTH",
+        "revision": 0,
+        "publishedToStudents": false,
+        "practiceQuestionCount": 40
       }
     ],
     "total": 1,
     "offset": 0,
     "limit": 20
+  },
+  "PageResponseReleaseSummary": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000130",
+        "questionSetId": "00000000-0000-4000-8000-000000000100",
+        "examTypeId": "00000000-0000-4000-8000-000000000025",
+        "sourceCode": "CPNS_2027_PAKET_A",
+        "sourceTitle": "CPNS Paket A",
+        "sourceYear": 2027,
+        "releaseNumber": 1,
+        "status": "SUBMITTED",
+        "usageScope": "BOTH",
+        "revision": 1,
+        "requestedCount": 110,
+        "itemCount": 110,
+        "excludedCount": 0,
+        "createdBy": "00000000-0000-4000-8000-000000000001",
+        "submittedBy": "00000000-0000-4000-8000-000000000001",
+        "approvedBy": null,
+        "rejectedBy": null,
+        "supersededBy": null,
+        "decisionReason": null,
+        "createdAt": "2026-12-28T07:00:00Z",
+        "submittedAt": "2026-12-28T07:00:00Z",
+        "approvedAt": null,
+        "rejectedAt": null,
+        "updatedAt": "2026-12-28T07:00:00Z"
+      }
+    ],
+    "total": 1,
+    "offset": 0,
+    "limit": 20
+  },
+  "PageResponseReleaseItem": {
+    "items": [
+      {
+        "position": 1,
+        "questionId": "00000000-0000-4000-8000-000000000007",
+        "questionVersionId": "00000000-0000-4000-8000-000000000008",
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "topicId": null,
+        "sourceItemCode": "PU-001",
+        "difficulty": "EASY",
+        "answerType": "SINGLE_CHOICE"
+      }
+    ],
+    "total": 1,
+    "offset": 0,
+    "limit": 20
+  },
+  "ReleaseItem": {
+    "position": 1,
+    "questionId": "00000000-0000-4000-8000-000000000007",
+    "questionVersionId": "00000000-0000-4000-8000-000000000008",
+    "subtestId": "00000000-0000-4000-8000-000000000004",
+    "topicId": null,
+    "sourceItemCode": "PU-001",
+    "difficulty": "EASY",
+    "answerType": "SINGLE_CHOICE"
   },
   "PageResponseSourceItem": {
     "items": [
@@ -1731,6 +3040,37 @@
     "subtestName": "Penalaran Numerik",
     "required": 1,
     "publishedAvailable": 1
+  },
+  "AssessmentQuestionCandidate": {
+    "questionId": "00000000-0000-4000-8000-000000000220",
+    "questionVersionId": "00000000-0000-4000-8000-000000000200",
+    "code": "Q-EXAMPLE",
+    "stemText": "Berapa hasil 2 + 3?",
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "examType": "SNBT",
+    "subtestId": "00000000-0000-4000-8000-000000000004",
+    "subtest": "Penalaran Umum",
+    "difficulty": "EASY",
+    "sourceYear": 2026
+  },
+  "PageResponseAssessmentQuestionCandidate": {
+    "items": [
+      {
+        "questionId": "00000000-0000-4000-8000-000000000220",
+        "questionVersionId": "00000000-0000-4000-8000-000000000200",
+        "code": "Q-EXAMPLE",
+        "stemText": "Berapa hasil 2 + 3?",
+        "examTypeId": "00000000-0000-4000-8000-000000000025",
+        "examType": "SNBT",
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtest": "Penalaran Umum",
+        "difficulty": "EASY",
+        "sourceYear": 2026
+      }
+    ],
+    "total": 1,
+    "offset": 0,
+    "limit": 20
   },
   "ImportSummary": {
     "batch": {
@@ -1839,6 +3179,13 @@
     "offset": 0,
     "limit": 20
   },
+  "QuotaProduct": {
+    "code": "TRYOUT_PLUS_1",
+    "mode": "TRYOUT",
+    "quotaAmount": 1,
+    "pointsCost": 100,
+    "validityDays": 30
+  },
   "PageResponsePlan": {
     "items": [
       {
@@ -1859,6 +3206,25 @@
     "offset": 0,
     "limit": 20
   },
+  "PaymentMethodItem": {
+    "code": "QRIS",
+    "displayName": "QRIS",
+    "category": "QR_CODE",
+    "enabled": true,
+    "paymentFlow": "CORE_API"
+  },
+  "PaymentMethodsResponse": {
+    "selectionEnabled": true,
+    "items": [
+      {
+        "code": "QRIS",
+        "displayName": "QRIS",
+        "category": "QR_CODE",
+        "enabled": true,
+        "paymentFlow": "CORE_API"
+      }
+    ]
+  },
   "PageResponseCohort": {
     "items": [
       {
@@ -1871,12 +3237,43 @@
         "periodStart": "2026-11-01T00:00:00Z",
         "periodEnd": "2026-12-01T00:00:00Z",
         "attemptPolicy": "BEST",
-        "ended": false
+        "ended": false,
+        "cohortType": "WEEKLY_PERFORMANCE",
+        "code": "UTBK_2026_11",
+        "eventStatus": "OPEN",
+        "registrationStart": null,
+        "registrationEnd": null,
+        "attemptStart": null,
+        "attemptEnd": null,
+        "publicationAt": null
       }
     ],
     "total": 1,
     "offset": 0,
     "limit": 20
+  },
+  "RankingPolicy": {
+    "version": "CURRENT_RANK_V1",
+    "attemptPolicy": "BEST",
+    "scorePolicy": "COHORT_SCORE",
+    "tieBreakers": [
+      "TOTAL_SCORE_DESC"
+    ],
+    "integrityReviewRequired": false
+  },
+  "RankingScope": {
+    "type": "GLOBAL",
+    "targetKind": null,
+    "targetInstitution": null,
+    "targetProgram": null,
+    "label": "Peringkat Global"
+  },
+  "RankingStatistics": {
+    "averageScore": 80,
+    "highestScore": 80,
+    "lowestScore": 80,
+    "completedAttempts": 2,
+    "rankedParticipants": 1
   },
   "PageResponseTryoutCard": {
     "items": [
@@ -1893,12 +3290,71 @@
         "ready": true,
         "attemptCount": 2,
         "latestScore": 80,
-        "latestCompletedAt": "2026-11-21T07:00:00Z"
+        "latestCompletedAt": "2026-11-21T07:00:00Z",
+        "packageNumber": 1,
+        "editionYear": 2027,
+        "description": "Paket latihan UTBK edisi 2027"
       }
     ],
     "total": 1,
     "offset": 0,
     "limit": 20
+  },
+  "PageResponseSourceCard": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000026",
+        "title": "Sumber UTBK 2025 Paket A",
+        "sourceYear": 2025,
+        "category": "UTBK",
+        "examTypeId": "00000000-0000-4000-8000-000000000025",
+        "examType": "SNBT",
+        "usageScope": "BOTH",
+        "questionCount": 120
+      }
+    ],
+    "total": 1,
+    "offset": 0,
+    "limit": 12
+  },
+  "SourceCard": {
+    "id": "00000000-0000-4000-8000-000000000026",
+    "title": "Sumber UTBK 2025 Paket A",
+    "sourceYear": 2025,
+    "category": "UTBK",
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "examType": "SNBT",
+    "usageScope": "BOTH",
+    "questionCount": 120
+  },
+  "SourceDetail": {
+    "source": {
+      "id": "00000000-0000-4000-8000-000000000026",
+      "title": "Sumber UTBK 2025 Paket A",
+      "sourceYear": 2025,
+      "category": "UTBK",
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "examType": "SNBT",
+      "usageScope": "BOTH",
+      "questionCount": 120
+    },
+    "mode": "PRACTICE",
+    "secondsPerQuestion": 120,
+    "maxPracticeQuestionCount": 50,
+    "sections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "code": "PU",
+        "name": "Penalaran Umum",
+        "questionCount": 30
+      }
+    ]
+  },
+  "SourceSection": {
+    "subtestId": "00000000-0000-4000-8000-000000000004",
+    "code": "PU",
+    "name": "Penalaran Umum",
+    "questionCount": 30
   },
   "PageResponseTopicCard": {
     "items": [
@@ -1918,6 +3374,109 @@
     "total": 1,
     "offset": 0,
     "limit": 20
+  },
+  "PageResponseVoucherResponse": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000141",
+        "code": "HEMAT10",
+        "planId": "00000000-0000-4000-8000-000000000060",
+        "discountMinor": 10000,
+        "startsAt": "2026-12-28T07:00:00Z",
+        "endsAt": "2027-01-31T16:59:59Z",
+        "totalQuota": 100,
+        "perAccountLimit": 1,
+        "active": true,
+        "archivedAt": null,
+        "reserved": 1,
+        "used": 4,
+        "available": 95
+      }
+    ],
+    "total": 1,
+    "offset": 0,
+    "limit": 20
+  },
+  "Money": {
+    "currency": "IDR",
+    "amountMinor": 156000,
+    "currencyExponent": 0
+  },
+  "VisitorSource": {
+    "source": "instagram",
+    "accessEvents": 120,
+    "uniqueVisitors": 80,
+    "registrations": 12,
+    "checkouts": 6,
+    "paidOrders": 4,
+    "examSessions": 20,
+    "uniqueExamParticipants": 10
+  },
+  "VisitorSummary": {
+    "generatedAt": "2026-12-28T07:00:00Z",
+    "from": "2026-12-01T00:00:00Z",
+    "to": "2027-01-01T00:00:00Z",
+    "timezone": "Asia/Jakarta",
+    "totals": {
+      "accessEvents": 120,
+      "uniqueVisitors": 80,
+      "registrations": 12,
+      "checkouts": 6,
+      "paidOrders": 4,
+      "examSessions": 20,
+      "uniqueExamParticipants": 10
+    },
+    "revenue": [
+      {
+        "currency": "IDR",
+        "amountMinor": 156000,
+        "currencyExponent": 0
+      }
+    ],
+    "sources": [
+      {
+        "source": "instagram",
+        "accessEvents": 120,
+        "uniqueVisitors": 80,
+        "registrations": 12,
+        "checkouts": 6,
+        "paidOrders": 4,
+        "examSessions": 20,
+        "uniqueExamParticipants": 10
+      }
+    ]
+  },
+  "VisitorTotals": {
+    "accessEvents": 120,
+    "uniqueVisitors": 80,
+    "registrations": 12,
+    "checkouts": 6,
+    "paidOrders": 4,
+    "examSessions": 20,
+    "uniqueExamParticipants": 10
+  },
+  "PageResponseVisitorEventItem": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000165",
+        "visitorId": "0123456789abcdef",
+        "occurredAt": "2026-12-28T07:00:00Z",
+        "source": "instagram",
+        "type": "ACCESS",
+        "path": "/paket"
+      }
+    ],
+    "total": 1,
+    "offset": 0,
+    "limit": 20
+  },
+  "VisitorEventItem": {
+    "id": "00000000-0000-4000-8000-000000000165",
+    "visitorId": "0123456789abcdef",
+    "occurredAt": "2026-12-28T07:00:00Z",
+    "source": "instagram",
+    "type": "ACCESS",
+    "path": "/paket"
   },
   "PageResponseAdminUserResponse": {
     "items": [
@@ -1997,6 +3556,121 @@
     "finalizedAt": "2026-11-20T07:00:00Z",
     "score": 1
   },
+  "ActiveSubscription": {
+    "status": "ACTIVE",
+    "planCode": "PREMIUM_MONTH_R1",
+    "planName": "Premium 1 bulan",
+    "startsAt": "2026-12-01T00:00:00Z",
+    "endsAt": "2027-01-01T00:00:00Z"
+  },
+  "LastActivity": {
+    "occurredAt": "2026-12-28T07:00:00Z",
+    "type": "ATTEMPT",
+    "title": "Tryout UTBK Contoh"
+  },
+  "LearningSummary": {
+    "totalAttempts": 10,
+    "completedAttempts": 8,
+    "averageScore": 75,
+    "attemptsLastSevenDays": 3
+  },
+  "OrderCurrencySummary": {
+    "currency": "IDR",
+    "totalMinor": 39000,
+    "totalOrders": 1,
+    "paidOrders": 1,
+    "pendingOrders": 0,
+    "currencyExponent": 0
+  },
+  "PageResponseUserAnalysisItem": {
+    "items": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "email": "siswa@example.com",
+        "displayName": "Nama Siswa",
+        "userType": "SISWA",
+        "status": "ACTIVE",
+        "roles": [
+          "CUSTOMER"
+        ],
+        "emailVerifiedAt": null,
+        "createdAt": "2026-12-01T00:00:00Z",
+        "updatedAt": "2026-12-28T07:00:00Z",
+        "activeSubscription": {
+          "status": "ACTIVE",
+          "planCode": "PREMIUM_MONTH_R1",
+          "planName": "Premium 1 bulan",
+          "startsAt": "2026-12-01T00:00:00Z",
+          "endsAt": "2027-01-01T00:00:00Z"
+        },
+        "learning": {
+          "totalAttempts": 10,
+          "completedAttempts": 8,
+          "averageScore": 75,
+          "attemptsLastSevenDays": 3
+        },
+        "lastActivity": {
+          "occurredAt": "2026-12-28T07:00:00Z",
+          "type": "ATTEMPT",
+          "title": "Tryout UTBK Contoh"
+        },
+        "orders": [
+          {
+            "currency": "IDR",
+            "totalMinor": 39000,
+            "totalOrders": 1,
+            "paidOrders": 1,
+            "pendingOrders": 0,
+            "currencyExponent": 0
+          }
+        ]
+      }
+    ],
+    "total": 1,
+    "offset": 0,
+    "limit": 20
+  },
+  "UserAnalysisItem": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "email": "siswa@example.com",
+    "displayName": "Nama Siswa",
+    "userType": "SISWA",
+    "status": "ACTIVE",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "emailVerifiedAt": null,
+    "createdAt": "2026-12-01T00:00:00Z",
+    "updatedAt": "2026-12-28T07:00:00Z",
+    "activeSubscription": {
+      "status": "ACTIVE",
+      "planCode": "PREMIUM_MONTH_R1",
+      "planName": "Premium 1 bulan",
+      "startsAt": "2026-12-01T00:00:00Z",
+      "endsAt": "2027-01-01T00:00:00Z"
+    },
+    "learning": {
+      "totalAttempts": 10,
+      "completedAttempts": 8,
+      "averageScore": 75,
+      "attemptsLastSevenDays": 3
+    },
+    "lastActivity": {
+      "occurredAt": "2026-12-28T07:00:00Z",
+      "type": "ATTEMPT",
+      "title": "Tryout UTBK Contoh"
+    },
+    "orders": [
+      {
+        "currency": "IDR",
+        "totalMinor": 39000,
+        "totalOrders": 1,
+        "paidOrders": 1,
+        "pendingOrders": 0,
+        "currencyExponent": 0
+      }
+    ]
+  },
   "TaxonomyTree": {
     "categories": [
       {
@@ -2071,7 +3745,15 @@
           "wrongPoints": 0,
           "emptyPoints": 0
         },
-        "status": "ACTIVE"
+        "status": "ACTIVE",
+        "deletable": false,
+        "usage": {
+          "blueprintVersions": 1,
+          "assessmentVersions": 0,
+          "scoreRuns": 0,
+          "leaderboardCohorts": 0,
+          "total": 1
+        }
       }
     ],
     "total": 1,
@@ -2240,12 +3922,67 @@
         "code": "TRYOUT_UTBK_01",
         "title": "Tryout UTBK 01",
         "status": "ACTIVE",
-        "activeVersionId": "00000000-0000-4000-8000-000000000003"
+        "activeVersionId": "00000000-0000-4000-8000-000000000003",
+        "packageNumber": 1,
+        "editionYear": 2027,
+        "description": "Paket latihan UTBK edisi 2027",
+        "revision": 0
       }
     ],
     "total": 1,
     "offset": 0,
     "limit": 20
+  },
+  "BlueprintVisibility": {
+    "blueprintId": "00000000-0000-4000-8000-000000000002",
+    "activeVersionId": "00000000-0000-4000-8000-000000000003",
+    "revision": 4,
+    "visibleInCatalog": true,
+    "globalPoolReady": true,
+    "personallyChecked": false,
+    "reasons": [],
+    "sections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "subtestName": "Penalaran Umum",
+        "questionCount": 2,
+        "available": 30,
+        "shortage": 0,
+        "reasons": [],
+        "sources": [
+          {
+            "id": "00000000-0000-4000-8000-000000000026",
+            "code": "UTBK_2025_A",
+            "title": "Sumber UTBK 2025 Paket A",
+            "sourceYear": 2025,
+            "status": "ACTIVE",
+            "usageScope": "BOTH"
+          }
+        ],
+        "requestedDifficultyTotal": 2,
+        "difficultyQuotasValid": true,
+        "difficultyReadiness": [
+          {
+            "difficulty": "EASY",
+            "requested": 1,
+            "available": 12,
+            "shortage": 0
+          },
+          {
+            "difficulty": "MEDIUM",
+            "requested": 1,
+            "available": 10,
+            "shortage": 0
+          },
+          {
+            "difficulty": "HARD",
+            "requested": 0,
+            "available": 8,
+            "shortage": 0
+          }
+        ]
+      }
+    ]
   },
   "AuditResponse": {
     "id": "00000000-0000-4000-8000-000000000090",
@@ -2259,7 +3996,6 @@
     "before": {},
     "after": {}
   },
-  "JsonNode": {},
   "PageResponseAuditResponse": {
     "items": [
       {
@@ -2278,5 +4014,88 @@
     "total": 1,
     "offset": 0,
     "limit": 20
+  },
+  "AmountDistribution": {
+    "currency": "IDR",
+    "amountMinor": 39000,
+    "currencyExponent": 0,
+    "paidOrders": 4
+  },
+  "AnalyticsFunnel": {
+    "registeredUsers": 12,
+    "ordersCreated": 6,
+    "ordersPaid": 4
+  },
+  "AnalyticsOverview": {
+    "generatedAt": "2026-12-28T07:00:00Z",
+    "from": "2026-12-01T00:00:00Z",
+    "to": "2027-01-01T00:00:00Z",
+    "timezone": "Asia/Jakarta",
+    "series": [
+      {
+        "period": "2026-12-28",
+        "registrations": 12,
+        "ordersCreated": 6,
+        "ordersPaid": 4,
+        "revenue": [
+          {
+            "currency": "IDR",
+            "amountMinor": 156000,
+            "currencyExponent": 0
+          }
+        ]
+      }
+    ],
+    "funnel": {
+      "registeredUsers": 12,
+      "ordersCreated": 6,
+      "ordersPaid": 4
+    },
+    "amountDistribution": [
+      {
+        "currency": "IDR",
+        "amountMinor": 39000,
+        "currencyExponent": 0,
+        "paidOrders": 4
+      }
+    ]
+  },
+  "AnalyticsPeriod": {
+    "period": "2026-12-28",
+    "registrations": 12,
+    "ordersCreated": 6,
+    "ordersPaid": 4,
+    "revenue": [
+      {
+        "currency": "IDR",
+        "amountMinor": 156000,
+        "currencyExponent": 0
+      }
+    ]
+  },
+  "PolicyDeleteRequest": {
+    "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+  },
+  "QuestionSourcePublicationRequest": {
+    "published": true,
+    "practiceSections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000003",
+        "questionCount": 15
+      }
+    ],
+    "expectedRevision": 3,
+    "reason": "Materi sudah diperiksa dan siap untuk siswa"
+  },
+  "PracticeSection": {
+    "subtestId": "00000000-0000-4000-8000-000000000003",
+    "code": "TWK",
+    "name": "Tes Wawasan Kebangsaan",
+    "availableCount": 100,
+    "questionCount": 15
+  },
+  "PracticeSectionRequest": {
+    "subtestId": "00000000-0000-4000-8000-000000000003",
+    "questionCount": 15
   }
 }

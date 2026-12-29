@@ -1,6 +1,5 @@
 package com.pasti_bisa.backend.modules.administration.adapter.out.persistence;
 
-import com.pasti_bisa.backend.shared.web.MutationReason;
 
 import com.pasti_bisa.backend.shared.web.PageResponse;
 
