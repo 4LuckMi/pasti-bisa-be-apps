@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "PastiSiap Backend - documented implementation",
-    "version": "2026-12-29",
-    "description": "Kontrak berdasarkan source dan runtime V48; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan."
+    "version": "2026-12-30",
+    "description": "Kontrak berdasarkan source dan runtime V55; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan."
   },
   "servers": [
     {
@@ -12,6 +12,246 @@
     }
   ],
   "paths": {
+    "/api/v1/users/current/trial-result": {
+      "get": {
+        "tags": [
+          "Skor coba 5 soal"
+        ],
+        "operationId": "get",
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialResult"
+                },
+                "example": {
+                  "category": "CPNS",
+                  "completedAt": "2026-12-30T08:15:00Z",
+                  "items": [
+                    {
+                      "topic": "TWK",
+                      "correct": true
+                    },
+                    {
+                      "topic": "TIU",
+                      "correct": false
+                    },
+                    {
+                      "topic": "TIU",
+                      "correct": true
+                    },
+                    {
+                      "topic": "TKP",
+                      "correct": false
+                    },
+                    {
+                      "topic": "TKP",
+                      "correct": true
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Baca skor coba 5 soal",
+        "description": "Mengembalikan skor yang tersimpan untuk akun ini.\n\nAkun tanpa skor mendapat 204 tanpa body.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role CUSTOMER",
+        "parameters": []
+      },
+      "put": {
+        "tags": [
+          "Skor coba 5 soal"
+        ],
+        "operationId": "save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialResult"
+              },
+              "example": {
+                "category": "CPNS",
+                "completedAt": "2026-12-30T08:15:00Z",
+                "items": [
+                  {
+                    "topic": "TWK",
+                    "correct": true
+                  },
+                  {
+                    "topic": "TIU",
+                    "correct": false
+                  },
+                  {
+                    "topic": "TIU",
+                    "correct": true
+                  },
+                  {
+                    "topic": "TKP",
+                    "correct": false
+                  },
+                  {
+                    "topic": "TKP",
+                    "correct": true
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialResult"
+                },
+                "example": {
+                  "category": "CPNS",
+                  "completedAt": "2026-12-30T08:15:00Z",
+                  "items": [
+                    {
+                      "topic": "TWK",
+                      "correct": true
+                    },
+                    {
+                      "topic": "TIU",
+                      "correct": false
+                    },
+                    {
+                      "topic": "TIU",
+                      "correct": true
+                    },
+                    {
+                      "topic": "TKP",
+                      "correct": false
+                    },
+                    {
+                      "topic": "TKP",
+                      "correct": true
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Simpan skor coba 5 soal",
+        "description": "Menyimpan skor yang dikerjakan sebelum mendaftar. Satu hasil per akun.\n\nHasil pertama yang dipakai. Jika sudah ada, respons berisi hasil yang tersimpan, bukan yang baru dikirim.\n\ncompletedAt harus dalam 7 hari terakhir. items tepat 5.\n\nSkor dihitung di browser, jadi tidak dipakai untuk poin, peringkat, riwayat, asesmen, atau kuota.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role CUSTOMER",
+        "parameters": [
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
+          }
+        ]
+      }
+    },
     "/api/v1/users/current/attempts/{id}/answers/{position}": {
       "put": {
         "tags": [
@@ -220,7 +460,8 @@
                       "shuffleAllowed": false,
                       "images": [],
                       "answerType": "SINGLE_CHOICE",
-                      "answerPayload": null
+                      "answerPayload": null,
+                      "passage": null
                     }
                   },
                   "revision": 0
@@ -340,7 +581,8 @@
                   "shuffleAllowed": false,
                   "images": [],
                   "answerType": "SINGLE_CHOICE",
-                  "answerPayload": null
+                  "answerPayload": null,
+                  "passage": null
                 },
                 "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
               }
@@ -388,7 +630,8 @@
                       "shuffleAllowed": false,
                       "images": [],
                       "answerType": "SINGLE_CHOICE",
-                      "answerPayload": null
+                      "answerPayload": null,
+                      "passage": null
                     }
                   },
                   "revision": 0
@@ -742,6 +985,132 @@
         },
         "summary": "Ganti role akun",
         "description": "Mengganti seluruh himpunan role. Registrasi publik tidak bisa memakai endpoint ini. Perubahan menaikkan auth_revision dan mencabut sesi lama; satu admin aktif wajib dipertahankan, termasuk permintaan bersamaan.\n\nMutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role PLATFORM_ADMIN"
+      }
+    },
+    "/api/v1/admin/practice-limits/{examTypeId}": {
+      "put": {
+        "tags": [
+          "Latihan per kategori"
+        ],
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "name": "examTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeLimitRequest"
+              },
+              "example": {
+                "maxQuestionCount": 40,
+                "reason": "Menyesuaikan panjang sesi latihan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeLimit"
+                },
+                "example": {
+                  "examTypeId": "00000000-0000-4000-8000-000000000025",
+                  "category": "UTBK",
+                  "examType": "SNBT",
+                  "maxQuestionCount": 40
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Ubah batas soal latihan",
+        "description": "Mengatur batas 10 sampai 50 soal untuk satu jenis ujian. Aksi dicatat di audit.\n\nBerlaku untuk latihan campuran yang baru dimulai. Latihan per topik dan per sumber soal tidak berubah.",
         "security": [
           {
             "SessionCookie": []
@@ -1846,7 +2215,7 @@
         "tags": [
           "Sumber soal dan Excel"
         ],
-        "operationId": "save",
+        "operationId": "save_1",
         "parameters": [
           {
             "name": "id",
@@ -1926,7 +2295,8 @@
                       "shuffleAllowed": false,
                       "images": [],
                       "answerType": "SINGLE_CHOICE",
-                      "answerPayload": null
+                      "answerPayload": null,
+                      "passage": null
                     }
                   }
                 ]
@@ -2590,7 +2960,8 @@
                       "shuffleAllowed": false,
                       "images": [],
                       "answerType": "SINGLE_CHOICE",
-                      "answerPayload": null
+                      "answerPayload": null,
+                      "passage": null
                     }
                   }
                 ]
@@ -2681,7 +3052,8 @@
                   "shuffleAllowed": false,
                   "images": [],
                   "answerType": "SINGLE_CHOICE",
-                  "answerPayload": null
+                  "answerPayload": null,
+                  "passage": null
                 },
                 "usageScope": "TRYOUT"
               }
@@ -2728,7 +3100,8 @@
                     "shuffleAllowed": false,
                     "images": [],
                     "answerType": "SINGLE_CHOICE",
-                    "answerPayload": null
+                    "answerPayload": null,
+                    "passage": null
                   }
                 }
               }
@@ -2954,7 +3327,8 @@
                 "shuffleAllowed": false,
                 "images": [],
                 "answerType": "SINGLE_CHOICE",
-                "answerPayload": null
+                "answerPayload": null,
+                "passage": null
               }
             }
           },
@@ -2999,7 +3373,8 @@
                     "shuffleAllowed": false,
                     "images": [],
                     "answerType": "SINGLE_CHOICE",
-                    "answerPayload": null
+                    "answerPayload": null,
+                    "passage": null
                   }
                 }
               }
@@ -3293,7 +3668,8 @@
                     "shuffleAllowed": false,
                     "images": [],
                     "answerType": "SINGLE_CHOICE",
-                    "answerPayload": null
+                    "answerPayload": null,
+                    "passage": null
                   }
                 }
               }
@@ -3457,7 +3833,8 @@
                     "shuffleAllowed": false,
                     "images": [],
                     "answerType": "SINGLE_CHOICE",
-                    "answerPayload": null
+                    "answerPayload": null,
+                    "passage": null
                   }
                 }
               }
@@ -3622,7 +3999,8 @@
                     "shuffleAllowed": false,
                     "images": [],
                     "answerType": "SINGLE_CHOICE",
-                    "answerPayload": null
+                    "answerPayload": null,
+                    "passage": null
                   }
                 }
               }
@@ -3887,7 +4265,8 @@
                         "shuffleAllowed": false,
                         "images": [],
                         "answerType": "SINGLE_CHOICE",
-                        "answerPayload": null
+                        "answerPayload": null,
+                        "passage": null
                       }
                     }
                   ]
@@ -6215,7 +6594,7 @@
         "tags": [
           "Petugas soal lanjutan"
         ],
-        "operationId": "save_1",
+        "operationId": "save_2",
         "parameters": [
           {
             "name": "id",
@@ -6295,7 +6674,8 @@
                       "shuffleAllowed": false,
                       "images": [],
                       "answerType": "SINGLE_CHOICE",
-                      "answerPayload": null
+                      "answerPayload": null,
+                      "passage": null
                     }
                   }
                 ]
@@ -6693,7 +7073,7 @@
         "tags": [
           "Bank soal dan impor"
         ],
-        "operationId": "save_2",
+        "operationId": "save_3",
         "parameters": [
           {
             "name": "id",
@@ -6762,7 +7142,8 @@
                     "shuffleAllowed": false,
                     "images": [],
                     "answerType": "SINGLE_CHOICE",
-                    "answerPayload": null
+                    "answerPayload": null,
+                    "passage": null
                   }
                 }
               }
@@ -7382,7 +7763,7 @@
           }
         },
         "summary": "Mulai practice",
-        "description": "Memulai latihan dalam satu topik, memakai blueprint internal dan pool yang sama.\n\nquestionCount wajib dikirim 1–50. Durasi saat ini questionCount × 120 detik; tidak mengambil quota tryout.\n\nSatu sesi aktif dibagi dengan tryout. tryoutId response tetap ID blueprint internal demi kompatibilitas; link kembali ke detail latihan menggunakan context.topicId.",
+        "description": "Memulai latihan campuran per kategori, atau latihan satu topik dengan cara lama.\n\nquestionCount wajib dikirim 1–50. Durasi saat ini questionCount × 120 detik; tidak mengambil quota tryout.\n\nSatu sesi aktif dibagi dengan tryout. tryoutId response tetap ID blueprint internal demi kompatibilitas; link kembali ke detail latihan menggunakan context.topicId.\n\nLatihan campuran: kirim category (UTBK, CPNS, KEDINASAN, SEKOLAH) tanpa topicId. subtestId wajib untuk SEKOLAH dan ditolak untuk kategori lain.\n\nSoal dibagi ke subtes menurut porsi pemetaan admin. questionCount di atas maxQuestionCount dari GET /practice/categories mendapat 409 POOL_NOT_READY.",
         "security": [
           {
             "SessionCookie": []
@@ -8533,6 +8914,8 @@
                   "status": "PENDING",
                   "planId": "00000000-0000-4000-8000-000000000060",
                   "planCode": "PREMIUM_MONTH_R1",
+                  "planName": "Premium 1 bulan",
+                  "planMonths": 1,
                   "paymentMethod": "QRIS",
                   "paymentFlow": "CORE_API",
                   "amountMinor": 29000,
@@ -9115,7 +9498,11 @@
                       "archivedAt": null,
                       "reserved": 1,
                       "used": 4,
-                      "available": 95
+                      "available": 95,
+                      "showToStudents": true,
+                      "showBanner": true,
+                      "showPopup": true,
+                      "repeatAfterDays": 3
                     }
                   ],
                   "total": 1,
@@ -9193,6 +9580,10 @@
                 "totalQuota": 100,
                 "perAccountLimit": 1,
                 "active": true,
+                "showToStudents": true,
+                "showBanner": true,
+                "showPopup": true,
+                "repeatAfterDays": 3,
                 "reason": "Promo akhir tahun yang sudah disetujui"
               }
             }
@@ -9220,7 +9611,11 @@
                   "archivedAt": null,
                   "reserved": 0,
                   "used": 0,
-                  "available": 100
+                  "available": 100,
+                  "showToStudents": true,
+                  "showBanner": true,
+                  "showPopup": true,
+                  "repeatAfterDays": 3
                 }
               }
             },
@@ -9295,7 +9690,7 @@
           }
         },
         "summary": "Buat voucher",
-        "description": "Membuat voucher potongan nominal untuk satu versi paket. Aksi dicatat di audit.\n\nKode disimpan huruf besar, 2-40 karakter: huruf, angka, tanda hubung, atau garis bawah.\n\nPotongan harus menyisakan nominal yang tetap dibayar.",
+        "description": "Membuat voucher potongan nominal untuk satu versi paket. Aksi dicatat di audit.\n\nKode disimpan huruf besar, 2-40 karakter: huruf, angka, tanda hubung, atau garis bawah.\n\nPotongan harus menyisakan nominal yang tetap dibayar.\n\nshowToStudents=true memerlukan showBanner atau showPopup.",
         "security": [
           {
             "SessionCookie": []
@@ -13898,7 +14293,7 @@
         "tags": [
           "Profil dan read API siswa"
         ],
-        "operationId": "get",
+        "operationId": "get_1",
         "responses": {
           "200": {
             "description": "Success DTO",
@@ -13966,7 +14361,7 @@
         "tags": [
           "Profil dan read API siswa"
         ],
-        "operationId": "update_1",
+        "operationId": "update_2",
         "requestBody": {
           "content": {
             "application/json": {
@@ -14060,7 +14455,7 @@
           }
         },
         "summary": "Update profil dan target",
-        "description": "Partial PATCH: field yang tidak dikirim dipertahankan. Explicit null menghapus field opsional. Perubahan diserialisasi dengan lock akun.\n\ndisplayName jika dikirim harus non-null dan minimal dua karakter setelah trim. targetCategory: UTBK→CAMPUS, CPNS→CIVIL_SERVICE, KEDINASAN→ACADEMY, SEKOLAH→SCHOOL.\n\nTarget terpilih memerlukan institusi. Sekolah/kelas wajib untuk target UTBK/SEKOLAH; opsional untuk CPNS/KEDINASAN. Ganti kategori harus menyertakan institusi baru. targetCategory:null menghapus target; targetScore dapat dihapus terpisah dengan null.\n\nleaderboardOptIn hanya lewat endpoint privacy; email, roles dan userType tidak bisa diedit lewat profil.",
+        "description": "Partial PATCH: field yang tidak dikirim dipertahankan. Explicit null menghapus field opsional. Perubahan diserialisasi dengan lock akun.\n\ndisplayName jika dikirim harus non-null dan minimal dua karakter setelah trim. targetCategory: UTBK→CAMPUS, CPNS→CIVIL_SERVICE, KEDINASAN→ACADEMY, SEKOLAH→SCHOOL.\n\nInstitusi, sekolah, dan kelas opsional untuk semua kategori, jadi target bisa disimpan dulu lalu dilengkapi. targetCategory:null menghapus target; targetScore dapat dihapus terpisah dengan null.\n\nleaderboardOptIn hanya lewat endpoint privacy; email, roles dan userType tidak bisa diedit lewat profil.",
         "security": [
           {
             "SessionCookie": []
@@ -14085,7 +14480,7 @@
         "tags": [
           "Pengalaman siswa terbaru"
         ],
-        "operationId": "get_1",
+        "operationId": "get_2",
         "responses": {
           "200": {
             "description": "Success DTO",
@@ -14164,7 +14559,7 @@
         "tags": [
           "Pengalaman siswa terbaru"
         ],
-        "operationId": "update_2",
+        "operationId": "update_3",
         "requestBody": {
           "content": {
             "application/json": {
@@ -14328,7 +14723,8 @@
                   "shuffleAllowed": false,
                   "images": [],
                   "answerType": "SINGLE_CHOICE",
-                  "answerPayload": null
+                  "answerPayload": null,
+                  "passage": null
                 }
               }
             }
@@ -14372,7 +14768,8 @@
                     "shuffleAllowed": false,
                     "images": [],
                     "answerType": "SINGLE_CHOICE",
-                    "answerPayload": null
+                    "answerPayload": null,
+                    "passage": null
                   },
                   "draftContent": null,
                   "validationErrors": [],
@@ -14678,7 +15075,8 @@
                 "shuffleAllowed": false,
                 "images": [],
                 "answerType": "SINGLE_CHOICE",
-                "answerPayload": null
+                "answerPayload": null,
+                "passage": null
               }
             }
           },
@@ -14782,7 +15180,7 @@
         "tags": [
           "Admin voucher"
         ],
-        "operationId": "get_2",
+        "operationId": "get_3",
         "parameters": [
           {
             "name": "id",
@@ -14815,7 +15213,11 @@
                   "archivedAt": null,
                   "reserved": 1,
                   "used": 4,
-                  "available": 95
+                  "available": 95,
+                  "showToStudents": true,
+                  "showBanner": true,
+                  "showPopup": true,
+                  "repeatAfterDays": 3
                 }
               }
             },
@@ -14969,7 +15371,7 @@
         "tags": [
           "Admin voucher"
         ],
-        "operationId": "update_3",
+        "operationId": "update_4",
         "parameters": [
           {
             "name": "id",
@@ -14999,6 +15401,7 @@
               "example": {
                 "totalQuota": 150,
                 "active": false,
+                "repeatAfterDays": null,
                 "reason": "Promo akhir tahun yang sudah disetujui"
               }
             }
@@ -15026,7 +15429,11 @@
                   "archivedAt": null,
                   "reserved": 1,
                   "used": 4,
-                  "available": 145
+                  "available": 145,
+                  "showToStudents": true,
+                  "showBanner": true,
+                  "showPopup": true,
+                  "repeatAfterDays": null
                 }
               }
             },
@@ -15111,7 +15518,7 @@
           }
         },
         "summary": "Ubah voucher",
-        "description": "Mengubah sebagian aturan voucher. Field yang tidak dikirim atau null tetap memakai nilai lama. Kode tidak bisa diubah.",
+        "description": "Mengubah sebagian aturan voucher. Field yang tidak dikirim atau null tetap memakai nilai lama. Kode tidak bisa diubah.\n\nrepeatAfterDays: kirim null untuk menampilkan popup sekali saja. Tidak mengirim field berarti nilai lama dipakai.\n\nshowToStudents=true memerlukan showBanner atau showPopup.",
         "security": [
           {
             "SessionCookie": []
@@ -15662,6 +16069,170 @@
         },
         "summary": "Ubah status sumber dengan revision check",
         "description": "Mengaktifkan atau mengarsipkan sumber secara atomik dengan optimistic revision dan audit alasan. Perubahan hanya memengaruhi sesi baru.\n\nReload availability setelah konflik revision sebelum mencoba kembali.\n\nAttempt yang sudah dibuat mempertahankan snapshot soal dan tetap dapat diselesaikan. Arsip menghentikan pemilihan baru dari katalog practice dan blueprint yang mereferensikan sumber.\n\nArsip juga mencabut publikasi ke siswa. Setelah diaktifkan kembali, sumber harus diterbitkan ulang lewat endpoint publication.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role PLATFORM_ADMIN"
+      }
+    },
+    "/api/v1/admin/question-sets/{id}/publication": {
+      "patch": {
+        "tags": [
+          "Kesiapan katalog admin"
+        ],
+        "operationId": "publication",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionSourcePublicationRequest"
+              },
+              "example": {
+                "published": true,
+                "practiceSections": [
+                  {
+                    "subtestId": "00000000-0000-4000-8000-000000000003",
+                    "questionCount": 15
+                  }
+                ],
+                "expectedRevision": 3,
+                "reason": "Materi sudah diperiksa dan siap untuk siswa"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSourceAvailability"
+                },
+                "example": {
+                  "source": {
+                    "id": "00000000-0000-4000-8000-000000000026",
+                    "status": "ACTIVE",
+                    "revision": 3,
+                    "usageScope": "BOTH",
+                    "publishedCount": 120,
+                    "publishedToStudents": true,
+                    "practiceConfigured": true,
+                    "practiceSections": [
+                      {
+                        "subtestId": "00000000-0000-4000-8000-000000000003",
+                        "code": "TWK",
+                        "name": "Tes Wawasan Kebangsaan",
+                        "availableCount": 100,
+                        "questionCount": 15
+                      }
+                    ]
+                  },
+                  "visibleInPracticeCatalog": true,
+                  "referencingActiveTryoutCount": 1,
+                  "warnings": [
+                    "AFFECTS_PRACTICE_CATALOG",
+                    "AFFECTS_ACTIVE_TRYOUTS"
+                  ],
+                  "calculatedAt": "2026-11-22T07:00:00Z"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "400": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Terbitkan atau tarik sumber dari siswa",
+        "description": "Menentukan apakah sumber tampil di katalog latihan dan pool latihan topik siswa. Menyetujui release tidak menerbitkan sumber; sumber baru selalu mulai sebagai belum terbit.\n\npracticeSections mengatur jumlah soal terbanyak per sesi latihan untuk tiap subtes, total 1–50. Angka 0 atau subtes yang tidak dikirim berarti tidak ikut.\n\npracticeSections boleh dikosongkan: pengaturan tersimpan dipakai lagi, atau dibagi rata maksimal 50 jika belum pernah diatur. Kirim lagi dengan published=true untuk mengubah jumlah pada sumber yang sudah terbit.\n\nGunakan source.revision dari availability sebagai expectedRevision. Perubahan dicatat di audit.\n\nTidak memengaruhi paket tryout: soal yang disetujui tetap bisa disusun admin menjadi paket, dan paket tampil setelah diterbitkan.\n\nRelease baru pada sumber yang sudah terbit langsung dipakai siswa setelah admin menyetujuinya.\n\nSesi yang sudah berjalan tetap bisa diselesaikan setelah sumber ditarik.",
         "security": [
           {
             "SessionCookie": []
@@ -16476,6 +17047,92 @@
         "parameters": []
       }
     },
+    "/api/v1/users/current/voucher-offers": {
+      "get": {
+        "tags": [
+          "Checkout dan pembayaran"
+        ],
+        "operationId": "offers",
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherOffersResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "code": "HEMAT10",
+                      "discountMinor": 10000,
+                      "endsAt": "2027-01-31T16:59:59Z",
+                      "showBanner": true,
+                      "showPopup": true,
+                      "repeatAfterDays": 3,
+                      "plan": {
+                        "id": "00000000-0000-4000-8000-000000000060",
+                        "name": "Premium 1 bulan",
+                        "months": 1,
+                        "amountMinor": 39000,
+                        "currency": "IDR"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Voucher yang ditampilkan ke siswa",
+        "description": "Voucher yang dipilih admin untuk ditampilkan dan masih bisa dipakai akun ini, dari potongan terbesar.\n\nitems kosong untuk akun Premium, atau jika kuota maupun batas per akun sudah habis.\n\nrepeatAfterDays=null berarti popup cukup tampil sekali.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role CUSTOMER",
+        "parameters": []
+      }
+    },
     "/api/v1/users/current/tryout-quota": {
       "get": {
         "tags": [
@@ -17040,6 +17697,20 @@
                     "improvements": [
                       "Penalaran Matematika"
                     ]
+                  },
+                  "availability": {
+                    "ready": true,
+                    "questionCount": 12,
+                    "durationSeconds": 900,
+                    "versionId": "00000000-0000-4000-8000-000000000151",
+                    "reasonCode": null,
+                    "sections": [
+                      {
+                        "subtestId": "00000000-0000-4000-8000-000000000004",
+                        "name": "Penalaran Umum",
+                        "questionCount": 12
+                      }
+                    ]
                   }
                 }
               }
@@ -17095,7 +17766,7 @@
           }
         },
         "summary": "Status asesmen per jenis ujian",
-        "description": "Membaca asesmen terbaru milik akun untuk satu jenis ujian.\n\nstatus: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.\n\nJenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404.",
+        "description": "Membaca asesmen terbaru milik akun untuk satu jenis ujian.\n\nstatus: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.\n\nJenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404.\n\navailability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.\n\nSoal dan availability.sections diurutkan per subtes.",
         "security": [
           {
             "SessionCookie": []
@@ -17131,6 +17802,20 @@
                     ],
                     "improvements": [
                       "Penalaran Matematika"
+                    ]
+                  },
+                  "availability": {
+                    "ready": true,
+                    "questionCount": 12,
+                    "durationSeconds": 900,
+                    "versionId": "00000000-0000-4000-8000-000000000151",
+                    "reasonCode": null,
+                    "sections": [
+                      {
+                        "subtestId": "00000000-0000-4000-8000-000000000004",
+                        "name": "Penalaran Umum",
+                        "questionCount": 12
+                      }
                     ]
                   }
                 }
@@ -17177,7 +17862,7 @@
           }
         },
         "summary": "Status asesmen terakhir",
-        "description": "Membaca asesmen terbaru milik akun dari semua jenis ujian.\n\nstatus: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.\n\nstrengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements.",
+        "description": "Membaca asesmen terbaru milik akun dari semua jenis ujian.\n\nstatus: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.\n\nstrengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements.\n\navailability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.\n\nSoal dan availability.sections diurutkan per subtes.",
         "security": [
           {
             "SessionCookie": []
@@ -17585,7 +18270,7 @@
         "tags": [
           "Lifecycle tryout dan practice"
         ],
-        "operationId": "get_3",
+        "operationId": "get_4",
         "parameters": [
           {
             "name": "id",
@@ -17785,7 +18470,8 @@
                       "00000000-0000-4000-8000-000000000012"
                     ],
                     "response": null,
-                    "images": []
+                    "images": [],
+                    "passage": null
                   }
                 ]
               }
@@ -18060,7 +18746,8 @@
                   "images": [],
                   "answerType": "SINGLE_CHOICE",
                   "selectedOptionIds": [],
-                  "response": null
+                  "response": null,
+                  "passage": null
                 }
               }
             },
@@ -18105,7 +18792,7 @@
           }
         },
         "summary": "Baca satu soal dalam sesi",
-        "description": "Membaca versi soal dan urutan opsi snapshot milik pengguna. images berisi assetId, target, optionCode, position dan URL privat; stem/option.content juga menyertakan assetIds untuk kompatibilitas. Gambar pembahasan tidak dikirim sebelum scoring selesai. answerType menentukan radio/checkbox. selectedOptionIds selalu daftar UUID opsi snapshot. Seluruh options.correct dan correct tetap null sebelum hasil siap.\n\nposition dimulai dari 1. selectedOptionId adalah UUID opsi, bukan huruf display.\n\nSebelum score tersedia, options[].correct, correct dan explanation bernilai null. Tidak mengirim score_weight.\n\nSetelah scoring, correct null juga dapat berarti soal belum dijawab. Response siswa tidak berisi sumber PDF/kunci file.\n\nKunci dan pembahasan sesi EVENT atau WEEKLY_CHALLENGE tetap null sampai peringkat diumumkan.",
+        "description": "Membaca versi soal dan urutan opsi snapshot milik pengguna. images berisi assetId, target, optionCode, position dan URL privat; stem/option.content juga menyertakan assetIds untuk kompatibilitas. Gambar pembahasan tidak dikirim sebelum scoring selesai. answerType menentukan radio/checkbox. selectedOptionIds selalu daftar UUID opsi snapshot. Seluruh options.correct dan correct tetap null sebelum hasil siap.\n\nposition dimulai dari 1. selectedOptionId adalah UUID opsi, bukan huruf display.\n\nSebelum score tersedia, options[].correct, correct dan explanation bernilai null. Tidak mengirim score_weight.\n\nSetelah scoring, correct null juga dapat berarti soal belum dijawab. Response siswa tidak berisi sumber PDF/kunci file.\n\nJika soal punya bacaan terpisah, passage berisi bacaannya dan stem.text hanya pertanyaannya. Tampilkan keduanya. Soal lama tetap satu teks dengan passage null.\n\nKunci dan pembahasan sesi EVENT atau WEEKLY_CHALLENGE tetap null sampai peringkat diumumkan.",
         "security": [
           {
             "SessionCookie": []
@@ -18643,7 +19330,7 @@
         "tags": [
           "Template otomatis dan gambar soal"
         ],
-        "operationId": "get_4",
+        "operationId": "get_5",
         "parameters": [
           {
             "name": "id",
@@ -18884,7 +19571,7 @@
         "tags": [
           "Sumber soal dan Excel"
         ],
-        "operationId": "get_5",
+        "operationId": "get_6",
         "parameters": [
           {
             "name": "id",
@@ -19240,7 +19927,8 @@
                         "shuffleAllowed": false,
                         "images": [],
                         "answerType": "SINGLE_CHOICE",
-                        "answerPayload": null
+                        "answerPayload": null,
+                        "passage": null
                       },
                       "draftContent": null,
                       "validationErrors": [],
@@ -19787,7 +20475,8 @@
                     "shuffleAllowed": false,
                     "images": [],
                     "answerType": "SINGLE_CHOICE",
-                    "answerPayload": null
+                    "answerPayload": null,
+                    "passage": null
                   }
                 }
               }
@@ -19917,7 +20606,8 @@
                     "shuffleAllowed": false,
                     "images": [],
                     "answerType": "SINGLE_CHOICE",
-                    "answerPayload": null
+                    "answerPayload": null,
+                    "passage": null
                   }
                 }
               }
@@ -20102,7 +20792,7 @@
         "tags": [
           "Rilis sumber soal"
         ],
-        "operationId": "get_6",
+        "operationId": "get_7",
         "parameters": [
           {
             "name": "questionSetId",
@@ -21330,7 +22020,7 @@
         "tags": [
           "Bank soal dan impor"
         ],
-        "operationId": "get_7",
+        "operationId": "get_8",
         "parameters": [
           {
             "name": "id",
@@ -21612,7 +22302,8 @@
                       "shuffleAllowed": false,
                       "images": [],
                       "answerType": "SINGLE_CHOICE",
-                      "answerPayload": null
+                      "answerPayload": null,
+                      "passage": null
                     },
                     "draftContent": null,
                     "validationErrors": [],
@@ -21850,7 +22541,7 @@
         "tags": [
           "Form tryout"
         ],
-        "operationId": "get_8",
+        "operationId": "get_9",
         "parameters": [
           {
             "name": "id",
@@ -22785,6 +23476,98 @@
         "x-access-policy": "Session login"
       }
     },
+    "/api/v1/practice/categories": {
+      "get": {
+        "tags": [
+          "Latihan per kategori"
+        ],
+        "operationId": "categories",
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeCategoriesResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "category": "UTBK",
+                      "maxQuestionCount": 40,
+                      "secondsPerQuestion": 120,
+                      "questionCount": 120,
+                      "subtests": [
+                        {
+                          "subtestId": "00000000-0000-4000-8000-000000000004",
+                          "name": "Penalaran Umum",
+                          "examTypeId": "00000000-0000-4000-8000-000000000025",
+                          "examType": "SNBT",
+                          "questionCount": 120,
+                          "maxQuestionCount": 50
+                        }
+                      ],
+                      "latestScore": {
+                        "attemptId": "00000000-0000-4000-8000-000000000006",
+                        "score": 80,
+                        "completedAt": "2026-12-30T08:15:00Z"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Kategori latihan campuran",
+        "description": "Kategori ujian aktif beserta batas soal per sesi, stok, daftar subtes, dan nilai latihan terakhir milik akun.\n\nHanya menghitung sumber yang diterbitkan admin dan subtes yang ikut latihan menurut pemetaan admin.\n\nmaxQuestionCount adalah angka terkecil antara batas admin per jenis ujian dan stok. Nilai 0 berarti belum bisa dimulai.\n\nUntuk SEKOLAH, siswa memilih satu mapel. Pakai maxQuestionCount pada subtes, dan kelompokkan dengan examTypeId karena nama mapel berulang antarjenjang.\n\nSelain SEKOLAH, jika satu kategori punya beberapa jenis ujian, yang dipakai adalah jenis dengan stok terbanyak.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role CUSTOMER",
+        "parameters": []
+      }
+    },
     "/api/v1/plans": {
       "get": {
         "tags": [
@@ -22863,26 +23646,6 @@
               }
             }
           },
-          "401": {
-            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
           "500": {
             "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
             "content": {
@@ -22895,13 +23658,9 @@
           }
         },
         "summary": "Daftar paket aktif",
-        "description": "Harga integer amountMinor dan currency dari database. Hanya versi paket active. Default limit 12 maksimal 100. Tidak membuat checkout atau pembayaran.",
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "x-access-policy": "Session + role CUSTOMER"
+        "description": "Harga integer amountMinor dan currency dari database. Hanya versi paket active. Default limit 12 maksimal 100. Tidak membuat checkout atau pembayaran. Bisa dibaca tanpa login.",
+        "security": [],
+        "x-access-policy": "Publik"
       }
     },
     "/api/v1/plans/{id}": {
@@ -24038,7 +24797,7 @@
         "tags": [
           "Publik dan identity"
         ],
-        "operationId": "get_9",
+        "operationId": "get_10",
         "responses": {
           "200": {
             "description": "Success DTO",
@@ -24158,6 +24917,8 @@
                   "status": "PENDING",
                   "planId": "00000000-0000-4000-8000-000000000060",
                   "planCode": "PREMIUM_MONTH_R1",
+                  "planName": "Premium 1 bulan",
+                  "planMonths": 1,
                   "paymentMethod": "QRIS",
                   "paymentFlow": "CORE_API",
                   "amountMinor": 29000,
@@ -24406,7 +25167,16 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "TITLE|NEWEST"
+              "pattern": "TITLE|NEWEST|POPULAR"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "NOT_STARTED|COMPLETED"
             }
           },
           {
@@ -24437,7 +25207,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResponseTryoutCard"
+                  "$ref": "#/components/schemas/TryoutPage"
                 },
                 "example": {
                   "items": [
@@ -24462,7 +25232,11 @@
                   ],
                   "total": 1,
                   "offset": 0,
-                  "limit": 20
+                  "limit": 12,
+                  "counts": {
+                    "CPNS": 14,
+                    "UTBK": 22
+                  }
                 }
               }
             },
@@ -24517,7 +25291,7 @@
           }
         },
         "summary": "Katalog tryout berhalaman",
-        "description": "Filter category, examTypeId, subtestId, search dan ready. sort NEWEST (default) atau TITLE; default limit 12 maksimal 100. Stok readiness mengikuti versi soal PUBLISHED terbaru dan taksonomi aktif; start tetap memeriksa stock/exposure personal. Tidak mengarang editionYear dari sourceYear soal.\n\nSkor sesi EVENT dan WEEKLY_CHALLENGE belum dihitung di sini sampai peringkat diumumkan.",
+        "description": "Filter category, examTypeId, subtestId, search dan ready. sort NEWEST (default), POPULAR (paling banyak dicoba siswa berbeda) atau TITLE; default limit 12 maksimal 100. Stok readiness mengikuti versi soal PUBLISHED terbaru dan taksonomi aktif; start tetap memeriksa stock/exposure personal. Tidak mengarang editionYear dari sourceYear soal.\n\nstatus=COMPLETED berarti sudah pernah dicoba (attemptCount di atas 0), NOT_STARTED berarti belum.\n\ncounts berisi jumlah paket per kategori untuk pencarian yang sama, tanpa saringan category dan status. Kategori tanpa paket tidak muncul.\n\nSkor sesi EVENT dan WEEKLY_CHALLENGE belum dihitung di sini sampai peringkat diumumkan.",
         "security": [
           {
             "SessionCookie": []
@@ -24877,7 +25651,16 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "TITLE|NEWEST"
+              "pattern": "TITLE|NEWEST|POPULAR"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "NOT_STARTED|COMPLETED"
             }
           },
           {
@@ -24982,7 +25765,7 @@
           }
         },
         "summary": "Katalog topik berhalaman",
-        "description": "Filter category, examTypeId, subtestId, search dan ready. Urutan TITLE; NEWEST ditolak. Default limit 12 maksimal 100. ready berarti stok global >0; batas/jumlah personal tetap diperiksa saat start.",
+        "description": "Filter category, examTypeId, subtestId, search dan ready. Urutan TITLE; NEWEST, POPULAR dan status ditolak. Default limit 12 maksimal 100. ready berarti stok global >0; batas/jumlah personal tetap diperiksa saat start.",
         "security": [
           {
             "SessionCookie": []
@@ -26333,7 +27116,7 @@
         "tags": [
           "Sumber soal dan Excel"
         ],
-        "operationId": "get_10",
+        "operationId": "get_11",
         "parameters": [
           {
             "name": "id",
@@ -26699,7 +27482,7 @@
         "tags": [
           "Rilis sumber soal"
         ],
-        "operationId": "get_11",
+        "operationId": "get_12",
         "parameters": [
           {
             "name": "id",
@@ -26939,6 +27722,83 @@
           }
         ],
         "x-access-policy": "Session + role PLATFORM_ADMIN"
+      }
+    },
+    "/api/v1/admin/practice-limits": {
+      "get": {
+        "tags": [
+          "Latihan per kategori"
+        ],
+        "operationId": "list_8",
+        "responses": {
+          "200": {
+            "description": "Success DTO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeLimitsResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "examTypeId": "00000000-0000-4000-8000-000000000025",
+                      "category": "UTBK",
+                      "examType": "SNBT",
+                      "maxQuestionCount": 40
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Korelasi request dan log server"
+              }
+            }
+          },
+          "401": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Batas soal latihan per jenis ujian",
+        "description": "Daftar jenis ujian aktif dan batas soal per sesi latihan campuran. Tanpa pengaturan, batasnya 50.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-access-policy": "Session + role PLATFORM_ADMIN",
+        "parameters": []
       }
     },
     "/api/v1/admin/plans/{id}": {
@@ -28838,170 +29698,6 @@
         "x-access-policy": "Session + role PLATFORM_ADMIN"
       }
     },
-    "/api/v1/admin/question-sets/{id}/publication": {
-      "patch": {
-        "tags": [
-          "Kesiapan katalog admin"
-        ],
-        "operationId": "publication",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "X-CSRF-TOKEN",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            },
-            "description": "Token dari GET /api/v1/csrf dengan cookie session yang sama, termasuk login/register."
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/QuestionSourcePublicationRequest"
-              },
-              "example": {
-                "published": true,
-                "practiceSections": [
-                  {
-                    "subtestId": "00000000-0000-4000-8000-000000000003",
-                    "questionCount": 15
-                  }
-                ],
-                "expectedRevision": 3,
-                "reason": "Materi sudah diperiksa dan siap untuk siswa"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Success DTO",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/QuestionSourceAvailability"
-                },
-                "example": {
-                  "source": {
-                    "id": "00000000-0000-4000-8000-000000000026",
-                    "status": "ACTIVE",
-                    "revision": 3,
-                    "usageScope": "BOTH",
-                    "publishedCount": 120,
-                    "publishedToStudents": true,
-                    "practiceConfigured": true,
-                    "practiceSections": [
-                      {
-                        "subtestId": "00000000-0000-4000-8000-000000000003",
-                        "code": "TWK",
-                        "name": "Tes Wawasan Kebangsaan",
-                        "availableCount": 100,
-                        "questionCount": 15
-                      }
-                    ]
-                  },
-                  "visibleInPracticeCatalog": true,
-                  "referencingActiveTryoutCount": 1,
-                  "warnings": [
-                    "AFFECTS_PRACTICE_CATALOG",
-                    "AFFECTS_ACTIVE_TRYOUTS"
-                  ],
-                  "calculatedAt": "2026-11-22T07:00:00Z"
-                }
-              }
-            },
-            "headers": {
-              "X-Request-ID": {
-                "schema": {
-                  "type": "string"
-                },
-                "description": "Korelasi request dan log server"
-              }
-            }
-          },
-          "400": {
-            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Lihat kode/kondisi pada API reference; bentuk error binary/security non-API dapat berbeda",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Terbitkan atau tarik sumber dari siswa",
-        "description": "Menentukan apakah sumber tampil di katalog latihan dan pool latihan topik siswa. Menyetujui release tidak menerbitkan sumber; sumber baru selalu mulai sebagai belum terbit.\n\npracticeSections mengatur jumlah soal terbanyak per sesi latihan untuk tiap subtes, total 1–50. Angka 0 atau subtes yang tidak dikirim berarti tidak ikut.\n\npracticeSections boleh dikosongkan: pengaturan tersimpan dipakai lagi, atau dibagi rata maksimal 50 jika belum pernah diatur. Kirim lagi dengan published=true untuk mengubah jumlah pada sumber yang sudah terbit.\n\nGunakan source.revision dari availability sebagai expectedRevision. Perubahan dicatat di audit.\n\nTidak memengaruhi paket tryout: soal yang disetujui tetap bisa disusun admin menjadi paket, dan paket tampil setelah diterbitkan.\n\nRelease baru pada sumber yang sudah terbit langsung dipakai siswa setelah admin menyetujuinya.\n\nSesi yang sudah berjalan tetap bisa diselesaikan setelah sumber ditarik.",
-        "security": [
-          {
-            "SessionCookie": []
-          }
-        ],
-        "x-access-policy": "Session + role PLATFORM_ADMIN"
-      }
-    },
     "/api/v1/auth/logout": {
       "post": {
         "operationId": "documented_post__api_v1_auth_logout",
@@ -29347,6 +30043,49 @@
   },
   "components": {
     "schemas": {
+      "TrialItem": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "correct": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "correct",
+          "topic"
+        ]
+      },
+      "TrialResult": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "pattern": "UTBK|CPNS|KEDINASAN|SEKOLAH"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialItem"
+            },
+            "maxItems": 5,
+            "minItems": 5
+          }
+        },
+        "required": [
+          "category",
+          "completedAt",
+          "items"
+        ]
+      },
       "AnswerRequest": {
         "type": "object",
         "properties": {
@@ -29549,6 +30288,19 @@
           },
           "answerPayload": {
             "$ref": "#/components/schemas/JsonNode"
+          },
+          "passage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Reading text at the start of stemText. Null when the stem has no separate passage",
+                "maxLength": 20000,
+                "minLength": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -29715,6 +30467,45 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "PracticeLimitRequest": {
+        "type": "object",
+        "properties": {
+          "maxQuestionCount": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 10
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "maxQuestionCount",
+          "reason"
+        ]
+      },
+      "PracticeLimit": {
+        "type": "object",
+        "properties": {
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "type": "string"
+          },
+          "examType": {
+            "type": "string"
+          },
+          "maxQuestionCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -31461,10 +32252,40 @@
       },
       "StartPracticeRequest": {
         "type": "object",
+        "description": "Send topicId, or category (with subtestId only for SEKOLAH)",
         "properties": {
           "topicId": {
-            "type": "string",
-            "format": "uuid"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "(?i)UTBK|CPNS|KEDINASAN|SEKOLAH"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subtestId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "questionCount": {
             "type": "integer",
@@ -31474,7 +32295,6 @@
           }
         },
         "required": [
-          "topicId",
           "questionCount"
         ]
       },
@@ -31816,6 +32636,13 @@
           },
           "planCode": {
             "type": "string"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "planMonths": {
+            "type": "integer",
+            "format": "int32"
           },
           "paymentMethod": {
             "anyOf": [
@@ -32188,6 +33015,52 @@
           "active": {
             "type": "boolean"
           },
+          "showToStudents": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "showBanner": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "showPopup": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeatAfterDays": {
+            "anyOf": [
+              {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "default": 3,
+                "description": "Days until a closed banner returns, 1 to 365. Send null to never repeat."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "type": "string",
             "maxLength": 500,
@@ -32262,6 +33135,26 @@
           "available": {
             "type": "integer",
             "format": "int64"
+          },
+          "showToStudents": {
+            "type": "boolean"
+          },
+          "showBanner": {
+            "type": "boolean"
+          },
+          "showPopup": {
+            "type": "boolean"
+          },
+          "repeatAfterDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int32"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -34037,6 +34930,51 @@
               }
             ]
           },
+          "showToStudents": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "showBanner": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "showPopup": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeatAfterDays": {
+            "anyOf": [
+              {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "description": "Days until a closed banner returns, 1 to 365. Send null to never repeat."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "type": "string",
             "maxLength": 500,
@@ -34090,6 +35028,29 @@
           "reason",
           "status"
         ]
+      },
+      "PracticeSection": {
+        "type": "object",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "availableCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "QuestionSourceAvailability": {
         "type": "object",
@@ -34150,6 +35111,56 @@
             }
           }
         }
+      },
+      "PracticeSectionRequest": {
+        "type": "object",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "questionCount",
+          "subtestId"
+        ]
+      },
+      "QuestionSourcePublicationRequest": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "boolean"
+          },
+          "practiceSections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeSectionRequest"
+            },
+            "maxItems": 100,
+            "minItems": 1
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "published",
+          "reason"
+        ]
       },
       "ActiveRequest": {
         "type": "object",
@@ -34248,6 +35259,76 @@
           "expectedRevision",
           "reason"
         ]
+      },
+      "OfferPlan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "months": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "VoucherOffer": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "showBanner": {
+            "type": "boolean"
+          },
+          "showPopup": {
+            "type": "boolean"
+          },
+          "repeatAfterDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int32"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/OfferPlan"
+          }
+        }
+      },
+      "VoucherOffersResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VoucherOffer"
+            }
+          }
+        }
       },
       "QuotaResponse": {
         "type": "object",
@@ -34550,6 +35631,56 @@
           }
         }
       },
+      "AssessmentAvailability": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "durationSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int32"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versionId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasonCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssessmentSection"
+            }
+          }
+        }
+      },
       "AssessmentResult": {
         "type": "object",
         "properties": {
@@ -34574,6 +35705,22 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "AssessmentSection": {
+        "type": "object",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -34631,6 +35778,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/AssessmentResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "availability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssessmentAvailability"
               },
               {
                 "type": "null"
@@ -35044,6 +36201,16 @@
           },
           "response": {
             "$ref": "#/components/schemas/JsonNode"
+          },
+          "passage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PassageResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -35064,6 +36231,25 @@
               "boolean",
               "null"
             ]
+          }
+        }
+      },
+      "PassageResponse": {
+        "type": "object",
+        "description": "Reading text shown next to the question. Null for questions stored as one text",
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
           }
         }
       },
@@ -36334,6 +37520,98 @@
           }
         }
       },
+      "LatestScore": {
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "score": {
+            "type": "number"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PracticeCategoriesResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeCategory"
+            }
+          }
+        }
+      },
+      "PracticeCategory": {
+        "type": "object",
+        "description": "For SEKOLAH a session uses one subtest, so read maxQuestionCount from the chosen subtest",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "maxQuestionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "secondsPerQuestion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "subtests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeSubtest"
+            }
+          },
+          "latestScore": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LatestScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "PracticeSubtest": {
+        "type": "object",
+        "description": "Subject names repeat between levels, so group them by examTypeId",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "examType": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxQuestionCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PageResponsePlan": {
         "type": "object",
         "properties": {
@@ -36901,29 +38179,6 @@
           }
         }
       },
-      "PageResponseTryoutCard": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TryoutCard"
-            }
-          },
-          "total": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "offset": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "limit": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
       "TryoutCard": {
         "type": "object",
         "properties": {
@@ -37010,6 +38265,36 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "TryoutPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TryoutCard"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
           }
         }
       },
@@ -37817,6 +39102,17 @@
           }
         }
       },
+      "PracticeLimitsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeLimit"
+            }
+          }
+        }
+      },
       "PageResponsePlanResponse": {
         "type": "object",
         "properties": {
@@ -38334,79 +39630,6 @@
             "type": "string"
           }
         }
-      },
-      "QuestionSourcePublicationRequest": {
-        "type": "object",
-        "properties": {
-          "published": {
-            "type": "boolean"
-          },
-          "practiceSections": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PracticeSectionRequest"
-            },
-            "maxItems": 100,
-            "minItems": 1
-          },
-          "expectedRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 0
-          }
-        },
-        "required": [
-          "expectedRevision",
-          "published",
-          "reason"
-        ]
-      },
-      "PracticeSection": {
-        "type": "object",
-        "properties": {
-          "subtestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "availableCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "questionCount": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
-      "PracticeSectionRequest": {
-        "type": "object",
-        "properties": {
-          "subtestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "questionCount": {
-            "type": "integer",
-            "format": "int32",
-            "maximum": 50,
-            "minimum": 0
-          }
-        },
-        "required": [
-          "questionCount",
-          "subtestId"
-        ]
       },
       "CategoryQuery": {
         "type": "object",

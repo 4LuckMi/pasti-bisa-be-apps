@@ -11,7 +11,7 @@ public interface StudentExperienceRepository {
     Membership membership(String email,Instant now);
     PageResponse<Plan> plans(Paging paging);
     Plan plan(UUID id);
-    PageResponse<TryoutCard> tryouts(String email,CatalogQuery query);
+    TryoutPage tryouts(String email,CatalogQuery query);
     PageResponse<TopicCard> topics(CatalogQuery query);
     PageResponse<Cohort> cohorts(CohortQuery query,Instant now);
     Rankings rankings(String email,UUID cohortId,RankingQuery query,Instant now);

@@ -2,17 +2,20 @@ package com.pasti_bisa.backend;
 
 import java.net.*;
 import java.net.http.*;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import com.pasti_bisa.backend.modules.content.adapter.out.demo.DemoDataSeeder;
+import com.pasti_bisa.backend.modules.exam.application.ExamService;
 import static org.assertj.core.api.Assertions.*;
 
 @ActiveProfiles("demo")
@@ -21,6 +24,8 @@ class QuestionSetReleaseIntegrationTests {
     @LocalServerPort int port;
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
+    @Autowired ExamService exams;
+    private final List<UUID> hiddenExams = new ArrayList<>();
     static final String REASON="Verify immutable question source approval";
 
     private class Browser {
@@ -129,6 +134,9 @@ class QuestionSetReleaseIntegrationTests {
     @AfterEach
     void deactivateMappingSubtests() {
         jdbc.update("UPDATE subtest SET active=false WHERE code LIKE 'MAP@_%' ESCAPE '@'");
+        jdbc.update("UPDATE exam_type SET active=false WHERE code LIKE 'MAP@_%' ESCAPE '@'");
+        hiddenExams.forEach(id -> jdbc.update("UPDATE exam_type SET active=true WHERE id=?", id));
+        hiddenExams.clear();
     }
 
     @Test
@@ -178,6 +186,173 @@ class QuestionSetReleaseIntegrationTests {
         assertThat(new Browser().register(null).send("GET", catalog, null, 200).get("maxPracticeQuestionCount").asInt()).isEqualTo(4);
         assertThat(jdbc.queryForList("SELECT action FROM audit_event WHERE entity_id=? AND entity_type='QUESTION_SET' ORDER BY occurred_at",
                 String.class, source)).containsSubsequence("QUESTION_SOURCE_PUBLISHED", "QUESTION_SOURCE_PRACTICE_CHANGED", "QUESTION_SOURCE_UNPUBLISHED");
+    }
+
+    private UUID mappedExam(String category) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO exam_type(id,category_id,code,name) SELECT ?,category_id,?,? FROM exam_type WHERE id=?", id,
+                "MAP_" + id.toString().substring(0, 8), "Ujian " + id, DemoDataSeeder.id(category + ":type"));
+        return id;
+    }
+
+    private UUID mappedSubtest(UUID examType) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO subtest(id,exam_type_id,code,name) VALUES(?,?,?,?)", id, examType,
+                "MAP_" + id.toString().substring(0, 8), "Subtes " + id);
+        return id;
+    }
+
+    private void publishedSource(Browser staff, Browser admin, UUID examType, Map<UUID, Integer> stock, Map<UUID, Integer> mapping)
+            throws Exception {
+        UUID source = UUID.fromString(staff.send("POST", "/staff/question-sets", Map.of("examTypeId", examType,
+                "code", "MAP_" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT), "sourceYear", 2026,
+                "title", "Category source " + UUID.randomUUID(), "usageScope", "PRACTICE", "reason", REASON), 201).get("id").asString());
+        var questions = new ArrayList<String>();
+        for (var entry : stock.entrySet()) {
+            for (int n = 0; n < entry.getValue(); n++) {
+                String id = staff.send("POST", "/staff/questions", Map.of("subtestId", entry.getKey(), "sourceTitle", "Category fixture",
+                        "sourceYear", 2026, "usageScope", "PRACTICE", "content", content("category " + UUID.randomUUID())), 201).get("id").asString();
+                questions.add(id);
+                staff.send("POST", "/staff/question-sets/" + source + "/items",
+                        Map.of("questionId", id, "sourceItemCode", "CAT-Q" + questions.size(), "reason", REASON), 200);
+                staff.send("POST", "/staff/questions/" + id + "/publish", null, 200);
+            }
+        }
+        String releases = "/staff/question-sets/" + source + "/releases";
+        String release = staff.send("POST", releases, Map.of("questionIds", questions, "reason", REASON), 201).get("id").asString();
+        staff.send("POST", releases + "/" + release + "/submit", Map.of("expectedRevision", 0, "reason", REASON), 200);
+        admin.send("POST", "/admin/question-set-releases/" + release + "/approve", Map.of("expectedRevision", 1, "reason", REASON), 200);
+        mapping(admin, source, true, mapping, 200);
+    }
+
+    private JsonNode category(Browser student, String code) throws Exception {
+        return student.send("GET", "/practice/categories", null, 200).get("items").valueStream()
+                .filter(item -> item.get("category").asString().equals(code)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void studentStartsMixedPracticeWithinTheAdminLimit() throws Exception {
+        var staff = new Browser().register("QUESTION_STAFF");
+        var admin = new Browser().register("PLATFORM_ADMIN");
+        var student = new Browser().register(null);
+        // Ujian lain di kategori ini disembunyikan supaya hanya stok test ini yang dihitung.
+        hiddenExams.addAll(jdbc.queryForList("""
+                UPDATE exam_type e SET active=false FROM exam_category c
+                WHERE c.id=e.category_id AND c.code='KEDINASAN' AND e.active RETURNING e.id
+                """, UUID.class));
+        assertThat(category(student, "KEDINASAN").get("maxQuestionCount").asInt()).isZero();
+        UUID exam = mappedExam("KEDINASAN");
+        UUID large = mappedSubtest(exam);
+        UUID small = mappedSubtest(exam);
+        publishedSource(staff, admin, exam, Map.of(large, 9, small, 3), Map.of(large, 3, small, 1));
+
+        var open = category(student, "KEDINASAN");
+        assertThat(open.get("maxQuestionCount").asInt()).isEqualTo(12);
+        assertThat(open.get("questionCount").asInt()).isEqualTo(12);
+        assertThat(open.get("secondsPerQuestion").asInt()).isEqualTo(120);
+        assertThat(open.get("subtests")).hasSize(2);
+        assertThat(open.get("latestScore").isNull()).isTrue();
+
+        String limitPath = "/admin/practice-limits/" + exam;
+        staff.send("PUT", limitPath, Map.of("maxQuestionCount", 10, "reason", REASON), 403);
+        student.send("GET", "/admin/practice-limits", null, 403);
+        admin.send("PUT", limitPath, Map.of("maxQuestionCount", 9, "reason", REASON), 400);
+        admin.send("PUT", limitPath, Map.of("maxQuestionCount", 51, "reason", REASON), 400);
+        admin.send("PUT", "/admin/practice-limits/" + UUID.randomUUID(), Map.of("maxQuestionCount", 10, "reason", REASON), 404);
+        admin.send("PUT", limitPath, Map.of("maxQuestionCount", 10, "reason", REASON), 200);
+        admin.send("PUT", limitPath, Map.of("maxQuestionCount", 10, "reason", REASON), 200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_event WHERE action='PRACTICE_LIMIT_CHANGED' AND entity_id=?", Long.class, exam)).isOne();
+        assertThat(admin.send("GET", "/admin/practice-limits", null, 200).get("items").valueStream()
+                .filter(item -> item.get("examTypeId").asString().equals(exam.toString())).findFirst().orElseThrow()
+                .get("maxQuestionCount").asInt()).isEqualTo(10);
+        assertThat(category(student, "KEDINASAN").get("maxQuestionCount").asInt()).isEqualTo(10);
+
+        String start = "/practice/attempts";
+        student.send("POST", start, Map.of("category", "KEDINASAN", "questionCount", 11), 409);
+        student.send("POST", start, Map.of("category", "KEDINASAN", "questionCount", 51), 400);
+        student.send("POST", start, Map.of("category", "OTHER", "questionCount", 4), 400);
+        student.send("POST", start, Map.of("questionCount", 4), 400);
+        student.send("POST", start, Map.of("category", "KEDINASAN", "subtestId", large, "questionCount", 4), 400);
+        student.send("POST", start, Map.of("category", "KEDINASAN", "topicId", UUID.randomUUID(), "questionCount", 4), 400);
+        var attempt = student.send("POST", start, Map.of("category", "KEDINASAN", "questionCount", 4), 200);
+        assertThat(attempt.get("mode").asString()).isEqualTo("PRACTICE");
+        // Sesi siswa bukan paket, jadi staf tidak melihatnya sebagai paket yang terdampak.
+        UUID used = jdbc.queryForObject("SELECT question_id FROM attempt_item WHERE attempt_id=? AND position=1", UUID.class,
+                UUID.fromString(attempt.get("attemptId").asString()));
+        assertThat(staff.send("GET", "/staff/questions/" + used + "/publication", null, 200)
+                .get("affectedBlueprintCount").asInt()).isZero();
+        assertThat(attempt.get("context").get("title").asString()).startsWith("Latihan ");
+        UUID id = UUID.fromString(attempt.get("attemptId").asString());
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM attempt_item i JOIN question q ON q.id=i.question_id
+                WHERE i.attempt_id=? AND q.subtest_id=?
+                """, Long.class, id, large)).isEqualTo(3);
+        assertThat(attempt.get("questions")).hasSize(4);
+        student.send("POST", "/users/current/attempts/" + id + "/finalize", Map.of(), 200);
+        exams.score(id);
+        var latest = category(student, "KEDINASAN").get("latestScore");
+        assertThat(latest.get("attemptId").asString()).isEqualTo(id.toString());
+        assertThat(latest.get("score").asDouble()).isZero();
+        assertThat(category(new Browser().register(null), "KEDINASAN").get("latestScore").isNull()).isTrue();
+    }
+
+    @Test
+    void schoolPracticeUsesOneChosenSubject() throws Exception {
+        var staff = new Browser().register("QUESTION_STAFF");
+        var admin = new Browser().register("PLATFORM_ADMIN");
+        UUID exam = mappedExam("SEKOLAH");
+        UUID subject = mappedSubtest(exam);
+        publishedSource(staff, admin, exam, Map.of(subject, 3), Map.of(subject, 2));
+
+        var student = new Browser().register(null);
+        var listed = category(student, "SEKOLAH").get("subtests").valueStream()
+                .filter(item -> item.get("subtestId").asString().equals(subject.toString())).findFirst().orElseThrow();
+        assertThat(listed.get("examTypeId").asString()).isEqualTo(exam.toString());
+        assertThat(listed.get("maxQuestionCount").asInt()).isEqualTo(3);
+        student.send("POST", "/practice/attempts", Map.of("category", "SEKOLAH", "questionCount", 2), 400);
+        student.send("POST", "/practice/attempts", Map.of("category", "SEKOLAH", "subtestId", subject, "questionCount", 4), 409);
+        var attempt = student.send("POST", "/practice/attempts", Map.of("category", "SEKOLAH", "subtestId", subject, "questionCount", 3), 200);
+        assertThat(attempt.get("context").get("title").asString()).contains("Subtes " + subject);
+        assertThat(attempt.get("questions")).hasSize(3);
+    }
+
+    @Test
+    void passageStaysSeparateWhenStaffRevisesTheQuestion() throws Exception {
+        var staff = new Browser().register("QUESTION_STAFF");
+        var content = new HashMap<>(content("unused"));
+        content.put("stemText", "Bacaan panjang.\n\nApa isinya?");
+        content.put("passage", "Bacaan panjang.");
+        String id = staff.send("POST", "/staff/questions", Map.of("subtestId", DemoDataSeeder.id("UTBK:subtest"),
+                "sourceTitle", "Passage fixture", "sourceYear", 2026, "content", content), 201).get("id").asString();
+        content.remove("passage");
+        content.put("stemText", "Bacaan panjang.\n\nApa simpulannya?");
+        var kept = staff.send("POST", "/staff/questions/" + id + "/versions", content, 200);
+        assertThat(kept.get("content").get("passage").asString()).isEqualTo("Bacaan panjang.");
+        content.put("stemText", "Bacaan baru.\n\nApa simpulannya?");
+        var changed = staff.send("POST", "/staff/questions/" + id + "/versions", content, 200);
+        assertThat(changed.get("content").get("passage").asString()).isEqualTo("Bacaan baru.");
+        content.put("stemText", "Tanpa bacaan sama sekali?");
+        var removed = staff.send("POST", "/staff/questions/" + id + "/versions", content, 200);
+        assertThat(removed.get("content").get("passage").isNull()).isTrue();
+    }
+
+    @Test
+    void migrationRemovesOnlyNumberingDotsFromPublishedOptions() throws Exception {
+        var staff = new Browser().register("QUESTION_STAFF");
+        var question = createQuestion(staff, "dots " + UUID.randomUUID());
+        UUID version = UUID.fromString(question.get("versionId").asString());
+        String update = "UPDATE question_option SET content=jsonb_set(content,'{text}',to_jsonb(?::text)) WHERE question_version_id=? AND option_code=?";
+        jdbc.update(update, ". 15", version, "A");
+        jdbc.update(update, ".5 liter", version, "B");
+        staff.send("POST", "/staff/questions/" + question.get("id").asString() + "/publish", null, 200);
+        assertThatThrownBy(() -> jdbc.update(update, "changed", version, "A")).isInstanceOf(DataAccessException.class);
+
+        try (var script = getClass().getResourceAsStream("/db/migration/V54__clean_option_leading_dot.sql")) {
+            jdbc.execute(new String(script.readAllBytes(), StandardCharsets.UTF_8));
+        }
+        assertThat(jdbc.queryForList("SELECT content->>'text' FROM question_option WHERE question_version_id=? ORDER BY option_code",
+                String.class, version)).containsExactly("15", ".5 liter");
+        assertThatThrownBy(() -> jdbc.update(update, "changed", version, "A")).isInstanceOf(DataAccessException.class);
     }
 
     private JsonNode mapping(Browser admin, UUID source, boolean published, Map<UUID, Integer> counts, int expected) throws Exception {

@@ -441,7 +441,8 @@ final class WorkbookV3Reader {
             errors.add("IMAGE_LIMIT");
         }
         return new QuestionContent(stem, question.options(), question.explanation(), question.shuffleAllowed(),
-                images.subList(0, Math.min(MAX_QUESTION_IMAGES, images.size())), question.answerType(), question.answerPayload());
+                images.subList(0, Math.min(MAX_QUESTION_IMAGES, images.size())), question.answerType(), question.answerPayload(),
+                passage.text().strip());
     }
 
     /** Satu file gambar hanya disimpan sekali walaupun bacaannya dipakai banyak soal. */

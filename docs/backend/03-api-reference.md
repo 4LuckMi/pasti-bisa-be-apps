@@ -2,7 +2,7 @@
 
 [Indeks](README.md) · [Kamus semua DTO](data-contracts.md) · [OpenAPI lengkap](openapi.json)
 
-Snapshot 28 Desember 2026. **212 operasi controller** dicocokkan dengan runtime; **220 operasi total** mencakup logout/OAuth/Actuator/Swagger. Resource statis internal library tidak didaftar satu per satu.
+Snapshot 28 Desember 2026. **218 operasi controller** dicocokkan dengan runtime; **226 operasi total** mencakup logout/OAuth/Actuator/Swagger. Resource statis internal library tidak didaftar satu per satu.
 
 ## Konvensi request dan response
 
@@ -262,6 +262,12 @@ Contoh fieldErrors untuk validasi: `{"email":"must be a well-formed email addres
 | 218 | GET | [`/api/v1/staff/blueprint-versions/{versionId}/form-sets`](#e218) | Daftar form set |
 | 219 | GET | [`/api/v1/staff/form-sets/{id}`](#e219) | Detail form set |
 | 220 | POST | [`/api/v1/users/current/attempts/{id}/integrity-events`](#e220) | Catat pelanggaran sesi tryout |
+| 221 | GET | [`/api/v1/practice/categories`](#e221) | Kategori latihan campuran |
+| 222 | GET | [`/api/v1/admin/practice-limits`](#e222) | Batas soal latihan per jenis ujian |
+| 223 | PUT | [`/api/v1/admin/practice-limits/{examTypeId}`](#e223) | Ubah batas soal latihan |
+| 224 | GET | [`/api/v1/users/current/voucher-offers`](#e224) | Voucher yang ditampilkan ke siswa |
+| 225 | GET | [`/api/v1/users/current/trial-result`](#e225) | Baca skor coba 5 soal |
+| 226 | PUT | [`/api/v1/users/current/trial-result`](#e226) | Simpan skor coba 5 soal |
 
 ## Publik dan identity
 
@@ -641,7 +647,7 @@ Schema: [StudentProfileResponse](data-contracts.md#studentprofileresponse).
 ```
 
 - displayName jika dikirim harus non-null dan minimal dua karakter setelah trim. targetCategory: UTBK→CAMPUS, CPNS→CIVIL_SERVICE, KEDINASAN→ACADEMY, SEKOLAH→SCHOOL.
-- Target terpilih memerlukan institusi. Sekolah/kelas wajib untuk target UTBK/SEKOLAH; opsional untuk CPNS/KEDINASAN. Ganti kategori harus menyertakan institusi baru. targetCategory:null menghapus target; targetScore dapat dihapus terpisah dengan null.
+- Institusi, sekolah, dan kelas opsional untuk semua kategori, jadi target bisa disimpan dulu lalu dilengkapi. targetCategory:null menghapus target; targetScore dapat dihapus terpisah dengan null.
 - leaderboardOptIn hanya lewat endpoint privacy; email, roles dan userType tidak bisa diedit lewat profil.
 
 #### Error/kondisi yang perlu ditangani
@@ -1191,7 +1197,7 @@ Schema: [SessionResponse](data-contracts.md#sessionresponse).
 
 **POST `/api/v1/practice/attempts`**
 
-Memulai latihan dalam satu topik, memakai blueprint internal dan pool yang sama.
+Memulai latihan campuran per kategori, atau latihan satu topik dengan cara lama.
 
 Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
 
@@ -1281,6 +1287,8 @@ Schema: [SessionResponse](data-contracts.md#sessionresponse).
 
 - questionCount wajib dikirim 1–50. Durasi saat ini questionCount × 120 detik; tidak mengambil quota tryout.
 - Satu sesi aktif dibagi dengan tryout. tryoutId response tetap ID blueprint internal demi kompatibilitas; link kembali ke detail latihan menggunakan context.topicId.
+- Latihan campuran: kirim category (UTBK, CPNS, KEDINASAN, SEKOLAH) tanpa topicId. subtestId wajib untuk SEKOLAH dan ditolak untuk kategori lain.
+- Soal dibagi ke subtes menurut porsi pemetaan admin. questionCount di atas maxQuestionCount dari GET /practice/categories mendapat 409 POOL_NOT_READY.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -1289,6 +1297,7 @@ Schema: [SessionResponse](data-contracts.md#sessionresponse).
 - 400 IDEMPOTENCY_KEY_REQUIRED.
 - 409 IDEMPOTENCY_CONFLICT.
 - 409 POOL_NOT_READY.
+- 400 INVALID_PRACTICE_SELECTION.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e19"></a>
@@ -1535,13 +1544,15 @@ Schema: [AttemptQuestionResponse](data-contracts.md#attemptquestionresponse).
   "images": [],
   "answerType": "SINGLE_CHOICE",
   "selectedOptionIds": [],
-  "response": null
+  "response": null,
+  "passage": null
 }
 ```
 
 - position dimulai dari 1. selectedOptionId adalah UUID opsi, bukan huruf display.
 - Sebelum score tersedia, options[].correct, correct dan explanation bernilai null. Tidak mengirim score_weight.
 - Setelah scoring, correct null juga dapat berarti soal belum dijawab. Response siswa tidak berisi sumber PDF/kunci file.
+- Jika soal punya bacaan terpisah, passage berisi bacaannya dan stem.text hanya pertanyaannya. Tampilkan keduanya. Soal lama tetap satu teks dengan passage null.
 - Kunci dan pembahasan sesi EVENT atau WEEKLY_CHALLENGE tetap null sampai peringkat diumumkan.
 
 #### Error/kondisi yang perlu ditangani
@@ -1913,7 +1924,8 @@ Schema: array dari [AttemptQuestionResponse](data-contracts.md#attemptquestionre
       "00000000-0000-4000-8000-000000000012"
     ],
     "response": null,
-    "images": []
+    "images": [],
+    "passage": null
   }
 ]
 ```
@@ -2237,7 +2249,8 @@ Schema: array dari [CandidateResponse](data-contracts.md#candidateresponse).
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     },
     "draftContent": null,
     "validationErrors": [],
@@ -2306,7 +2319,8 @@ Body: [QuestionContent](data-contracts.md#questioncontent). Wajib/validasi setia
   "shuffleAllowed": false,
   "images": [],
   "answerType": "SINGLE_CHOICE",
-  "answerPayload": null
+  "answerPayload": null,
+  "passage": null
 }
 ```
 
@@ -2391,7 +2405,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   }
 }
 ```
@@ -2504,7 +2519,8 @@ Body: [CreateQuestionRequest](data-contracts.md#createquestionrequest). Wajib/va
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   },
   "usageScope": "TRYOUT"
 }
@@ -2546,7 +2562,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   }
 }
 ```
@@ -2625,7 +2642,8 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     }
   }
 ]
@@ -2700,7 +2718,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   }
 }
 ```
@@ -2762,7 +2781,8 @@ Body: [QuestionContent](data-contracts.md#questioncontent). Wajib/validasi setia
   "shuffleAllowed": false,
   "images": [],
   "answerType": "SINGLE_CHOICE",
-  "answerPayload": null
+  "answerPayload": null,
+  "passage": null
 }
 ```
 
@@ -2802,7 +2822,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   }
 }
 ```
@@ -2889,7 +2910,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   }
 }
 ```
@@ -3545,9 +3567,9 @@ Schema: [Membership](data-contracts.md#membership).
 
 **GET `/api/v1/plans`**
 
-Harga integer amountMinor dan currency dari database. Hanya versi paket active. Default limit 12 maksimal 100. Tidak membuat checkout atau pembayaran.
+Harga integer amountMinor dan currency dari database. Hanya versi paket active. Default limit 12 maksimal 100. Tidak membuat checkout atau pembayaran. Bisa dibaca tanpa login.
 
-Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+Akses: **Publik**. Sukses utama: **HTTP 200**.
 
 #### Parameter dan header
 
@@ -3561,7 +3583,6 @@ Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
 ```http
 GET /api/v1/plans HTTP/1.1
 Host: localhost:8080
-Cookie: JSESSIONID=example-session
 ```
 
 Body request: **tidak ada**.
@@ -3595,7 +3616,6 @@ Schema: [PageResponsePlan](data-contracts.md#pageresponseplan).
 
 #### Error/kondisi yang perlu ditangani
 
-- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
 - 400 INVALID_FILTER.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
@@ -3656,7 +3676,7 @@ Schema: [Plan](data-contracts.md#plan).
 
 **GET `/api/v1/catalog/tryouts`**
 
-Filter category, examTypeId, subtestId, search dan ready. sort NEWEST (default) atau TITLE; default limit 12 maksimal 100. Stok readiness mengikuti versi soal PUBLISHED terbaru dan taksonomi aktif; start tetap memeriksa stock/exposure personal. Tidak mengarang editionYear dari sourceYear soal.
+Filter category, examTypeId, subtestId, search dan ready. sort NEWEST (default), POPULAR (paling banyak dicoba siswa berbeda) atau TITLE; default limit 12 maksimal 100. Stok readiness mengikuti versi soal PUBLISHED terbaru dan taksonomi aktif; start tetap memeriksa stock/exposure personal. Tidak mengarang editionYear dari sourceYear soal.
 
 Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
 
@@ -3669,7 +3689,8 @@ Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
 | examTypeId | query | Tidak | string (uuid); — |
 | subtestId | query | Tidak | string (uuid); — |
 | ready | query | Tidak | boolean; — |
-| sort | query | Tidak | string; pattern=TITLE\|NEWEST |
+| sort | query | Tidak | string; pattern=TITLE\|NEWEST\|POPULAR |
+| status | query | Tidak | string; pattern=NOT_STARTED\|COMPLETED |
 | offset | query | Tidak | integer (int32); minimum=0 |
 | limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
 
@@ -3685,7 +3706,7 @@ Body request: **tidak ada**.
 
 #### Response
 
-Schema: [PageResponseTryoutCard](data-contracts.md#pageresponsetryoutcard).
+Schema: [TryoutPage](data-contracts.md#tryoutpage).
 
 ```json
 {
@@ -3711,10 +3732,16 @@ Schema: [PageResponseTryoutCard](data-contracts.md#pageresponsetryoutcard).
   ],
   "total": 1,
   "offset": 0,
-  "limit": 20
+  "limit": 12,
+  "counts": {
+    "CPNS": 14,
+    "UTBK": 22
+  }
 }
 ```
 
+- status=COMPLETED berarti sudah pernah dicoba (attemptCount di atas 0), NOT_STARTED berarti belum.
+- counts berisi jumlah paket per kategori untuk pencarian yang sama, tanpa saringan category dan status. Kategori tanpa paket tidak muncul.
 - Skor sesi EVENT dan WEEKLY_CHALLENGE belum dihitung di sini sampai peringkat diumumkan.
 
 #### Error/kondisi yang perlu ditangani
@@ -3728,7 +3755,7 @@ Schema: [PageResponseTryoutCard](data-contracts.md#pageresponsetryoutcard).
 
 **GET `/api/v1/catalog/practice-topics`**
 
-Filter category, examTypeId, subtestId, search dan ready. Urutan TITLE; NEWEST ditolak. Default limit 12 maksimal 100. ready berarti stok global >0; batas/jumlah personal tetap diperiksa saat start.
+Filter category, examTypeId, subtestId, search dan ready. Urutan TITLE; NEWEST, POPULAR dan status ditolak. Default limit 12 maksimal 100. ready berarti stok global >0; batas/jumlah personal tetap diperiksa saat start.
 
 Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
 
@@ -3741,7 +3768,8 @@ Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
 | examTypeId | query | Tidak | string (uuid); — |
 | subtestId | query | Tidak | string (uuid); — |
 | ready | query | Tidak | boolean; — |
-| sort | query | Tidak | string; pattern=TITLE\|NEWEST |
+| sort | query | Tidak | string; pattern=TITLE\|NEWEST\|POPULAR |
+| status | query | Tidak | string; pattern=NOT_STARTED\|COMPLETED |
 | offset | query | Tidak | integer (int32); minimum=0 |
 | limit | query | Tidak | integer (int32); minimum=1; maximum=100 |
 
@@ -4143,7 +4171,8 @@ Schema: [DraftView](data-contracts.md#draftview).
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     }
   },
   "revision": 0
@@ -4210,7 +4239,8 @@ Body: [DraftRequest](data-contracts.md#draftrequest). Wajib/validasi setiap key 
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   },
   "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
 }
@@ -4253,7 +4283,8 @@ Schema: [DraftView](data-contracts.md#draftview).
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     }
   },
   "revision": 0
@@ -4464,7 +4495,8 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     }
   }
 ]
@@ -6489,7 +6521,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   }
 }
 ```
@@ -8514,7 +8547,8 @@ Schema: [CandidatePage](data-contracts.md#candidatepage).
         "shuffleAllowed": false,
         "images": [],
         "answerType": "SINGLE_CHOICE",
-        "answerPayload": null
+        "answerPayload": null,
+        "passage": null
       },
       "draftContent": null,
       "validationErrors": [],
@@ -8599,7 +8633,8 @@ Body: [CandidateCorrection](data-contracts.md#candidatecorrection). Wajib/valida
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   }
 }
 ```
@@ -8638,7 +8673,8 @@ Schema: [ExcelCandidate](data-contracts.md#excelcandidate).
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   },
   "draftContent": null,
   "validationErrors": [],
@@ -8733,7 +8769,8 @@ Schema: array dari [StaffQuestionResponse](data-contracts.md#staffquestionrespon
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     }
   }
 ]
@@ -9054,7 +9091,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   }
 }
 ```
@@ -10795,7 +10833,8 @@ Schema: [StaffQuestionResponse](data-contracts.md#staffquestionresponse).
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   }
 }
 ```
@@ -12524,6 +12563,8 @@ Schema: [CheckoutSession](data-contracts.md#checkoutsession).
   "status": "PENDING",
   "planId": "00000000-0000-4000-8000-000000000060",
   "planCode": "PREMIUM_MONTH_R1",
+  "planName": "Premium 1 bulan",
+  "planMonths": 1,
   "paymentMethod": "QRIS",
   "paymentFlow": "CORE_API",
   "amountMinor": 29000,
@@ -12607,6 +12648,8 @@ Schema: [CheckoutSession](data-contracts.md#checkoutsession).
   "status": "PENDING",
   "planId": "00000000-0000-4000-8000-000000000060",
   "planCode": "PREMIUM_MONTH_R1",
+  "planName": "Premium 1 bulan",
+  "planMonths": 1,
   "paymentMethod": "QRIS",
   "paymentFlow": "CORE_API",
   "amountMinor": 29000,
@@ -12904,7 +12947,11 @@ Schema: [PageResponseVoucherResponse](data-contracts.md#pageresponsevoucherrespo
       "archivedAt": null,
       "reserved": 1,
       "used": 4,
-      "available": 95
+      "available": 95,
+      "showToStudents": true,
+      "showBanner": true,
+      "showPopup": true,
+      "repeatAfterDays": 3
     }
   ],
   "total": 1,
@@ -12963,7 +13010,11 @@ Schema: [VoucherResponse](data-contracts.md#voucherresponse).
   "archivedAt": null,
   "reserved": 1,
   "used": 4,
-  "available": 95
+  "available": 95,
+  "showToStudents": true,
+  "showBanner": true,
+  "showPopup": true,
+  "repeatAfterDays": 3
 }
 ```
 
@@ -13011,6 +13062,10 @@ Body: [CreateVoucherRequest](data-contracts.md#createvoucherrequest). Wajib/vali
   "totalQuota": 100,
   "perAccountLimit": 1,
   "active": true,
+  "showToStudents": true,
+  "showBanner": true,
+  "showPopup": true,
+  "repeatAfterDays": 3,
   "reason": "Promo akhir tahun yang sudah disetujui"
 }
 ```
@@ -13033,12 +13088,17 @@ Schema: [VoucherResponse](data-contracts.md#voucherresponse).
   "archivedAt": null,
   "reserved": 0,
   "used": 0,
-  "available": 100
+  "available": 100,
+  "showToStudents": true,
+  "showBanner": true,
+  "showPopup": true,
+  "repeatAfterDays": 3
 }
 ```
 
 - Kode disimpan huruf besar, 2-40 karakter: huruf, angka, tanda hubung, atau garis bawah.
 - Potongan harus menyisakan nominal yang tetap dibayar.
+- showToStudents=true memerlukan showBanner atau showPopup.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -13050,6 +13110,7 @@ Schema: [VoucherResponse](data-contracts.md#voucherresponse).
 - 422 INVALID_VOUCHER_QUOTA.
 - 422 VOUCHER_PLAN_INVALID.
 - 422 VOUCHER_DISCOUNT_INVALID.
+- 422 INVALID_VOUCHER_DISPLAY.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e188"></a>
@@ -13084,6 +13145,7 @@ Body: [UpdateVoucherRequest](data-contracts.md#updatevoucherrequest). Wajib/vali
 {
   "totalQuota": 150,
   "active": false,
+  "repeatAfterDays": null,
   "reason": "Promo akhir tahun yang sudah disetujui"
 }
 ```
@@ -13106,9 +13168,16 @@ Schema: [VoucherResponse](data-contracts.md#voucherresponse).
   "archivedAt": null,
   "reserved": 1,
   "used": 4,
-  "available": 145
+  "available": 145,
+  "showToStudents": true,
+  "showBanner": true,
+  "showPopup": true,
+  "repeatAfterDays": null
 }
 ```
+
+- repeatAfterDays: kirim null untuk menampilkan popup sekali saja. Tidak mengirim field berarti nilai lama dipakai.
+- showToStudents=true memerlukan showBanner atau showPopup.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -13121,6 +13190,7 @@ Schema: [VoucherResponse](data-contracts.md#voucherresponse).
 - 422 INVALID_VOUCHER_QUOTA.
 - 422 VOUCHER_PLAN_INVALID.
 - 422 VOUCHER_DISCOUNT_INVALID.
+- 422 INVALID_VOUCHER_DISPLAY.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 <a id="e189"></a>
@@ -13204,12 +13274,28 @@ Schema: [AssessmentStatus](data-contracts.md#assessmentstatus).
     "improvements": [
       "Penalaran Matematika"
     ]
+  },
+  "availability": {
+    "ready": true,
+    "questionCount": 12,
+    "durationSeconds": 900,
+    "versionId": "00000000-0000-4000-8000-000000000151",
+    "reasonCode": null,
+    "sections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "name": "Penalaran Umum",
+        "questionCount": 12
+      }
+    ]
   }
 }
 ```
 
 - status: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.
 - strengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements.
+- availability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.
+- Soal dan availability.sections diurutkan per subtes.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -13260,12 +13346,28 @@ Schema: [AssessmentStatus](data-contracts.md#assessmentstatus).
     "improvements": [
       "Penalaran Matematika"
     ]
+  },
+  "availability": {
+    "ready": true,
+    "questionCount": 12,
+    "durationSeconds": 900,
+    "versionId": "00000000-0000-4000-8000-000000000151",
+    "reasonCode": null,
+    "sections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "name": "Penalaran Umum",
+        "questionCount": 12
+      }
+    ]
   }
 }
 ```
 
 - status: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.
 - Jenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404.
+- availability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.
+- Soal dan availability.sections diurutkan per subtes.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -15582,7 +15684,8 @@ Schema: [BulkPublishResponse](data-contracts.md#bulkpublishresponse).
         "shuffleAllowed": false,
         "images": [],
         "answerType": "SINGLE_CHOICE",
-        "answerPayload": null
+        "answerPayload": null,
+        "passage": null
       }
     }
   ]
@@ -15957,6 +16060,386 @@ Schema: [IntegrityEventResponse](data-contracts.md#integrityeventresponse).
 - 409 IDEMPOTENCY_CONFLICT.
 - 409 INTEGRITY_NOT_APPLICABLE.
 - 409 ATTEMPT_CLOSED.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Latihan per kategori
+
+<a id="e221"></a>
+### 221. Kategori latihan campuran
+
+**GET `/api/v1/practice/categories`**
+
+Kategori ujian aktif beserta batas soal per sesi, stok, daftar subtes, dan nilai latihan terakhir milik akun.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+GET /api/v1/practice/categories HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PracticeCategoriesResponse](data-contracts.md#practicecategoriesresponse).
+
+```json
+{
+  "items": [
+    {
+      "category": "UTBK",
+      "maxQuestionCount": 40,
+      "secondsPerQuestion": 120,
+      "questionCount": 120,
+      "subtests": [
+        {
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "name": "Penalaran Umum",
+          "examTypeId": "00000000-0000-4000-8000-000000000025",
+          "examType": "SNBT",
+          "questionCount": 120,
+          "maxQuestionCount": 50
+        }
+      ],
+      "latestScore": {
+        "attemptId": "00000000-0000-4000-8000-000000000006",
+        "score": 80,
+        "completedAt": "2026-12-30T08:15:00Z"
+      }
+    }
+  ]
+}
+```
+
+- Hanya menghitung sumber yang diterbitkan admin dan subtes yang ikut latihan menurut pemetaan admin.
+- maxQuestionCount adalah angka terkecil antara batas admin per jenis ujian dan stok. Nilai 0 berarti belum bisa dimulai.
+- Untuk SEKOLAH, siswa memilih satu mapel. Pakai maxQuestionCount pada subtes, dan kelompokkan dengan examTypeId karena nama mapel berulang antarjenjang.
+- Selain SEKOLAH, jika satu kategori punya beberapa jenis ujian, yang dipakai adalah jenis dengan stok terbanyak.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e222"></a>
+### 222. Batas soal latihan per jenis ujian
+
+**GET `/api/v1/admin/practice-limits`**
+
+Daftar jenis ujian aktif dan batas soal per sesi latihan campuran. Tanpa pengaturan, batasnya 50.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+GET /api/v1/admin/practice-limits HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [PracticeLimitsResponse](data-contracts.md#practicelimitsresponse).
+
+```json
+{
+  "items": [
+    {
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "category": "UTBK",
+      "examType": "SNBT",
+      "maxQuestionCount": 40
+    }
+  ]
+}
+```
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e223"></a>
+### 223. Ubah batas soal latihan
+
+**PUT `/api/v1/admin/practice-limits/{examTypeId}`**
+
+Mengatur batas 10 sampai 50 soal untuk satu jenis ujian. Aksi dicatat di audit.
+
+Akses: **Session + role PLATFORM_ADMIN**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| examTypeId | path | Ya | string (uuid); — |
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+PUT /api/v1/admin/practice-limits/00000000-0000-4000-8000-000000000025 HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [PracticeLimitRequest](data-contracts.md#practicelimitrequest). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "maxQuestionCount": 40,
+  "reason": "Menyesuaikan panjang sesi latihan"
+}
+```
+
+#### Response
+
+Schema: [PracticeLimit](data-contracts.md#practicelimit).
+
+```json
+{
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "category": "UTBK",
+  "examType": "SNBT",
+  "maxQuestionCount": 40
+}
+```
+
+- Berlaku untuk latihan campuran yang baru dimulai. Latihan per topik dan per sumber soal tidak berubah.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- Gunakan UUID/position yang valid. Resource tidak tersedia/tidak dimiliki memberi 404; pemetaan error konversi parameter masih perlu diseragamkan.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
+- 404 EXAM_TYPE_NOT_FOUND.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Checkout dan pembayaran
+
+<a id="e224"></a>
+### 224. Voucher yang ditampilkan ke siswa
+
+**GET `/api/v1/users/current/voucher-offers`**
+
+Voucher yang dipilih admin untuk ditampilkan dan masih bisa dipakai akun ini, dari potongan terbesar.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+GET /api/v1/users/current/voucher-offers HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [VoucherOffersResponse](data-contracts.md#voucheroffersresponse).
+
+```json
+{
+  "items": [
+    {
+      "code": "HEMAT10",
+      "discountMinor": 10000,
+      "endsAt": "2027-01-31T16:59:59Z",
+      "showBanner": true,
+      "showPopup": true,
+      "repeatAfterDays": 3,
+      "plan": {
+        "id": "00000000-0000-4000-8000-000000000060",
+        "name": "Premium 1 bulan",
+        "months": 1,
+        "amountMinor": 39000,
+        "currency": "IDR"
+      }
+    }
+  ]
+}
+```
+
+- items kosong untuk akun Premium, atau jika kuota maupun batas per akun sudah habis.
+- repeatAfterDays=null berarti popup cukup tampil sekali.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+
+## Skor coba 5 soal
+
+<a id="e225"></a>
+### 225. Baca skor coba 5 soal
+
+**GET `/api/v1/users/current/trial-result`**
+
+Mengembalikan skor yang tersimpan untuk akun ini.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Contoh request
+
+```http
+GET /api/v1/users/current/trial-result HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+```
+
+Body request: **tidak ada**.
+
+#### Response
+
+Schema: [TrialResult](data-contracts.md#trialresult).
+
+```json
+{
+  "category": "CPNS",
+  "completedAt": "2026-12-30T08:15:00Z",
+  "items": [
+    {
+      "topic": "TWK",
+      "correct": true
+    },
+    {
+      "topic": "TIU",
+      "correct": false
+    },
+    {
+      "topic": "TIU",
+      "correct": true
+    },
+    {
+      "topic": "TKP",
+      "correct": false
+    },
+    {
+      "topic": "TKP",
+      "correct": true
+    }
+  ]
+}
+```
+
+- Akun tanpa skor mendapat 204 tanpa body.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
+
+<a id="e226"></a>
+### 226. Simpan skor coba 5 soal
+
+**PUT `/api/v1/users/current/trial-result`**
+
+Menyimpan skor yang dikerjakan sebelum mendaftar. Satu hasil per akun.
+
+Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
+
+#### Parameter dan header
+
+| Nama | Letak | Wajib | Tipe / batas |
+|---|---|---|---|
+| X-CSRF-TOKEN | header | Ya | string; — |
+
+#### Contoh request
+
+```http
+PUT /api/v1/users/current/trial-result HTTP/1.1
+Host: localhost:8080
+Cookie: JSESSIONID=example-session
+X-CSRF-TOKEN: example-csrf-token
+Content-Type: application/json
+```
+
+Body: [TrialResult](data-contracts.md#trialresult). Wajib/validasi setiap key ada pada kamus DTO.
+
+```json
+{
+  "category": "CPNS",
+  "completedAt": "2026-12-30T08:15:00Z",
+  "items": [
+    {
+      "topic": "TWK",
+      "correct": true
+    },
+    {
+      "topic": "TIU",
+      "correct": false
+    },
+    {
+      "topic": "TIU",
+      "correct": true
+    },
+    {
+      "topic": "TKP",
+      "correct": false
+    },
+    {
+      "topic": "TKP",
+      "correct": true
+    }
+  ]
+}
+```
+
+#### Response
+
+Schema: [TrialResult](data-contracts.md#trialresult).
+
+```json
+{
+  "category": "CPNS",
+  "completedAt": "2026-12-30T08:15:00Z",
+  "items": [
+    {
+      "topic": "TWK",
+      "correct": true
+    },
+    {
+      "topic": "TIU",
+      "correct": false
+    },
+    {
+      "topic": "TIU",
+      "correct": true
+    },
+    {
+      "topic": "TKP",
+      "correct": false
+    },
+    {
+      "topic": "TKP",
+      "correct": true
+    }
+  ]
+}
+```
+
+- Hasil pertama yang dipakai. Jika sudah ada, respons berisi hasil yang tersimpan, bukan yang baru dikirim.
+- completedAt harus dalam 7 hari terakhir. items tepat 5.
+- Skor dihitung di browser, jadi tidak dipakai untuk poin, peringkat, riwayat, asesmen, atau kuota.
+
+#### Error/kondisi yang perlu ditangani
+
+- 401 tanpa session login atau sesi dicabut; 403 bila role/CSRF menolak.
+- 400 pada validasi/deserialisasi, 403 CSRF_INVALID bila token/cookie tidak cocok.
 - 500 INTERNAL_ERROR untuk kegagalan tak terduga; cocokkan requestId dengan log.
 
 ## Sumber dan pemeliharaan

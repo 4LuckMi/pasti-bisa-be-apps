@@ -98,6 +98,11 @@ scoring dan pemeriksaan expiry. Pemisahan antrean/kapasitas worker termasuk road
 | V48 | Jumlah soal per sesi latihan untuk tiap subtes, diatur admin |
 | V49 | Template soal V3 Kedinasan SKD dan TKA SMA mapel wajib beserta topiknya; kategori Sekolah tampil sebagai TKA |
 | V50 | Jenis ujian, mapel, topik, dan template soal V3 untuk TKA SMP, TKA SD, TKA SMA Pilihan MIPA, dan TKA SMA Pilihan IPS |
+| V51 | Pengaturan tampilan voucher ke siswa: banner, popup, dan jeda tampil |
+| V52 | Batas soal latihan campuran per jenis ujian |
+| V53 | Target siswa boleh disimpan tanpa instansi |
+| V54 | Membersihkan titik penomoran di awal pilihan hasil impor lama; cadangkan database sebelum menjalankannya |
+| V55 | Skor coba 5 soal per akun |
 
 Migrasi berjalan otomatis saat startup aplikasi. File migration harus berada dalam JAR image terbaru.
 
@@ -241,6 +246,25 @@ tersedia. Pekerjaan yang masih perlu dibuat/diverifikasi: HTTPS dan reverse prox
 frontend, session persistence lintas instance/restart, secret manager platform, monitoring/alert,
 backup/restore PostgreSQL **dan** storage, orphan cleanup file, kualitas parser PDF nyata dan scanner/CDR.
 Jangan menganggap bind mount storage lokal otomatis merupakan backup off-host.
+
+### Alamat IP pengunjung di belakang proxy
+
+Batas login (30 per 15 menit) dan pendaftaran (100 per jam) dihitung per IP pengunjung. Backend membacanya dari
+header `X-Forwarded-For` lewat `server.forward-headers-strategy=native`, yang mengambil alamat publik paling kanan.
+
+1. Proxy terdepan harus mengirim IP asli, misalnya di Nginx:
+   `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`
+2. `BACKEND_URL` pada frontend memakai alamat internal Docker. Jika memakai URL publik, IP server ikut tercatat
+   sebagai pengunjung dan semua siswa berbagi satu batas.
+3. Port backend tidak dibuka langsung ke internet, karena pengirim bisa menulis header itu sendiri.
+
+Untuk memeriksanya, coba login atau daftar dari dua jaringan berbeda, lalu jalankan:
+
+```sql
+SELECT scope, count(DISTINCT subject_hash) FROM request_rate_limit GROUP BY scope;
+```
+
+Hasil 1 untuk `auth-login-ip` atau `auth-register-ip` berarti IP asli belum sampai ke backend.
 
 ## Memperbarui dokumentasi
 

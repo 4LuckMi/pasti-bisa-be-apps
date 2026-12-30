@@ -27,6 +27,7 @@ public class JdbcInitialAssessmentRepository implements InitialAssessmentReposit
             FROM approved_question_pool pool JOIN question_version v ON v.id=pool.version_id
             JOIN question q ON q.id=v.question_id JOIN subtest s ON s.id=q.subtest_id
             WHERE v.id IN (:ids)
+            ORDER BY subtest_template_position(s.id),s.code,s.id
             """,params,(r,n)->new QuestionRow(r.getObject("version_id",UUID.class),r.getObject("question_id",UUID.class),
                 r.getObject("subtest_id",UUID.class),r.getString("subtest_name"),r.getObject("exam_type_id",UUID.class)));
         require(rows.size()==12,"ASSESSMENT_QUESTIONS_INVALID","All assessment questions must be published and active");
@@ -64,8 +65,14 @@ public class JdbcInitialAssessmentRepository implements InitialAssessmentReposit
             jdbc.update("INSERT INTO blueprint_section(id,blueprint_version_id,subtest_id,position,item_count,filters) VALUES(:id,:version,:subtest,:position,:count,'{}')",
                 p("id",section).addValue("version",blueprintVersionId).addValue("subtest",row.subtestId()).addValue("position",sectionPosition++).addValue("count",count));
         }
-        for(int index=0;index<body.questionVersionIds().size();index++){
-            UUID requested=body.questionVersionIds().get(index);QuestionRow row=rows.stream().filter(q->q.versionId().equals(requested)).findFirst().orElseThrow();
+        // Soal satu subtes dikumpulkan berurutan; di dalam subtes, urutan pilihan admin dipertahankan.
+        var subtestByVersion = new HashMap<UUID, UUID>();
+        rows.forEach(row -> subtestByVersion.put(row.versionId(), row.subtestId()));
+        var subtestOrder = new ArrayList<>(sectionBySubtest.keySet());
+        var ordered = new ArrayList<>(body.questionVersionIds());
+        ordered.sort(Comparator.comparingInt(chosen -> subtestOrder.indexOf(subtestByVersion.get(chosen))));
+        for(int index=0;index<ordered.size();index++){
+            UUID requested=ordered.get(index);QuestionRow row=rows.stream().filter(q->q.versionId().equals(requested)).findFirst().orElseThrow();
             jdbc.update("INSERT INTO initial_assessment_item(assessment_version_id,position,question_id,question_version_id,section_id) VALUES(:assessment,:position,:question,:version,:section)",
                 p("assessment",assessmentId).addValue("position",index+1).addValue("question",row.questionId()).addValue("version",row.versionId()).addValue("section",sectionBySubtest.get(row.subtestId())));
         }
@@ -122,8 +129,22 @@ public class JdbcInitialAssessmentRepository implements InitialAssessmentReposit
     @Override public boolean completed(UUID userId,UUID trackId){return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM attempt WHERE user_id=:id AND assessment_track_id=:track AND mode='ASSESSMENT' AND status='COMPLETED')",p("id",userId).addValue("track",trackId),Boolean.class));}
     @Override public List<FixedItem> items(UUID id){return jdbc.query("""
         SELECT i.section_id,i.question_id,i.question_version_id,v.shuffle_allowed,v.answer_type FROM initial_assessment_item i
-        JOIN question_version v ON v.id=i.question_version_id WHERE i.assessment_version_id=:id ORDER BY i.position
+        JOIN question_version v ON v.id=i.question_version_id JOIN blueprint_section section ON section.id=i.section_id
+        WHERE i.assessment_version_id=:id
+        ORDER BY subtest_template_position(section.subtest_id),section.position,i.position
         """,p("id",id),(r,n)->new FixedItem(r.getObject("section_id",UUID.class),new PoolItem(r.getObject("question_id",UUID.class),r.getObject("question_version_id",UUID.class),r.getBoolean("shuffle_allowed"),r.getString("answer_type"))));}
+    @Override public List<AssessmentSection> sections(UUID id) {
+        return jdbc.query("""
+            SELECT s.id,s.name,count(*)::int AS question_count
+            FROM initial_assessment_item i
+            JOIN blueprint_section section ON section.id=i.section_id
+            JOIN subtest s ON s.id=section.subtest_id
+            WHERE i.assessment_version_id=:id
+            GROUP BY s.id,s.name,section.position
+            ORDER BY subtest_template_position(s.id),section.position
+            """, p("id", id), (r, n) -> new AssessmentSection(r.getObject("id", UUID.class), r.getString("name"),
+                r.getInt("question_count")));
+    }
     @Override public void attachAttempt(UUID attemptId,UUID assessmentVersionId){jdbc.update("""
         UPDATE attempt a SET initial_assessment_version_id=:assessment,assessment_track_id=v.track_id
         FROM initial_assessment_version v WHERE a.id=:id AND v.id=:assessment

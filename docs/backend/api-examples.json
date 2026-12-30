@@ -257,7 +257,8 @@
     "images": [],
     "answerType": "SINGLE_CHOICE",
     "selectedOptionIds": [],
-    "response": null
+    "response": null,
+    "passage": null
   },
   "AnswerRequest": {
     "selectedOptionId": "00000000-0000-4000-8000-000000000012",
@@ -357,7 +358,8 @@
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   },
   "ImportMetadata": {
     "subtestId": "00000000-0000-4000-8000-000000000004",
@@ -407,7 +409,8 @@
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     },
     "draftContent": null,
     "validationErrors": [],
@@ -438,7 +441,8 @@
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     },
     "usageScope": "TRYOUT"
   },
@@ -473,7 +477,8 @@
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     }
   },
   "ApiError": {
@@ -1149,7 +1154,8 @@
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     },
     "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
   },
@@ -1279,7 +1285,8 @@
         "shuffleAllowed": false,
         "images": [],
         "answerType": "SINGLE_CHOICE",
-        "answerPayload": null
+        "answerPayload": null,
+        "passage": null
       }
     },
     "revision": 0
@@ -1391,12 +1398,52 @@
     "stemPreview": "Berapa hasil satu tambah satu?",
     "batchId": null
   },
+  "TrialItem": {
+    "topic": "TIU",
+    "correct": true
+  },
+  "TrialResult": {
+    "category": "CPNS",
+    "completedAt": "2026-12-30T08:15:00Z",
+    "items": [
+      {
+        "topic": "TWK",
+        "correct": true
+      },
+      {
+        "topic": "TIU",
+        "correct": false
+      },
+      {
+        "topic": "TIU",
+        "correct": true
+      },
+      {
+        "topic": "TKP",
+        "correct": false
+      },
+      {
+        "topic": "TKP",
+        "correct": true
+      }
+    ]
+  },
   "JsonNode": {},
   "QuestionImage": {
     "fileId": "00000000-0000-4000-8000-000000000130",
     "target": "STEM",
     "optionCode": null,
     "position": 0
+  },
+  "PracticeLimitRequest": {
+    "maxQuestionCount": 40,
+    "reason": "Menyesuaikan panjang sesi latihan"
+  },
+  "PracticeLimit": {
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "category": "UTBK",
+    "examType": "SNBT",
+    "maxQuestionCount": 40
   },
   "VisitorEventRequest": {
     "clientEventId": "00000000-0000-4000-8000-000000000164",
@@ -1638,7 +1685,8 @@
           "shuffleAllowed": false,
           "images": [],
           "answerType": "SINGLE_CHOICE",
-          "answerPayload": null
+          "answerPayload": null,
+          "passage": null
         }
       }
     ]
@@ -1996,6 +2044,8 @@
     "status": "PENDING",
     "planId": "00000000-0000-4000-8000-000000000060",
     "planCode": "PREMIUM_MONTH_R1",
+    "planName": "Premium 1 bulan",
+    "planMonths": 1,
     "paymentMethod": "QRIS",
     "paymentFlow": "CORE_API",
     "amountMinor": 29000,
@@ -2058,6 +2108,10 @@
     "totalQuota": 100,
     "perAccountLimit": 1,
     "active": true,
+    "showToStudents": true,
+    "showBanner": true,
+    "showPopup": true,
+    "repeatAfterDays": 3,
     "reason": "Promo akhir tahun yang sudah disetujui"
   },
   "VoucherResponse": {
@@ -2073,7 +2127,11 @@
     "archivedAt": null,
     "reserved": 1,
     "used": 4,
-    "available": 95
+    "available": 95,
+    "showToStudents": true,
+    "showBanner": true,
+    "showPopup": true,
+    "repeatAfterDays": 3
   },
   "TaxonomyItem": {
     "id": "00000000-0000-4000-8000-000000000090",
@@ -2443,7 +2501,8 @@
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     }
   },
   "ExcelCandidate": {
@@ -2475,7 +2534,8 @@
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     },
     "draftContent": null,
     "validationErrors": [],
@@ -2495,12 +2555,20 @@
   "UpdateVoucherRequest": {
     "totalQuota": 150,
     "active": false,
+    "repeatAfterDays": null,
     "reason": "Promo akhir tahun yang sudah disetujui"
   },
   "QuestionSourceStatusRequest": {
     "status": "ARCHIVED",
     "expectedRevision": 3,
     "reason": "Menghentikan sumber selama peninjauan materi"
+  },
+  "PracticeSection": {
+    "subtestId": "00000000-0000-4000-8000-000000000003",
+    "code": "TWK",
+    "name": "Tes Wawasan Kebangsaan",
+    "availableCount": 100,
+    "questionCount": 15
   },
   "QuestionSourceAvailability": {
     "source": {
@@ -2547,12 +2615,68 @@
       }
     ]
   },
+  "PracticeSectionRequest": {
+    "subtestId": "00000000-0000-4000-8000-000000000003",
+    "questionCount": 15
+  },
+  "QuestionSourcePublicationRequest": {
+    "published": true,
+    "practiceSections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000003",
+        "questionCount": 15
+      }
+    ],
+    "expectedRevision": 3,
+    "reason": "Materi sudah diperiksa dan siap untuk siswa"
+  },
   "BlueprintMetadataRequest": {
     "packageNumber": 1,
     "editionYear": 2027,
     "description": "Paket latihan UTBK edisi 2027",
     "expectedRevision": 0,
     "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
+  },
+  "OfferPlan": {
+    "id": "00000000-0000-4000-8000-000000000060",
+    "name": "Premium 1 bulan",
+    "months": 1,
+    "amountMinor": 39000,
+    "currency": "IDR"
+  },
+  "VoucherOffer": {
+    "code": "HEMAT10",
+    "discountMinor": 10000,
+    "endsAt": "2027-01-31T16:59:59Z",
+    "showBanner": true,
+    "showPopup": true,
+    "repeatAfterDays": 3,
+    "plan": {
+      "id": "00000000-0000-4000-8000-000000000060",
+      "name": "Premium 1 bulan",
+      "months": 1,
+      "amountMinor": 39000,
+      "currency": "IDR"
+    }
+  },
+  "VoucherOffersResponse": {
+    "items": [
+      {
+        "code": "HEMAT10",
+        "discountMinor": 10000,
+        "endsAt": "2027-01-31T16:59:59Z",
+        "showBanner": true,
+        "showPopup": true,
+        "repeatAfterDays": 3,
+        "plan": {
+          "id": "00000000-0000-4000-8000-000000000060",
+          "name": "Premium 1 bulan",
+          "months": 1,
+          "amountMinor": 39000,
+          "currency": "IDR"
+        }
+      }
+    ]
   },
   "ScheduledRenewal": {
     "startsAt": "2026-12-01T00:00:00Z",
@@ -2566,6 +2690,20 @@
       "currency": "IDR"
     }
   },
+  "AssessmentAvailability": {
+    "ready": true,
+    "questionCount": 12,
+    "durationSeconds": 900,
+    "versionId": "00000000-0000-4000-8000-000000000151",
+    "reasonCode": null,
+    "sections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "name": "Penalaran Umum",
+        "questionCount": 12
+      }
+    ]
+  },
   "AssessmentResult": {
     "score": 75,
     "strengths": [
@@ -2574,6 +2712,11 @@
     "improvements": [
       "Penalaran Matematika"
     ]
+  },
+  "AssessmentSection": {
+    "subtestId": "00000000-0000-4000-8000-000000000004",
+    "name": "Penalaran Umum",
+    "questionCount": 12
   },
   "AssessmentStatus": {
     "trackId": "00000000-0000-4000-8000-000000000152",
@@ -2588,6 +2731,20 @@
       ],
       "improvements": [
         "Penalaran Matematika"
+      ]
+    },
+    "availability": {
+      "ready": true,
+      "questionCount": 12,
+      "durationSeconds": 900,
+      "versionId": "00000000-0000-4000-8000-000000000151",
+      "reasonCode": null,
+      "sections": [
+        {
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "name": "Penalaran Umum",
+          "questionCount": 12
+        }
       ]
     }
   },
@@ -2682,6 +2839,10 @@
         "active": false
       }
     ]
+  },
+  "PassageResponse": {
+    "title": null,
+    "text": "Contoh bacaan yang tampil di samping pertanyaan."
   },
   "QuestionImageResponse": {
     "assetId": "00000000-0000-4000-8000-000000000131",
@@ -2802,7 +2963,8 @@
           "shuffleAllowed": false,
           "images": [],
           "answerType": "SINGLE_CHOICE",
-          "answerPayload": null
+          "answerPayload": null,
+          "passage": null
         },
         "draftContent": null,
         "validationErrors": [],
@@ -3186,6 +3348,65 @@
     "pointsCost": 100,
     "validityDays": 30
   },
+  "LatestScore": {
+    "attemptId": "00000000-0000-4000-8000-000000000006",
+    "score": 80,
+    "completedAt": "2026-12-30T08:15:00Z"
+  },
+  "PracticeCategoriesResponse": {
+    "items": [
+      {
+        "category": "UTBK",
+        "maxQuestionCount": 40,
+        "secondsPerQuestion": 120,
+        "questionCount": 120,
+        "subtests": [
+          {
+            "subtestId": "00000000-0000-4000-8000-000000000004",
+            "name": "Penalaran Umum",
+            "examTypeId": "00000000-0000-4000-8000-000000000025",
+            "examType": "SNBT",
+            "questionCount": 120,
+            "maxQuestionCount": 50
+          }
+        ],
+        "latestScore": {
+          "attemptId": "00000000-0000-4000-8000-000000000006",
+          "score": 80,
+          "completedAt": "2026-12-30T08:15:00Z"
+        }
+      }
+    ]
+  },
+  "PracticeCategory": {
+    "category": "UTBK",
+    "maxQuestionCount": 40,
+    "secondsPerQuestion": 120,
+    "questionCount": 120,
+    "subtests": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "name": "Penalaran Umum",
+        "examTypeId": "00000000-0000-4000-8000-000000000025",
+        "examType": "SNBT",
+        "questionCount": 120,
+        "maxQuestionCount": 50
+      }
+    ],
+    "latestScore": {
+      "attemptId": "00000000-0000-4000-8000-000000000006",
+      "score": 80,
+      "completedAt": "2026-12-30T08:15:00Z"
+    }
+  },
+  "PracticeSubtest": {
+    "subtestId": "00000000-0000-4000-8000-000000000004",
+    "name": "Penalaran Umum",
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "examType": "SNBT",
+    "questionCount": 120,
+    "maxQuestionCount": 50
+  },
   "PageResponsePlan": {
     "items": [
       {
@@ -3275,7 +3496,7 @@
     "completedAttempts": 2,
     "rankedParticipants": 1
   },
-  "PageResponseTryoutCard": {
+  "TryoutPage": {
     "items": [
       {
         "id": "00000000-0000-4000-8000-000000000002",
@@ -3298,7 +3519,11 @@
     ],
     "total": 1,
     "offset": 0,
-    "limit": 20
+    "limit": 12,
+    "counts": {
+      "CPNS": 14,
+      "UTBK": 22
+    }
   },
   "PageResponseSourceCard": {
     "items": [
@@ -3390,7 +3615,11 @@
         "archivedAt": null,
         "reserved": 1,
         "used": 4,
-        "available": 95
+        "available": 95,
+        "showToStudents": true,
+        "showBanner": true,
+        "showPopup": true,
+        "repeatAfterDays": 3
       }
     ],
     "total": 1,
@@ -3767,6 +3996,16 @@
       "OWN_PROFILE"
     ]
   },
+  "PracticeLimitsResponse": {
+    "items": [
+      {
+        "examTypeId": "00000000-0000-4000-8000-000000000025",
+        "category": "UTBK",
+        "examType": "SNBT",
+        "maxQuestionCount": 40
+      }
+    ]
+  },
   "PageResponsePlanResponse": {
     "items": [
       {
@@ -4075,27 +4314,5 @@
   },
   "PolicyDeleteRequest": {
     "reason": "Pemeriksaan operasional berdasarkan tiket contoh"
-  },
-  "QuestionSourcePublicationRequest": {
-    "published": true,
-    "practiceSections": [
-      {
-        "subtestId": "00000000-0000-4000-8000-000000000003",
-        "questionCount": 15
-      }
-    ],
-    "expectedRevision": 3,
-    "reason": "Materi sudah diperiksa dan siap untuk siswa"
-  },
-  "PracticeSection": {
-    "subtestId": "00000000-0000-4000-8000-000000000003",
-    "code": "TWK",
-    "name": "Tes Wawasan Kebangsaan",
-    "availableCount": 100,
-    "questionCount": 15
-  },
-  "PracticeSectionRequest": {
-    "subtestId": "00000000-0000-4000-8000-000000000003",
-    "questionCount": 15
   }
 }

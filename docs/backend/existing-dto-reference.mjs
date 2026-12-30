@@ -44,7 +44,8 @@ function addedFields(e) {
   return {
     SessionResponse: {integrity: e.IntegrityPolicy},
     AnswerResponse: {response: null},
-    AttemptQuestionResponse: {response: null, images: []},
+    AttemptQuestionResponse: {response: null, images: [], passage: null},
+    AssessmentStatus: {availability: e.AssessmentAvailability},
     Membership: {accessEndsAt: '2026-12-01T00:00:00Z', scheduledRenewals: []},
     StudentDashboard: {dailyGoal: e.DailyGoal, weeklyGoal: e.WeeklyGoal, dailyStudyGoal: e.DailyStudyGoal, points: e.PointsSummary, recommendation: e.Recommendation},
     Cohort: {cohortType: 'WEEKLY_PERFORMANCE', code: 'UTBK_2026_11', eventStatus: 'OPEN', registrationStart: null, registrationEnd: null,
@@ -59,7 +60,7 @@ function addedFields(e) {
     TopicRequest: {code: 'ARITMETIKA'},
     BlueprintStatusRequest: {expectedRevision: 0},
     QuestionSource: {revision: 0, publishedToStudents: false, practiceQuestionCount: 40},
-    QuestionContent: {answerPayload: null},
+    QuestionContent: {answerPayload: null, passage: null},
     SectionRequest: {topicId: null, sourceYear: null},
     TemplateVersion: {schemaVersion: 1},
     WorkbookImport: {originalName: 'soal-utbk.xlsx', uploader: e.UploadUploader},

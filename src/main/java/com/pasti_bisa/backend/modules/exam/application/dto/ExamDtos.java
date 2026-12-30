@@ -14,7 +14,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public final class ExamDtos {
     private ExamDtos() {}
     public record StartTryoutRequest(@NotNull UUID tryoutId) {}
-    public record StartPracticeRequest(@NotNull UUID topicId, @Min(1) @Max(50) int questionCount) {}
+    @Schema(description = "Send topicId, or category (with subtestId only for SEKOLAH)")
+    public record StartPracticeRequest(UUID topicId, @Pattern(regexp = "(?i)UTBK|CPNS|KEDINASAN|SEKOLAH") String category,
+            UUID subtestId, @NotNull @Min(1) @Max(50) Integer questionCount) {
+        public StartPracticeRequest(UUID topicId, int questionCount) {
+            this(topicId, null, null, questionCount);
+        }
+    }
     public record AnswerRequest(UUID selectedOptionId, Boolean flagged, @NotNull @Min(0) Integer expectedRevision,@jakarta.validation.constraints.Size(max=5) List<@NotNull UUID> selectedOptionIds,
             @Schema(type="object",implementation=Object.class) JsonNode response) {
         public AnswerRequest { if(flagged==null) flagged=false; }

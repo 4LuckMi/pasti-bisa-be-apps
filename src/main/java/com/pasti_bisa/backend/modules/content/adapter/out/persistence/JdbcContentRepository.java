@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.pasti_bisa.backend.modules.content.application.ContentRepository;
 import com.pasti_bisa.backend.modules.content.application.StorageProvider;
 import com.pasti_bisa.backend.modules.content.application.dto.ContentDtos.*;
@@ -127,7 +128,7 @@ public class JdbcContentRepository implements ContentRepository {
         CandidateResponse candidate=lockCandidate(batchId,candidateId);
         if(candidate.questionId()!=null) throw new BusinessException(409,"CANDIDATE_ALREADY_SAVED","Create a new question version instead");
         jdbc.update("UPDATE import_candidate SET draft_content=:content::jsonb,validation_errors=:errors::jsonb WHERE id=:id",
-                p("id",candidateId).addValue("content",json.writeValueAsString(content)).addValue("errors",json.writeValueAsString(errors)));
+                p("id",candidateId).addValue("content",json.writeValueAsString(content.keepPassage(candidate.draftContent()==null?candidate.extractedContent():candidate.draftContent()))).addValue("errors",json.writeValueAsString(errors)));
         refreshCounts(batchId);
     }
     private CandidateResponse lockCandidate(UUID batchId,UUID id) {
@@ -158,9 +159,16 @@ public class JdbcContentRepository implements ContentRepository {
         audit(actor,"QUESTION_DRAFT_CREATED",id);
         return question(id);
     }
+    static ObjectNode stem(JsonMapper json, QuestionContent content) {
+        var stem = json.createObjectNode().put("text", content.stemText());
+        if (content.passage() != null) {
+            stem.put("passage", content.passage());
+        }
+        return stem;
+    }
     private void insertVersion(UUID actor,UUID questionId,int number,QuestionContent content,Integer year,String title,Integer page) {
         UUID version=UUID.randomUUID();
-        var stem=json.createObjectNode().put("text",content.stemText());
+        var stem=stem(json,content);
         var params=p("id",version).addValue("questionId",questionId).addValue("number",number).addValue("actor",actor)
                 .addValue("stem",json.writeValueAsString(stem)).addValue("explanation",content.explanation()).addValue("shuffle",content.shuffleAllowed())
                 .addValue("year",year,java.sql.Types.INTEGER).addValue("title",title).addValue("page",page,java.sql.Types.INTEGER);
@@ -183,15 +191,15 @@ public class JdbcContentRepository implements ContentRepository {
     private QuestionResponse readQuestion(UUID id,UUID versionId) {
         var question=jdbc.queryForObject("""
                 SELECT q.id,q.code,q.subtest_id,q.topic_id,v.id AS version_id,v.version,v.status,v.source_year,v.source_title,v.source_page,
-                       v.stem->>'text' AS stem,v.explanation,v.shuffle_allowed,v.answer_type,v.answer_key FROM question q
+                       v.stem->>'text' AS stem,v.stem->>'passage' AS passage,v.explanation,v.shuffle_allowed,v.answer_type,v.answer_key FROM question q
                 JOIN LATERAL (SELECT * FROM question_version WHERE question_id=q.id AND (:versionId::uuid IS NULL OR id=:versionId::uuid) ORDER BY version DESC LIMIT 1) v ON TRUE WHERE q.id=:id
                 """,p("id",id).addValue("versionId",versionId),(rs,row)->new QuestionResponse(id,rs.getObject("version_id",UUID.class),rs.getString("code"),rs.getInt("version"),rs.getString("status"),
                     rs.getObject("subtest_id",UUID.class),rs.getObject("topic_id",UUID.class),rs.getObject("source_year",Integer.class),rs.getString("source_title"),
-                    rs.getObject("source_page",Integer.class),new QuestionContent(rs.getString("stem"),List.of(),rs.getString("explanation"),rs.getBoolean("shuffle_allowed"),List.of(),rs.getString("answer_type"),json.readTree(rs.getString("answer_key")))));
+                    rs.getObject("source_page",Integer.class),new QuestionContent(rs.getString("stem"),List.of(),rs.getString("explanation"),rs.getBoolean("shuffle_allowed"),List.of(),rs.getString("answer_type"),json.readTree(rs.getString("answer_key")),rs.getString("passage"))));
         var options=jdbc.query("SELECT * FROM question_option WHERE question_version_id=:id ORDER BY original_position",p("id",question.versionId()),
                 (rs,row)->new OptionDraft(rs.getString("option_code"),json.readTree(rs.getString("content")).get("text").asString(),rs.getBoolean("correct_key"),rs.getBigDecimal("score_weight")));
         return new QuestionResponse(id,question.versionId(),question.code(),question.version(),question.status(),question.subtestId(),question.topicId(),question.sourceYear(),
-                question.sourceTitle(),question.sourcePage(),new QuestionContent(question.content().stemText(),options,question.content().explanation(),question.content().shuffleAllowed(),imageFiles.images(question.versionId()),question.content().answerType(),question.content().answerPayload()));
+                question.sourceTitle(),question.sourcePage(),new QuestionContent(question.content().stemText(),options,question.content().explanation(),question.content().shuffleAllowed(),imageFiles.images(question.versionId()),question.content().answerType(),question.content().answerPayload(),question.content().passage()));
     }
     @Override public List<QuestionResponse> questions(UUID subtest,String search,int offset,int limit) {
         return jdbc.query("""
@@ -205,7 +213,7 @@ public class JdbcContentRepository implements ContentRepository {
     @Override public QuestionResponse newVersion(UUID actor,UUID id,QuestionContent content) {
         jdbc.queryForObject("SELECT id FROM question WHERE id=:id AND archived_at IS NULL FOR UPDATE",p("id",id),UUID.class);
         var current=question(id);
-        insertVersion(actor,id,current.version()+1,content,current.sourceYear(),current.sourceTitle(),current.sourcePage());
+        insertVersion(actor,id,current.version()+1,content.keepPassage(current.content()),current.sourceYear(),current.sourceTitle(),current.sourcePage());
         String difficulty=jdbc.queryForObject("SELECT difficulty FROM question_version WHERE id=:id",p("id",current.versionId()),String.class);
         jdbc.update("UPDATE question_version SET difficulty=:difficulty WHERE question_id=:id AND version=:version AND status='DRAFT'",p("id",id).addValue("version",current.version()+1).addValue("difficulty",difficulty,java.sql.Types.VARCHAR));
         audit(actor,"QUESTION_VERSION_CREATED",id);

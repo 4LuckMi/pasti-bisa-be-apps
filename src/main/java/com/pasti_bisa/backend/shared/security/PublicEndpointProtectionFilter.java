@@ -25,7 +25,7 @@ public class PublicEndpointProtectionFilter extends OncePerRequestFilter {
     private static final int MAX_PUBLIC_JSON_BYTES = 16 * 1024;
     private static final Map<String, Rule> RULES = Map.of(
             "/api/v1/auth/login", new Rule("auth-login-ip", 30, Duration.ofMinutes(15)),
-            "/api/v1/auth/register", new Rule("auth-register-ip", 10, Duration.ofHours(1)),
+            "/api/v1/auth/register", new Rule("auth-register-ip", 100, Duration.ofHours(1)),
             "/api/v1/visitor-events", new Rule("visitor-event-ip", 120, Duration.ofMinutes(1)),
             "/api/v1/payments/webhooks/midtrans", new Rule("midtrans-webhook-ip", 120, Duration.ofMinutes(1)));
     private final RequestRateLimiter limiter;

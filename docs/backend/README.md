@@ -20,7 +20,7 @@ yang sudah dirender, navigasi bab, dan tombol Cetak/Simpan PDF. HTML dapat dibac
 | [Runbook RustFS object storage](rustfs-object-storage.md) | Prefix policy, konfigurasi dual-provider, staged cutover, smoke test dan rollback | Backend, platform ops |
 | [OpenAPI lengkap](openapi.json) | Kontrak API yang diperkaya dengan auth/error, termasuk endpoint security/infrastruktur | Integrasi, generator client |
 | [Snapshot OpenAPI runtime](openapi-runtime.json) | Hasil langsung `/api-docs`; sebagian endpoint filter Security tidak muncul di sini | Audit kontrak |
-| [Metadata skema](database-schema.json) | Metadata 79 tabel/666 kolom dari PostgreSQL V48; tidak memuat baris pengguna | Audit skema |
+| [Metadata skema](database-schema.json) | Metadata 81 tabel/679 kolom dari PostgreSQL V55; tidak memuat baris pengguna | Audit skema |
 
 Mulai dari arsitektur untuk gambaran besar; frontend dapat langsung membaca referensi endpoint dan kamus DTO.
 Diagram Mermaid disertakan di Markdown agar dapat dipelihara bersama kode; versi SVG tersedia pada
@@ -43,7 +43,7 @@ Pembayaran memakai Midtrans. Refund aktual belum terhubung ke provider; perminta
 
 ## Acuan dan batas dokumentasi
 
-- Acuan utama: controller, DTO, service, adapter persistence, konfigurasi dan migrasi V1–V48 pada repo ini.
+- Acuan utama: controller, DTO, service, adapter persistence, konfigurasi dan migrasi V1–V55 pada repo ini.
 - Contoh JSON memakai data sintetis. UUID, cookie, token dan nilai contoh bukan kredensial atau ID dari akun nyata.
 - Tidak ada envelope sukses tunggal. Beberapa endpoint mengembalikan objek, array, body kosong atau binary.
 - Field legacy seperti `question_count` tetap snake_case; DTO baru kebanyakan camelCase. Dokumentasi mempertahankan kontrak aktual.

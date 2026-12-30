@@ -229,7 +229,7 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
         if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM import_candidate WHERE sheet_id=:sheet AND id<>:id AND source_item_code=:code)",p("sheet",current.sheetId()).addValue("id",id).addValue("code",body.sourceItemCode()),Boolean.class)))errors.add("DUPLICATE_QUESTION_CODE");
         jdbc.update("""
             UPDATE import_candidate SET source_item_code=:code,topic_id=:topic,difficulty=:difficulty,draft_content=:content::jsonb,validation_errors=:errors::jsonb,expected_version_id=:expected WHERE id=:id
-            """,p("id",id).addValue("code",body.sourceItemCode()).addValue("topic",body.topicId()).addValue("difficulty",body.difficulty()).addValue("content",json.writeValueAsString(body.content())).addValue("errors",json.writeValueAsString(errors))
+            """,p("id",id).addValue("code",body.sourceItemCode()).addValue("topic",body.topicId()).addValue("difficulty",body.difficulty()).addValue("content",json.writeValueAsString(body.content().keepPassage(current.draftContent()==null?current.extractedContent():current.draftContent()))).addValue("errors",json.writeValueAsString(errors))
                 .addValue("expected",current.sourceItemCode().equals(body.sourceItemCode())?current.expectedVersionId():reviewBaseline(source.id(),current.subtestId(),body.sourceItemCode()).immutable()));
         refresh(batch);audit(actor,"WORKBOOK_CANDIDATE_CORRECTED",id,"STAFF_REVIEW");return lock(batch,id);
     }
@@ -365,7 +365,7 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
             var original=current.extractedContent();
             if(original==null){unchanged++;continue;}
             var options=original.options().isEmpty()?row.content().options():original.options().stream().map(o->{var key=row.content().options().stream().filter(n->n.code().equals(o.code())).findFirst();return key.map(k->new OptionDraft(o.code(),o.text(),k.correct(),k.weight())).orElse(o);}).toList();
-            var content=new QuestionContent(original.stemText(),options,original.explanation(),original.shuffleAllowed(),original.images(),row.content().answerType(),row.content().answerPayload());
+            var content=new QuestionContent(original.stemText(),options,original.explanation(),original.shuffleAllowed(),original.images(),row.content().answerType(),row.content().answerPayload(),original.passage());
             var errors=new java.util.LinkedHashSet<>(current.validationErrors());
             errors.removeAll(List.of("INVALID_ANSWER_KEY","ANSWER_KEY_MISSING_OR_AMBIGUOUS","OPTIONS_INCOMPLETE"));
             errors.addAll(row.errors());errors.addAll(QuestionValidator.publicationErrors(content.toDomain()));

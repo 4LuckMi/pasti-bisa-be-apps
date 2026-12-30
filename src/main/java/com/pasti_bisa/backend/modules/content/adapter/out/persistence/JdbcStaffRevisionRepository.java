@@ -55,6 +55,7 @@ public class JdbcStaffRevisionRepository implements StaffRevisionRepository {
           (SELECT count(DISTINCT b.id) FROM blueprint b JOIN blueprint_version bv ON bv.blueprint_id=b.id
            JOIN blueprint_section s ON s.blueprint_version_id=bv.id WHERE bv.id=b.active_version_id AND s.subtest_id=q.subtest_id
            AND b.status IN ('ACTIVE','PUBLISHED') AND question_usage_allowed(q.id,b.mode)
+           AND b.code NOT LIKE 'source-session:%'
            AND (s.filters->>'topicId' IS NULL OR q.topic_id=(s.filters->>'topicId')::uuid)
            AND (s.filters->>'sourceYear' IS NULL OR (SELECT source_year FROM question_version WHERE question_id=q.id AND status='PUBLISHED' ORDER BY version DESC LIMIT 1)=(s.filters->>'sourceYear')::int)
             AND (NOT EXISTS(SELECT 1 FROM blueprint_section_source ss WHERE ss.section_id=s.id)

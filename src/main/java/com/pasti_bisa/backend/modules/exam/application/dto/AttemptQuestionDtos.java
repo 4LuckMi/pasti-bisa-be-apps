@@ -26,7 +26,11 @@ public final class AttemptQuestionDtos {
             Boolean correct,
             String explanation,
             QuestionScope scope,List<QuestionImageResponse> images,String answerType,List<String> selectedOptionIds,
-            @Schema(type="object",implementation=Object.class) JsonNode response) {}
+            @Schema(type="object",implementation=Object.class) JsonNode response,
+            PassageResponse passage) {}
+
+    @Schema(description = "Reading text shown next to the question. Null for questions stored as one text")
+    public record PassageResponse(String title, String text) {}
 
     // Database projections stay internal; services control which fields reach the response.
     public record QuestionRow(

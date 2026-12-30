@@ -11,6 +11,54 @@
     }
   ],
   "paths": {
+    "/api/v1/users/current/trial-result": {
+      "get": {
+        "tags": [
+          "trial-result-controller"
+        ],
+        "operationId": "get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialResult"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "trial-result-controller"
+        ],
+        "operationId": "save",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialResult"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/current/attempts/{id}/answers/{position}": {
       "put": {
         "tags": [
@@ -215,6 +263,47 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminUserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/practice-limits/{examTypeId}": {
+      "put": {
+        "tags": [
+          "practice-limit-controller"
+        ],
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "name": "examTypeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PracticeLimitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeLimit"
                 }
               }
             }
@@ -529,7 +618,7 @@
         "tags": [
           "workbook-import-controller"
         ],
-        "operationId": "save",
+        "operationId": "save_1",
         "parameters": [
           {
             "name": "id",
@@ -1704,7 +1793,7 @@
         "tags": [
           "question-bank-controller"
         ],
-        "operationId": "save_1",
+        "operationId": "save_2",
         "parameters": [
           {
             "name": "id",
@@ -1830,7 +1919,7 @@
         "tags": [
           "content-controller"
         ],
-        "operationId": "save_2",
+        "operationId": "save_3",
         "parameters": [
           {
             "name": "id",
@@ -3935,7 +4024,7 @@
         "tags": [
           "student-profile-controller"
         ],
-        "operationId": "get",
+        "operationId": "get_1",
         "responses": {
           "200": {
             "description": "OK",
@@ -3953,7 +4042,7 @@
         "tags": [
           "student-profile-controller"
         ],
-        "operationId": "update_1",
+        "operationId": "update_2",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3983,7 +4072,7 @@
         "tags": [
           "student-privacy-controller"
         ],
-        "operationId": "get_1",
+        "operationId": "get_2",
         "responses": {
           "200": {
             "description": "OK",
@@ -4001,7 +4090,7 @@
         "tags": [
           "student-privacy-controller"
         ],
-        "operationId": "update_2",
+        "operationId": "update_3",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4165,7 +4254,7 @@
         "tags": [
           "voucher-admin-controller"
         ],
-        "operationId": "get_2",
+        "operationId": "get_3",
         "parameters": [
           {
             "name": "id",
@@ -4216,7 +4305,7 @@
         "tags": [
           "voucher-admin-controller"
         ],
-        "operationId": "update_3",
+        "operationId": "update_4",
         "parameters": [
           {
             "name": "id",
@@ -4397,6 +4486,47 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/QuestionSourceStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionSourceAvailability"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/question-sets/{id}/publication": {
+      "patch": {
+        "tags": [
+          "question-source-controller"
+        ],
+        "operationId": "publication",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionSourcePublicationRequest"
               }
             }
           },
@@ -4634,6 +4764,26 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/UserProfileResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/current/voucher-offers": {
+      "get": {
+        "tags": [
+          "voucher-offer-controller"
+        ],
+        "operationId": "offers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoucherOffersResponse"
                 }
               }
             }
@@ -5016,7 +5166,7 @@
         "tags": [
           "exam-controller"
         ],
-        "operationId": "get_3",
+        "operationId": "get_4",
         "parameters": [
           {
             "name": "id",
@@ -5320,7 +5470,7 @@
         "tags": [
           "workbook-template-controller"
         ],
-        "operationId": "get_4",
+        "operationId": "get_5",
         "parameters": [
           {
             "name": "id",
@@ -5413,7 +5563,7 @@
         "tags": [
           "workbook-import-controller"
         ],
-        "operationId": "get_5",
+        "operationId": "get_6",
         "parameters": [
           {
             "name": "id",
@@ -5808,7 +5958,7 @@
         "tags": [
           "question-set-release-controller"
         ],
-        "operationId": "get_6",
+        "operationId": "get_7",
         "parameters": [
           {
             "name": "questionSetId",
@@ -6270,7 +6420,7 @@
         "tags": [
           "content-controller"
         ],
-        "operationId": "get_7",
+        "operationId": "get_8",
         "parameters": [
           {
             "name": "id",
@@ -6467,7 +6617,7 @@
         "tags": [
           "exam-form-set-controller"
         ],
-        "operationId": "get_8",
+        "operationId": "get_9",
         "parameters": [
           {
             "name": "id",
@@ -6756,6 +6906,26 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PracticeTopicDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/practice/categories": {
+      "get": {
+        "tags": [
+          "practice-category-controller"
+        ],
+        "operationId": "categories",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeCategoriesResponse"
                 }
               }
             }
@@ -7168,7 +7338,7 @@
         "tags": [
           "health-controller"
         ],
-        "operationId": "get_9",
+        "operationId": "get_10",
         "responses": {
           "200": {
             "description": "OK",
@@ -7332,7 +7502,16 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "TITLE|NEWEST"
+              "pattern": "TITLE|NEWEST|POPULAR"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "NOT_STARTED|COMPLETED"
             }
           },
           {
@@ -7363,7 +7542,7 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResponseTryoutCard"
+                  "$ref": "#/components/schemas/TryoutPage"
                 }
               }
             }
@@ -7560,7 +7739,16 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "TITLE|NEWEST"
+              "pattern": "TITLE|NEWEST|POPULAR"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "NOT_STARTED|COMPLETED"
             }
           },
           {
@@ -8226,7 +8414,7 @@
         "tags": [
           "question-source-controller"
         ],
-        "operationId": "get_10",
+        "operationId": "get_11",
         "parameters": [
           {
             "name": "id",
@@ -8340,7 +8528,7 @@
         "tags": [
           "question-set-release-admin-controller"
         ],
-        "operationId": "get_11",
+        "operationId": "get_12",
         "parameters": [
           {
             "name": "id",
@@ -8410,6 +8598,26 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PageResponseReleaseItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/practice-limits": {
+      "get": {
+        "tags": [
+          "practice-limit-controller"
+        ],
+        "operationId": "list_8",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeLimitsResponse"
                 }
               }
             }
@@ -9036,51 +9244,53 @@
           }
         }
       }
-    },
-    "/api/v1/admin/question-sets/{id}/publication": {
-      "patch": {
-        "tags": [
-          "question-source-controller"
-        ],
-        "operationId": "publication",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/QuestionSourcePublicationRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/QuestionSourceAvailability"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
     "schemas": {
+      "TrialItem": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "correct": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "correct",
+          "topic"
+        ]
+      },
+      "TrialResult": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "pattern": "UTBK|CPNS|KEDINASAN|SEKOLAH"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrialItem"
+            },
+            "maxItems": 5,
+            "minItems": 5
+          }
+        },
+        "required": [
+          "category",
+          "completedAt",
+          "items"
+        ]
+      },
       "AnswerRequest": {
         "type": "object",
         "properties": {
@@ -9163,6 +9373,15 @@
           "float": {
             "type": "boolean"
           },
+          "valueNode": {
+            "type": "boolean"
+          },
+          "container": {
+            "type": "boolean"
+          },
+          "missingNode": {
+            "type": "boolean"
+          },
           "nodeType": {
             "type": "string",
             "enum": [
@@ -9181,12 +9400,6 @@
             "type": "boolean"
           },
           "integralNumber": {
-            "type": "boolean"
-          },
-          "valueNode": {
-            "type": "boolean"
-          },
-          "container": {
             "type": "boolean"
           },
           "pojo": {
@@ -9221,9 +9434,6 @@
             "type": "boolean"
           },
           "binary": {
-            "type": "boolean"
-          },
-          "missingNode": {
             "type": "boolean"
           },
           "number": {
@@ -9327,6 +9537,12 @@
           },
           "answerPayload": {
             "$ref": "#/components/schemas/JsonNode"
+          },
+          "passage": {
+            "type": "string",
+            "description": "Reading text at the start of stemText. Null when the stem has no separate passage",
+            "maxLength": 20000,
+            "minLength": 0
           }
         },
         "required": [
@@ -9473,6 +9689,45 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "PracticeLimitRequest": {
+        "type": "object",
+        "properties": {
+          "maxQuestionCount": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 10
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "maxQuestionCount",
+          "reason"
+        ]
+      },
+      "PracticeLimit": {
+        "type": "object",
+        "properties": {
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "type": "string"
+          },
+          "examType": {
+            "type": "string"
+          },
+          "maxQuestionCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -10990,8 +11245,17 @@
       },
       "StartPracticeRequest": {
         "type": "object",
+        "description": "Send topicId, or category (with subtestId only for SEKOLAH)",
         "properties": {
           "topicId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "type": "string",
+            "pattern": "(?i)UTBK|CPNS|KEDINASAN|SEKOLAH"
+          },
+          "subtestId": {
             "type": "string",
             "format": "uuid"
           },
@@ -11003,7 +11267,7 @@
           }
         },
         "required": [
-          "topicId"
+          "questionCount"
         ]
       },
       "RedemptionRequest": {
@@ -11288,6 +11552,13 @@
           },
           "planCode": {
             "type": "string"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "planMonths": {
+            "type": "integer",
+            "format": "int32"
           },
           "paymentMethod": {
             "type": "string",
@@ -11618,6 +11889,24 @@
           "active": {
             "type": "boolean"
           },
+          "showToStudents": {
+            "type": "boolean"
+          },
+          "showBanner": {
+            "type": "boolean"
+          },
+          "showPopup": {
+            "type": "boolean"
+          },
+          "repeatAfterDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "default": 3,
+            "description": "Days until a closed banner returns, 1 to 365. Send null to never repeat."
+          },
           "reason": {
             "type": "string",
             "maxLength": 500,
@@ -11685,6 +11974,19 @@
           "available": {
             "type": "integer",
             "format": "int64"
+          },
+          "showToStudents": {
+            "type": "boolean"
+          },
+          "showBanner": {
+            "type": "boolean"
+          },
+          "showPopup": {
+            "type": "boolean"
+          },
+          "repeatAfterDays": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -13233,6 +13535,23 @@
           "active": {
             "type": "boolean"
           },
+          "showToStudents": {
+            "type": "boolean"
+          },
+          "showBanner": {
+            "type": "boolean"
+          },
+          "showPopup": {
+            "type": "boolean"
+          },
+          "repeatAfterDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Days until a closed banner returns, 1 to 365. Send null to never repeat."
+          },
           "reason": {
             "type": "string",
             "maxLength": 500,
@@ -13286,6 +13605,29 @@
           "reason",
           "status"
         ]
+      },
+      "PracticeSection": {
+        "type": "object",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "availableCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "QuestionSourceAvailability": {
         "type": "object",
@@ -13346,6 +13688,56 @@
             }
           }
         }
+      },
+      "PracticeSectionRequest": {
+        "type": "object",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "questionCount",
+          "subtestId"
+        ]
+      },
+      "QuestionSourcePublicationRequest": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "boolean"
+          },
+          "practiceSections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeSectionRequest"
+            },
+            "maxItems": 100,
+            "minItems": 1
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "published",
+          "reason"
+        ]
       },
       "ActiveRequest": {
         "type": "object",
@@ -13423,6 +13815,69 @@
           "expectedRevision",
           "reason"
         ]
+      },
+      "OfferPlan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "months": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string"
+          }
+        }
+      },
+      "VoucherOffer": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "showBanner": {
+            "type": "boolean"
+          },
+          "showPopup": {
+            "type": "boolean"
+          },
+          "repeatAfterDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/OfferPlan"
+          }
+        }
+      },
+      "VoucherOffersResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VoucherOffer"
+            }
+          }
+        }
       },
       "QuotaResponse": {
         "type": "object",
@@ -13687,6 +14142,35 @@
           }
         }
       },
+      "AssessmentAvailability": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssessmentSection"
+            }
+          }
+        }
+      },
       "AssessmentResult": {
         "type": "object",
         "properties": {
@@ -13704,6 +14188,22 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "AssessmentSection": {
+        "type": "object",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -13731,6 +14231,9 @@
           },
           "result": {
             "$ref": "#/components/schemas/AssessmentResult"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/AssessmentAvailability"
           }
         }
       },
@@ -14092,6 +14595,9 @@
           },
           "response": {
             "$ref": "#/components/schemas/JsonNode"
+          },
+          "passage": {
+            "$ref": "#/components/schemas/PassageResponse"
           }
         }
       },
@@ -14109,6 +14615,18 @@
           },
           "correct": {
             "type": "boolean"
+          }
+        }
+      },
+      "PassageResponse": {
+        "type": "object",
+        "description": "Reading text shown next to the question. Null for questions stored as one text",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
           }
         }
       },
@@ -15256,6 +15774,91 @@
           }
         }
       },
+      "LatestScore": {
+        "type": "object",
+        "properties": {
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "score": {
+            "type": "number"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PracticeCategoriesResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeCategory"
+            }
+          }
+        }
+      },
+      "PracticeCategory": {
+        "type": "object",
+        "description": "For SEKOLAH a session uses one subtest, so read maxQuestionCount from the chosen subtest",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "maxQuestionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "secondsPerQuestion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "subtests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeSubtest"
+            }
+          },
+          "latestScore": {
+            "$ref": "#/components/schemas/LatestScore"
+          }
+        }
+      },
+      "PracticeSubtest": {
+        "type": "object",
+        "description": "Subject names repeat between levels, so group them by examTypeId",
+        "properties": {
+          "subtestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "examType": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxQuestionCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PageResponsePlan": {
         "type": "object",
         "properties": {
@@ -15681,29 +16284,6 @@
           }
         }
       },
-      "PageResponseTryoutCard": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TryoutCard"
-            }
-          },
-          "total": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "offset": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "limit": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
       "TryoutCard": {
         "type": "object",
         "properties": {
@@ -15763,6 +16343,36 @@
           },
           "description": {
             "type": "string"
+          }
+        }
+      },
+      "TryoutPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TryoutCard"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64"
+            }
           }
         }
       },
@@ -16494,6 +17104,17 @@
           }
         }
       },
+      "PracticeLimitsResponse": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeLimit"
+            }
+          }
+        }
+      },
       "PageResponsePlanResponse": {
         "type": "object",
         "properties": {
@@ -16973,79 +17594,6 @@
             "type": "string"
           }
         }
-      },
-      "QuestionSourcePublicationRequest": {
-        "type": "object",
-        "properties": {
-          "published": {
-            "type": "boolean"
-          },
-          "practiceSections": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PracticeSectionRequest"
-            },
-            "maxItems": 100,
-            "minItems": 1
-          },
-          "expectedRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 0
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 0
-          }
-        },
-        "required": [
-          "expectedRevision",
-          "published",
-          "reason"
-        ]
-      },
-      "PracticeSection": {
-        "type": "object",
-        "properties": {
-          "subtestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "code": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "availableCount": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "questionCount": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
-      "PracticeSectionRequest": {
-        "type": "object",
-        "properties": {
-          "subtestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "questionCount": {
-            "type": "integer",
-            "format": "int32",
-            "maximum": 50,
-            "minimum": 0
-          }
-        },
-        "required": [
-          "questionCount",
-          "subtestId"
-        ]
       }
     }
   }

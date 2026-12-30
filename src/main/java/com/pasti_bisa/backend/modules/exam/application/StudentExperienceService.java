@@ -32,7 +32,7 @@ public class StudentExperienceService {
     public Membership membership(String email){return repository.membership(email,clock.instant());}
     public PageResponse<Plan> plans(Paging q){return repository.plans(q);}
     public Plan plan(UUID id){return repository.plan(id);}
-    public PageResponse<TryoutCard> tryouts(String email,CatalogQuery q){return repository.tryouts(email,q);}
+    public TryoutPage tryouts(String email,CatalogQuery q){return repository.tryouts(email,q);}
     public PageResponse<TopicCard> topics(CatalogQuery q){return repository.topics(q);}
     public PageResponse<Cohort> cohorts(CohortQuery q){return repository.cohorts(q,clock.instant());}
     public Rankings rankings(String email,UUID id,RankingQuery q){return repository.rankings(email,id,q,clock.instant());}

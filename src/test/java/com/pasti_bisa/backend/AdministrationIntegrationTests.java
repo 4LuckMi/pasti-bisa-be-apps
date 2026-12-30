@@ -384,6 +384,76 @@ class AdministrationIntegrationTests {
         student.send("GET","/api/v1/initial-assessments/attempts/"+attemptId+"/result",null,200);
         assertThat(student.send("POST","/api/v1/initial-assessments/attempts",null,409,UUID.randomUUID().toString()).get("code").asString()).isEqualTo("ASSESSMENT_ALREADY_COMPLETED");
     }
+    @Test void assessmentGroupsSubtestsAndTellsStudentsWhetherItIsReady() throws Exception {
+        Browser staff=new Browser().register();jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'QUESTION_STAFF')",staff.id);staff.login();
+        UUID type=UUID.randomUUID();
+        jdbc.update("INSERT INTO exam_type(id,category_id,code,name) SELECT ?,category_id,?,'Assessment order' FROM exam_type WHERE id=?",
+                type,"ORDER_"+type.toString().substring(0,8),demo("UTBK:type"));
+        var subtests=List.of(UUID.randomUUID(),UUID.randomUUID());
+        for(int n=0;n<2;n++)jdbc.update("INSERT INTO subtest(id,exam_type_id,code,name) VALUES(?,?,?,?)",subtests.get(n),type,"S"+n,"Subtes "+n);
+        String statusPath="/api/v1/users/current/initial-assessments/"+type;
+        try{
+            Browser student=new Browser().register();
+            var missing=student.send("GET",statusPath,null,200).get("availability");
+            assertThat(missing.get("ready").asBoolean()).isFalse();
+            assertThat(missing.get("reasonCode").asString()).isEqualTo("NO_ACTIVE_VERSION");
+
+            String sourceId=staff.send("POST","/api/v1/staff/question-sets",body(Map.of("examTypeId",type,
+                "code","ORDER_"+UUID.randomUUID().toString().replace("-","").toUpperCase(Locale.ROOT),"usageScope","BOTH",
+                "sourceYear",2026,"title","Order "+type,"reason","Assessment order fixture")),201).get("id").asString();
+            var versionIds=new ArrayList<String>();var questionIds=new ArrayList<String>();
+            for(int n=0;n<12;n++){
+                var question=staff.send("POST","/api/v1/staff/questions",body(Map.of("subtestId",subtests.get(n%2),
+                    "sourceTitle","Order fixture","sourceYear",2026,"content",content("Order "+type+" "+n))),201);
+                String id=question.get("id").asString();questionIds.add(id);versionIds.add(question.get("versionId").asString());
+                staff.send("POST","/api/v1/staff/question-sets/"+sourceId+"/items",body(Map.of("questionId",id,"sourceItemCode","ORDER-Q"+n,"reason","Assessment order fixture")),200);
+                staff.send("POST","/api/v1/staff/questions/"+id+"/publish",null,200);
+            }
+            String releases="/api/v1/staff/question-sets/"+sourceId+"/releases";
+            String release=staff.send("POST",releases,body(Map.of("questionIds",questionIds,"reason","Assessment order fixture")),201).get("id").asString();
+            staff.send("POST",releases+"/"+release+"/submit",body(Map.of("expectedRevision",0,"reason","Assessment order fixture")),200);
+            admin.send("POST","/api/v1/admin/question-set-releases/"+release+"/approve",body(Map.of("expectedRevision",1,"reason","Assessment order fixture")),200);
+            var created=staff.send("POST","/api/v1/staff/initial-assessments",body(Map.of("title","Order assessment","durationSeconds",900,
+                "scoringPolicyId",demo("policy"),"questionVersionIds",versionIds,"reason","Assessment order fixture")),201);
+            UUID assessment=UUID.fromString(created.get("id").asString());
+            assertGrouped(created.get("questions").valueStream().map(question->question.get("subtestId").asString()).toList());
+
+            // Paket lama menyimpan urutan yang bercampur. Siswa tetap menerimanya per subtes.
+            var stored=jdbc.queryForList("SELECT question_id,question_version_id,section_id FROM initial_assessment_item WHERE assessment_version_id=? ORDER BY position",assessment);
+            jdbc.update("DELETE FROM initial_assessment_item WHERE assessment_version_id=?",assessment);
+            for(int n=0;n<12;n++){
+                var row=stored.get(n%2==0?n/2:6+n/2);
+                jdbc.update("INSERT INTO initial_assessment_item(assessment_version_id,position,question_id,question_version_id,section_id) VALUES(?,?,?,?,?)",
+                    assessment,n+1,row.get("question_id"),row.get("question_version_id"),row.get("section_id"));
+            }
+            staff.send("POST","/api/v1/staff/initial-assessments/"+assessment+"/publish",body(Map.of(
+                "expectedRevision",created.get("revision").asLong(),"reason","Assessment order fixture")),200);
+
+            var availability=student.send("GET",statusPath,null,200).get("availability");
+            assertThat(availability.get("ready").asBoolean()).isTrue();
+            assertThat(availability.get("reasonCode").isNull()).isTrue();
+            assertThat(availability.get("questionCount").asInt()).isEqualTo(12);
+            assertThat(availability.get("durationSeconds").asInt()).isEqualTo(900);
+            assertThat(availability.get("versionId").asString()).isEqualTo(assessment.toString());
+            assertThat(availability.get("sections")).hasSize(2);
+            UUID attempt=UUID.fromString(student.send("POST","/api/v1/initial-assessments/"+type+"/attempts",null,200,UUID.randomUUID().toString()).get("attemptId").asString());
+            var order=jdbc.queryForList("SELECT q.subtest_id::text FROM attempt_item i JOIN question q ON q.id=i.question_id WHERE i.attempt_id=? ORDER BY i.position",String.class,attempt);
+            assertGrouped(order);
+            var sections=student.send("GET","/api/v1/initial-assessments/attempts/"+attempt,null,200).get("context").get("sections");
+            assertThat(sections.get(0).get("subtestId").asString()).isEqualTo(order.getFirst());
+            assertThat(availability.get("sections").get(0).get("subtestId").asString()).isEqualTo(order.getFirst());
+        }finally{
+            jdbc.update("UPDATE initial_assessment_track SET active=false WHERE exam_type_id=?",type);
+            jdbc.update("UPDATE subtest SET active=false WHERE exam_type_id=?",type);
+            jdbc.update("UPDATE exam_type SET active=false WHERE id=?",type);
+        }
+    }
+    private static void assertGrouped(List<String> subtests){
+        assertThat(subtests).hasSize(12);
+        assertThat(new HashSet<>(subtests.subList(0,6))).hasSize(1);
+        assertThat(new HashSet<>(subtests.subList(6,12))).hasSize(1);
+        assertThat(subtests.getFirst()).isNotEqualTo(subtests.getLast());
+    }
     @Test void failedImportRetryKeepsDedupAndRejectsActiveLease() throws Exception {
         Browser staff=new Browser().register();jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'QUESTION_STAFF')",staff.id);staff.login();
         UUID file=UUID.randomUUID(),batch=UUID.randomUUID(),job=UUID.randomUUID();

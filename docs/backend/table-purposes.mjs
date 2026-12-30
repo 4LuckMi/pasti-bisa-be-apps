@@ -39,6 +39,8 @@ export const addedTablePurposes = {
 
   admin_catalog_request: ['Aktif', 'Respons mutasi katalog admin yang disimpan per Idempotency-Key.'],
   question_publishing_metric: ['Aktif', 'Hitungan kejadian dalam alur publikasi soal.'],
+  practice_exam_limit: ['Aktif', 'Batas soal per sesi latihan campuran untuk tiap jenis ujian, diatur admin.'],
+  trial_result: ['Aktif', 'Skor coba 5 soal yang dikirim browser; satu per akun dan hanya untuk ditampilkan.'],
   request_rate_limit: ['Aktif', 'Hitungan permintaan per jendela waktu; data lama dihapus worker.'],
   visitor_event: ['Aktif', 'Kejadian pengunjung untuk analitik; ID pengunjung disimpan sebagai hash.']
 };

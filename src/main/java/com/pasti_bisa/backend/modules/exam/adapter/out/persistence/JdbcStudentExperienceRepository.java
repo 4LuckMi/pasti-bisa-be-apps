@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.*;
 import java.util.*;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.stereotype.Repository;
@@ -297,7 +298,7 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
     }
 
     private MapSqlParameterSource catalogParams(CatalogQuery q){return new MapSqlParameterSource("category",q.category()).addValue("search",q.search())
-            .addValue("examType",q.examTypeId()).addValue("subtest",q.subtestId()).addValue("ready",q.ready())
+            .addValue("examType",q.examTypeId()).addValue("subtest",q.subtestId()).addValue("ready",q.ready()).addValue("status",q.status())
             .addValue("offset",q.offset()).addValue("limit",q.limit());}
     // Readiness uses the same latest published version and taxonomy filters as exam selection.
     private static final String TRYOUT_CTE="""
@@ -325,14 +326,40 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
             AND (:subtest::uuid IS NULL OR EXISTS(SELECT 1 FROM blueprint_section s WHERE s.blueprint_version_id=v.id AND s.subtest_id=:subtest))
             AND (:search::varchar IS NULL OR position(lower(:search) IN lower(b.title||' '||b.code))>0))
             """;
-    @Override public PageResponse<TryoutCard> tryouts(String email,CatalogQuery q){
-        var p=catalogParams(q).addValue("email",email);String filter=" FROM cards WHERE (:ready::boolean IS NULL OR ready=:ready)";
-        return new PageResponse<>(jdbc.query(TRYOUT_CTE+"SELECT *"+filter+("TITLE".equals(q.sort())?" ORDER BY title,id":" ORDER BY created_at DESC,id")+" LIMIT :limit OFFSET :offset",p,
+    private static String tryoutOrder(String sort) {
+        return switch (sort == null ? "NEWEST" : sort) {
+            case "TITLE" -> " ORDER BY title,id";
+            // Paket yang dicoba paling banyak siswa berbeda.
+            case "POPULAR" -> """
+                 ORDER BY (SELECT count(DISTINCT a.user_id) FROM attempt a
+                   JOIN blueprint_version av ON av.id=a.blueprint_version_id
+                   WHERE av.blueprint_id=cards.id AND a.mode='TRYOUT') DESC,created_at DESC,id
+                """;
+            default -> " ORDER BY created_at DESC,id";
+        };
+    }
+    private Map<String, Long> tryoutCounts(String email, CatalogQuery q) {
+        var counts = new LinkedHashMap<String, Long>();
+        var filters = catalogParams(q).addValue("email", email).addValue("category", null);
+        RowCallbackHandler collect = row -> counts.put(row.getString("category"), row.getLong("total"));
+        jdbc.query(TRYOUT_CTE + """
+            SELECT category,count(*) AS total FROM cards
+            WHERE (:ready::boolean IS NULL OR ready=:ready)
+            GROUP BY category ORDER BY category
+            """, filters, collect);
+        return counts;
+    }
+    @Override public TryoutPage tryouts(String email,CatalogQuery q){
+        var p=catalogParams(q).addValue("email",email);String filter="""
+             FROM cards WHERE (:ready::boolean IS NULL OR ready=:ready)
+            AND (:status::varchar IS NULL OR (attempt_count>0)=(:status::varchar='COMPLETED'))
+            """;
+        return new TryoutPage(jdbc.query(TRYOUT_CTE+"SELECT *"+filter+tryoutOrder(q.sort())+" LIMIT :limit OFFSET :offset",p,
             (r,n)->new TryoutCard(r.getObject("id",UUID.class),r.getString("code"),r.getString("title"),r.getString("category"),
                 r.getObject("exam_type_id",UUID.class),r.getString("exam_type"),r.getObject("version_id",UUID.class),r.getInt("duration_seconds"),
                 r.getInt("question_count"),r.getBoolean("ready"),r.getLong("attempt_count"),r.getBigDecimal("total_score"),time(r,"computed_at"),
                 r.getObject("package_number",Integer.class),r.getObject("edition_year",Integer.class),r.getString("description"))),
-            jdbc.queryForObject(TRYOUT_CTE+"SELECT count(*)"+filter,p,Long.class),q.offset(),q.limit());
+            jdbc.queryForObject(TRYOUT_CTE+"SELECT count(*)"+filter,p,Long.class),q.offset(),q.limit(),tryoutCounts(email,q));
     }
     private static final String TOPIC_CTE="""
             WITH cards AS (SELECT t.id,t.name AS topic,s.id AS subtest_id,s.code AS subtest_code,s.name AS subtest,
@@ -345,7 +372,7 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
             AND (:search::varchar IS NULL OR position(lower(:search) IN lower(t.name||' '||s.name))>0))
             """;
     @Override public PageResponse<TopicCard> topics(CatalogQuery q){
-        if("NEWEST".equals(q.sort()))throw new BusinessException(400,"INVALID_FILTER","Practice topics support TITLE ordering");
+        if(q.status()!=null||q.sort()!=null&&!"TITLE".equals(q.sort()))throw new BusinessException(400,"INVALID_FILTER","Practice topics support TITLE ordering and no status filter");
         var p=catalogParams(q);String filter=" FROM cards WHERE (:ready::boolean IS NULL OR (question_count>0)=:ready)";
         return new PageResponse<>(jdbc.query(TOPIC_CTE+"SELECT *"+filter+" ORDER BY topic,id LIMIT :limit OFFSET :offset",p,
             (r,n)->new TopicCard(r.getObject("id",UUID.class),r.getString("topic"),r.getObject("subtest_id",UUID.class),r.getString("subtest_code"),

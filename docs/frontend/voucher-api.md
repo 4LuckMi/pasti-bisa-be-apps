@@ -53,11 +53,14 @@ Kirim seluruh field berikut. Ambil `planId` dari katalog admin pada environment 
 | `totalQuota` | Bilangan bulat positif. |
 | `perAccountLimit` | Bilangan bulat dari `1` sampai `totalQuota`. Reservasi dan pemakaian yang sudah tercatat sama-sama dihitung terhadap batas akun. |
 | `active` | Boolean wajib. Hanya voucher aktif yang bisa dipakai pada checkout baru. |
+| `showToStudents` | Boolean opsional, default `false`. Jika `true`, voucher muncul di `GET /users/current/voucher-offers`. |
+| `showBanner`, `showPopup` | Boolean opsional, default `true`. Minimal satu harus `true` jika `showToStudents` aktif. |
+| `repeatAfterDays` | Bilangan bulat `1–365` atau `null`, default `3`. Jeda hari sebelum popup tampil lagi setelah ditutup. `null` berarti sekali saja. |
 | `reason` | Teks wajib, minimal satu karakter selain spasi, maksimal 500 karakter. Tersimpan di audit log. |
 
 ### Ubah atau arsipkan voucher
 
-`PATCH` mengubah field yang dikirim. Field yang dilewati atau bernilai `null` mempertahankan nilai sebelumnya. `reason` tetap wajib. Field yang bisa diubah adalah `planId`, `discountMinor`, `startsAt`, `endsAt`, `totalQuota`, `perAccountLimit`, dan `active`. Kode voucher bersifat tetap.
+`PATCH` mengubah field yang dikirim. Field yang dilewati atau bernilai `null` mempertahankan nilai sebelumnya. `reason` tetap wajib. Field yang bisa diubah adalah `planId`, `discountMinor`, `startsAt`, `endsAt`, `totalQuota`, `perAccountLimit`, `active`, `showToStudents`, `showBanner`, `showPopup`, dan `repeatAfterDays`. Kode voucher bersifat tetap. Khusus `repeatAfterDays`, nilai `null` berarti popup cukup tampil sekali; field yang tidak dikirim mempertahankan nilai lama.
 
 Contoh menonaktifkan promo sementara melalui `PATCH /api/v1/admin/vouchers/{id}`.
 
@@ -88,15 +91,47 @@ Gunakan `DELETE` untuk mengarsipkan permanen melalui API. Backend menetapkan `ac
   "archivedAt": null,
   "reserved": 0,
   "used": 0,
-  "available": 100
+  "available": 100,
+  "showToStudents": false,
+  "showBanner": true,
+  "showPopup": true,
+  "repeatAfterDays": 3
 }
 ```
 
 `reserved` adalah kuota yang ditahan oleh order, `used` adalah pemakaian yang tercatat, dan `available` dihitung sebagai `max(0, totalQuota - reserved - used)`. Nilai `available` menunjukkan jumlah kuota. Status aktif, periode, kecocokan paket, dan batas akun tetap menentukan apakah pelanggan dapat menggunakannya.
 
+## Voucher yang ditampilkan ke siswa
+
+`GET /api/v1/users/current/voucher-offers` memakai sesi `CUSTOMER`. Isinya voucher aktif dengan `showToStudents=true` yang masih dalam masa berlaku, paketnya masih dijual, kuotanya tersisa, dan batas akun ini belum habis. Urutannya dari potongan terbesar. Akun Premium mendapat `items` kosong.
+
+```json
+{
+  "items": [
+    {
+      "code": "PROMO10K",
+      "discountMinor": 10000,
+      "endsAt": "2027-01-31T17:00:00Z",
+      "showBanner": true,
+      "showPopup": true,
+      "repeatAfterDays": 3,
+      "plan": {
+        "id": "47fa4a81-a31f-47ce-9ebc-23048aa50702",
+        "name": "Premium 1 bulan",
+        "months": 1,
+        "amountMinor": 50000,
+        "currency": "IDR"
+      }
+    }
+  ]
+}
+```
+
+Voucher yang tidak ditampilkan tetap bisa dipakai saat checkout dengan mengetik kodenya.
+
 ## Pakai voucher saat checkout
 
-1. Ambil paket dari `GET /api/v1/plans` dan metode aktif dari `GET /api/v1/payment-methods`.
+1. Ambil paket dari `GET /api/v1/plans` (bisa dibaca tanpa login) dan metode aktif dari `GET /api/v1/payment-methods`.
 2. Saat pelanggan menekan tombol bayar, kirim `POST /api/v1/checkout-sessions` dengan kode opsional `voucherCode`. Jika pelanggan mengosongkan input voucher, abaikan field tersebut. Checkout adalah titik validasi voucher dan sekaligus membuat order serta reservasi jika valid.
 3. Buat `Idempotency-Key` sekali untuk setiap percobaan pembelian baru. Gunakan kembali key yang sama saat retry termasuk ketika koneksi putus atau provider mengembalikan `502`. Gunakan key baru saat pelanggan mengganti paket, metode, atau voucher. Key berisi 8–128 karakter dari himpunan `[A-Za-z0-9._:-]`.
 4. Gunakan `amountMinor` dari respons untuk nominal bayar. Tampilkan `voucher.originalAmountMinor` dan `voucher.discountMinor` ketika objek `voucher` tersedia.
@@ -124,6 +159,8 @@ Potongan respons `201 Created` untuk QRIS Core API pada lingkungan lokal.
 {
   "id": "511af0f9-8218-4524-93f1-2bfd039f3d64",
   "status": "PENDING",
+  "planName": "Premium 1 bulan",
+  "planMonths": 1,
   "paymentMethod": "QRIS",
   "paymentFlow": "CORE_API",
   "amountMinor": 40000,
@@ -182,6 +219,7 @@ Frontend dapat memetakan `code` ke pesan atau tindakan UI. `fieldErrors` berisi 
 | `422` | `VOUCHER_NOT_AVAILABLE` | Minta pelanggan memeriksa kode. Error ini mencakup kode tak dikenal, voucher nonaktif atau arsip, paket berbeda, dan periode di luar masa berlaku. |
 | `422` | `VOUCHER_PLAN_INVALID`, `VOUCHER_DISCOUNT_INVALID` | Periksa paket IDR dan potongan. Nominal akhir harus lebih dari nol. |
 | `422` | `INVALID_VOUCHER_PERIOD`, `INVALID_VOUCHER_QUOTA` | Periksa rentang tanggal dan batas pemakaian per akun. |
+| `422` | `INVALID_VOUCHER_DISPLAY` | Minta admin memilih banner, popup, atau keduanya. |
 | `502` | `PAYMENT_PROVIDER_ERROR` | Pertahankan key checkout dan coba lagi. Order mungkin sudah dibuat dan masih menahan kuota. |
 
 Lihat [kontrak pembayaran Midtrans](midtrans-payment-api.md) untuk payload pembayaran yang lengkap dan cara menampilkan Virtual Account atau e-wallet.

@@ -2,7 +2,7 @@
 
 [Indeks](README.md) · [ERD dan model data](02-database.md) · [Metadata JSON](database-schema.json)
 
-Snapshot schema public V48, 29 Desember 2026: **79 tabel**, **666 kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.
+Snapshot schema public V55, 30 Desember 2026: **81 tabel**, **679 kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.
 
 Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadang juga mempunyai index; keduanya ditampilkan untuk audit. Foreign key composite jangan disederhanakan menjadi FK tunggal saat mengubah schema.
 
@@ -52,6 +52,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 | [points_balance](#points-balance) | Aktif | Saldo poin terakhir per akun. |
 | [points_ledger](#points-ledger) | Aktif | Riwayat setiap penambahan dan pengurangan poin. |
 | [points_rule](#points-rule) | Aktif | Jumlah poin per jenis kejadian. |
+| [practice_exam_limit](#practice-exam-limit) | Aktif | Batas soal per sesi latihan campuran untuk tiap jenis ujian, diatur admin. |
 | [purchase_order](#purchase-order) | Aktif | Order checkout: harga, voucher, dan status pembayaran. |
 | [question](#question) | Aktif | Keluarga soal dan archive/provenance kandidat. |
 | [question_asset](#question-asset) | Read + schema | Asset privat versi; belum upload/attach authoring API. |
@@ -80,6 +81,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 | [subtest](#subtest) | Aktif/admin | Subtes dalam jenis ujian; parent immutable. |
 | [target](#target) | Aktif | Tujuan institusi/program; belum master institusi resmi. |
 | [topic](#topic) | Aktif/admin | Topik dalam subtes; parent immutable. |
+| [trial_result](#trial-result) | Aktif | Skor coba 5 soal yang dikirim browser; satu per akun dan hanya untuk ditampilkan. |
 | [tryout_integrity_event](#tryout-integrity-event) | Aktif | Pelanggaran keluar tab atau layar penuh pada sesi tryout. |
 | [user_profile](#user-profile) | Aktif | Profil siswa, sekolah/kelas, target dan consent/opt-in. |
 | [user_role](#user-role) | Aktif | Role many-to-many berbasis kode; tidak menciptakan superuser otomatis. |
@@ -191,7 +193,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `app_user_auth_revision_check`: `CHECK ((auth_revision >= 0))`
 - `app_user_email_canonical_key`: `UNIQUE (email_canonical)`
 - `app_user_pkey`: `PRIMARY KEY (id)`
-- `app_user_status_check`: `CHECK (((status)::text = ANY (ARRAY[('ACTIVE'::character varying)::text, ('SUSPENDED'::character varying)::text, ('PENDING_VERIFICATION'::character varying)::text])))`
+- `app_user_status_check`: `CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'SUSPENDED'::character varying, 'PENDING_VERIFICATION'::character varying])::text[])))`
 
 ### Index
 
@@ -249,7 +251,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `attempt_goal_daily_idx`: `CREATE INDEX attempt_goal_daily_idx ON public.attempt USING btree (user_id, started_at, status)`
 - `attempt_id_user_unique`: `CREATE UNIQUE INDEX attempt_id_user_unique ON public.attempt USING btree (id, user_id)`
 - `attempt_leaderboard_event_idx`: `CREATE INDEX attempt_leaderboard_event_idx ON public.attempt USING btree (leaderboard_cohort_id, status)`
-- `attempt_one_active_per_user_idx`: `CREATE UNIQUE INDEX attempt_one_active_per_user_idx ON public.attempt USING btree (user_id) WHERE ((status)::text = ANY (ARRAY[('IN_PROGRESS'::character varying)::text, ('FINALIZING'::character varying)::text]))`
+- `attempt_one_active_per_user_idx`: `CREATE UNIQUE INDEX attempt_one_active_per_user_idx ON public.attempt USING btree (user_id) WHERE ((status)::text = ANY ((ARRAY['IN_PROGRESS'::character varying, 'FINALIZING'::character varying])::text[]))`
 - `attempt_one_per_leaderboard_event_idx`: `CREATE UNIQUE INDEX attempt_one_per_leaderboard_event_idx ON public.attempt USING btree (leaderboard_cohort_id, user_id) WHERE (leaderboard_cohort_id IS NOT NULL)`
 - `attempt_pkey`: `CREATE UNIQUE INDEX attempt_pkey ON public.attempt USING btree (id)`
 - `attempt_user_finalized_idx`: `CREATE INDEX attempt_user_finalized_idx ON public.attempt USING btree (user_id, finalized_at DESC, id) WHERE ((status)::text = 'COMPLETED'::text)`
@@ -360,7 +362,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `blueprint_edition_year_check`: `CHECK (((edition_year >= 2000) AND (edition_year <= 2200)))`
 - `blueprint_exam_type_id_code_key`: `UNIQUE (exam_type_id, code)`
 - `blueprint_exam_type_id_fkey`: `FOREIGN KEY (exam_type_id) REFERENCES exam_type(id)`
-- `blueprint_mode_check`: `CHECK (((mode)::text = ANY (ARRAY[('TRYOUT'::character varying)::text, ('PRACTICE'::character varying)::text, ('ASSESSMENT'::character varying)::text])))`
+- `blueprint_mode_check`: `CHECK (((mode)::text = ANY ((ARRAY['TRYOUT'::character varying, 'PRACTICE'::character varying, 'ASSESSMENT'::character varying])::text[])))`
 - `blueprint_package_number_check`: `CHECK ((package_number > 0))`
 - `blueprint_pkey`: `PRIMARY KEY (id)`
 - `blueprint_revision_check`: `CHECK ((revision >= 0))`
@@ -647,10 +649,10 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `exam_form_set_blueprint_version_id_generation_seed_key`: `UNIQUE (blueprint_version_id, generation_seed)`
 - `exam_form_set_check`: `CHECK (((((delivery_mode)::text = 'FIXED_FORM'::text) AND (variant_count = 1)) OR ((delivery_mode)::text = 'BALANCED_VARIANTS'::text)))`
 - `exam_form_set_created_by_fkey`: `FOREIGN KEY (created_by) REFERENCES app_user(id) ON DELETE RESTRICT`
-- `exam_form_set_delivery_mode_check`: `CHECK (((delivery_mode)::text = ANY (ARRAY[('FIXED_FORM'::character varying)::text, ('BALANCED_VARIANTS'::character varying)::text])))`
+- `exam_form_set_delivery_mode_check`: `CHECK (((delivery_mode)::text = ANY ((ARRAY['FIXED_FORM'::character varying, 'BALANCED_VARIANTS'::character varying])::text[])))`
 - `exam_form_set_id_blueprint_version_id_key`: `UNIQUE (id, blueprint_version_id)`
 - `exam_form_set_pkey`: `PRIMARY KEY (id)`
-- `exam_form_set_status_check`: `CHECK (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('PUBLISHED'::character varying)::text])))`
+- `exam_form_set_status_check`: `CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'PUBLISHED'::character varying])::text[])))`
 - `exam_form_set_variant_count_check`: `CHECK (((variant_count >= 1) AND (variant_count <= 20)))`
 
 ### Index
@@ -708,7 +710,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 
 - `goal_configuration_daily_target_minutes_check`: `CHECK (((daily_target_minutes >= 1) AND (daily_target_minutes <= 1440)))`
 - `goal_configuration_daily_target_questions_check`: `CHECK ((daily_target_questions > 0))`
-- `goal_configuration_membership_tier_check`: `CHECK (((membership_tier)::text = ANY (ARRAY[('FREE'::character varying)::text, ('PREMIUM'::character varying)::text])))`
+- `goal_configuration_membership_tier_check`: `CHECK (((membership_tier)::text = ANY ((ARRAY['FREE'::character varying, 'PREMIUM'::character varying])::text[])))`
 - `goal_configuration_membership_tier_version_key`: `UNIQUE (membership_tier, version)`
 - `goal_configuration_pkey`: `PRIMARY KEY (id)`
 - `goal_configuration_version_check`: `CHECK ((version > 0))`
@@ -761,7 +763,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `import_batch_candidate_count_check`: `CHECK ((candidate_count >= 0))`
 - `import_batch_deleted_by_fkey`: `FOREIGN KEY (deleted_by) REFERENCES app_user(id)`
 - `import_batch_file_id_fkey`: `FOREIGN KEY (file_id) REFERENCES stored_file(id)`
-- `import_batch_input_format_check`: `CHECK (((input_format)::text = ANY (ARRAY[('PDF'::character varying)::text, ('XLSX'::character varying)::text])))`
+- `import_batch_input_format_check`: `CHECK (((input_format)::text = ANY ((ARRAY['PDF'::character varying, 'XLSX'::character varying])::text[])))`
 - `import_batch_invalid_count_check`: `CHECK ((invalid_count >= 0))`
 - `import_batch_page_count_check`: `CHECK ((page_count > 0))`
 - `import_batch_pkey`: `PRIMARY KEY (id)`
@@ -773,7 +775,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `import_batch_template_version_id_fkey`: `FOREIGN KEY (template_version_id) REFERENCES workbook_template_version(id)`
 - `import_batch_topic_scope_fk`: `FOREIGN KEY (topic_id, subtest_id) REFERENCES topic(id, subtest_id)`
 - `import_batch_uploader_id_fkey`: `FOREIGN KEY (uploader_id) REFERENCES app_user(id)`
-- `import_batch_usage_scope_check`: `CHECK (((usage_scope)::text = ANY (ARRAY[('PRACTICE'::character varying)::text, ('TRYOUT'::character varying)::text, ('BOTH'::character varying)::text])))`
+- `import_batch_usage_scope_check`: `CHECK (((usage_scope)::text = ANY ((ARRAY['PRACTICE'::character varying, 'TRYOUT'::character varying, 'BOTH'::character varying])::text[])))`
 - `import_batch_valid_count_check`: `CHECK ((valid_count >= 0))`
 - `import_trash_metadata`: `CHECK ((((deleted_at IS NULL) AND (deleted_by IS NULL) AND (delete_reason IS NULL)) OR ((deleted_at IS NOT NULL) AND (deleted_by IS NOT NULL) AND ((length(TRIM(BOTH FROM delete_reason)) >= 1) AND (length(TRIM(BOTH FROM delete_reason)) <= 500)))))`
 - `workbook_batch_scope`: `CHECK ((((input_format)::text <> 'XLSX'::text) OR ((question_set_id IS NOT NULL) AND (subtest_id IS NULL) AND (topic_id IS NULL) AND (mapping_hash IS NOT NULL))))`
@@ -825,7 +827,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `candidate_sheet_batch_fk`: `FOREIGN KEY (sheet_id, batch_id) REFERENCES import_sheet(id, batch_id)`
 - `import_candidate_batch_id_fkey`: `FOREIGN KEY (batch_id) REFERENCES import_batch(id) ON DELETE CASCADE`
 - `import_candidate_batch_id_source_page_source_item_no_key`: `UNIQUE (batch_id, source_page, source_item_no)`
-- `import_candidate_difficulty_check`: `CHECK (((difficulty)::text = ANY (ARRAY[('EASY'::character varying)::text, ('MEDIUM'::character varying)::text, ('HARD'::character varying)::text])))`
+- `import_candidate_difficulty_check`: `CHECK (((difficulty)::text = ANY ((ARRAY['EASY'::character varying, 'MEDIUM'::character varying, 'HARD'::character varying])::text[])))`
 - `import_candidate_expected_version_id_fkey`: `FOREIGN KEY (expected_version_id) REFERENCES question_version(id)`
 - `import_candidate_pkey`: `PRIMARY KEY (id)`
 - `import_candidate_resolved_question_id_fkey`: `FOREIGN KEY (resolved_question_id) REFERENCES question(id) ON DELETE SET NULL`
@@ -863,11 +865,11 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 ### Constraint
 
 - `import_candidate_asset_candidate_id_fkey`: `FOREIGN KEY (candidate_id) REFERENCES import_candidate(id)`
-- `import_candidate_asset_check`: `CHECK (((((target)::text = 'OPTION'::text) AND ((option_code)::text = ANY (ARRAY[('A'::character varying)::text, ('B'::character varying)::text, ('C'::character varying)::text, ('D'::character varying)::text, ('E'::character varying)::text]))) OR (((target)::text <> 'OPTION'::text) AND (option_code IS NULL))))`
+- `import_candidate_asset_check`: `CHECK (((((target)::text = 'OPTION'::text) AND ((option_code)::text = ANY ((ARRAY['A'::character varying, 'B'::character varying, 'C'::character varying, 'D'::character varying, 'E'::character varying])::text[]))) OR (((target)::text <> 'OPTION'::text) AND (option_code IS NULL))))`
 - `import_candidate_asset_file_id_fkey`: `FOREIGN KEY (file_id) REFERENCES stored_file(id)`
 - `import_candidate_asset_pkey`: `PRIMARY KEY (candidate_id, file_id, target, "position")`
 - `import_candidate_asset_position_check`: `CHECK (("position" >= 0))`
-- `import_candidate_asset_target_check`: `CHECK (((target)::text = ANY (ARRAY[('STEM'::character varying)::text, ('OPTION'::character varying)::text, ('EXPLANATION'::character varying)::text])))`
+- `import_candidate_asset_target_check`: `CHECK (((target)::text = ANY ((ARRAY['STEM'::character varying, 'OPTION'::character varying, 'EXPLANATION'::character varying])::text[])))`
 
 ### Index
 
@@ -897,7 +899,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `import_sheet_id_batch_id_key`: `UNIQUE (id, batch_id)`
 - `import_sheet_pkey`: `PRIMARY KEY (id)`
 - `import_sheet_sheet_index_check`: `CHECK ((sheet_index >= 0))`
-- `import_sheet_status_check`: `CHECK (((status)::text = ANY (ARRAY[('QUEUED'::character varying)::text, ('READY'::character varying)::text, ('NEEDS_INPUT'::character varying)::text, ('FAILED'::character varying)::text])))`
+- `import_sheet_status_check`: `CHECK (((status)::text = ANY ((ARRAY['QUEUED'::character varying, 'READY'::character varying, 'NEEDS_INPUT'::character varying, 'FAILED'::character varying])::text[])))`
 - `import_sheet_subtest_id_fkey`: `FOREIGN KEY (subtest_id) REFERENCES subtest(id)`
 
 ### Index
@@ -998,7 +1000,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `initial_assessment_version_duration_seconds_check`: `CHECK (((duration_seconds >= 60) AND (duration_seconds <= 86400)))`
 - `initial_assessment_version_pkey`: `PRIMARY KEY (id)`
 - `initial_assessment_version_scoring_policy_id_fkey`: `FOREIGN KEY (scoring_policy_id) REFERENCES scoring_policy(id)`
-- `initial_assessment_version_status_check`: `CHECK (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('ACTIVE'::character varying)::text, ('ARCHIVED'::character varying)::text])))`
+- `initial_assessment_version_status_check`: `CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'ACTIVE'::character varying, 'ARCHIVED'::character varying])::text[])))`
 - `initial_assessment_version_track_fk`: `FOREIGN KEY (track_id) REFERENCES initial_assessment_track(id) ON DELETE RESTRICT`
 - `initial_assessment_version_version_check`: `CHECK ((version > 0))`
 
@@ -1075,8 +1077,8 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 ### Constraint
 
 - `leaderboard_cohort_check`: `CHECK ((period_end > period_start))`
-- `leaderboard_cohort_cohort_type_check`: `CHECK (((cohort_type)::text = ANY (ARRAY[('EVENT'::character varying)::text, ('WEEKLY_PERFORMANCE'::character varying)::text, ('WEEKLY_CHALLENGE'::character varying)::text])))`
-- `leaderboard_cohort_event_status_check`: `CHECK (((event_status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('OPEN'::character varying)::text, ('CLOSED'::character varying)::text, ('REVIEWING'::character varying)::text, ('PUBLISHED'::character varying)::text, ('ARCHIVED'::character varying)::text])))`
+- `leaderboard_cohort_cohort_type_check`: `CHECK (((cohort_type)::text = ANY ((ARRAY['EVENT'::character varying, 'WEEKLY_PERFORMANCE'::character varying, 'WEEKLY_CHALLENGE'::character varying])::text[])))`
+- `leaderboard_cohort_event_status_check`: `CHECK (((event_status)::text = ANY ((ARRAY['DRAFT'::character varying, 'OPEN'::character varying, 'CLOSED'::character varying, 'REVIEWING'::character varying, 'PUBLISHED'::character varying, 'ARCHIVED'::character varying])::text[])))`
 - `leaderboard_cohort_form_id_fkey`: `FOREIGN KEY (form_id) REFERENCES exam_form(id) ON DELETE RESTRICT`
 - `leaderboard_cohort_form_id_scoring_policy_id_period_start_p_key`: `UNIQUE (form_id, scoring_policy_id, period_start, period_end, attempt_policy)`
 - `leaderboard_cohort_form_set_id_fkey`: `FOREIGN KEY (form_set_id) REFERENCES exam_form_set(id) ON DELETE RESTRICT`
@@ -1123,7 +1125,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 ### Constraint
 
 - `leaderboard_entry_cohort_id_fkey`: `FOREIGN KEY (cohort_id) REFERENCES leaderboard_cohort(id) ON DELETE RESTRICT`
-- `leaderboard_entry_integrity_status_check`: `CHECK (((integrity_status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('DISQUALIFIED'::character varying)::text])))`
+- `leaderboard_entry_integrity_status_check`: `CHECK (((integrity_status)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'DISQUALIFIED'::character varying])::text[])))`
 - `leaderboard_entry_pkey`: `PRIMARY KEY (cohort_id, user_id)`
 - `leaderboard_entry_rank_check`: `CHECK ((rank > 0))`
 - `leaderboard_entry_score_run_id_fkey`: `FOREIGN KEY (score_run_id) REFERENCES score_run(id) ON DELETE RESTRICT`
@@ -1186,10 +1188,10 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `leaderboard_integrity_review_attempt_id_fkey`: `FOREIGN KEY (attempt_id) REFERENCES attempt(id) ON DELETE RESTRICT`
 - `leaderboard_integrity_review_attempt_id_key`: `UNIQUE (attempt_id)`
 - `leaderboard_integrity_review_cohort_id_fkey`: `FOREIGN KEY (cohort_id) REFERENCES leaderboard_cohort(id) ON DELETE RESTRICT`
-- `leaderboard_integrity_review_decision_check`: `CHECK (((decision)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('APPROVED'::character varying)::text, ('DISQUALIFIED'::character varying)::text])))`
+- `leaderboard_integrity_review_decision_check`: `CHECK (((decision)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'DISQUALIFIED'::character varying])::text[])))`
 - `leaderboard_integrity_review_pkey`: `PRIMARY KEY (cohort_id, user_id)`
 - `leaderboard_integrity_review_reviewed_by_fkey`: `FOREIGN KEY (reviewed_by) REFERENCES app_user(id) ON DELETE RESTRICT`
-- `leaderboard_integrity_review_risk_level_check`: `CHECK (((risk_level)::text = ANY (ARRAY[('LOW'::character varying)::text, ('MEDIUM'::character varying)::text, ('HIGH'::character varying)::text])))`
+- `leaderboard_integrity_review_risk_level_check`: `CHECK (((risk_level)::text = ANY ((ARRAY['LOW'::character varying, 'MEDIUM'::character varying, 'HIGH'::character varying])::text[])))`
 - `leaderboard_integrity_review_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE RESTRICT`
 
 ### Index
@@ -1220,7 +1222,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `leaderboard_participant_cohort_id_fkey`: `FOREIGN KEY (cohort_id) REFERENCES leaderboard_cohort(id) ON DELETE RESTRICT`
 - `leaderboard_participant_pkey`: `PRIMARY KEY (cohort_id, user_id)`
 - `leaderboard_participant_reviewed_by_fkey`: `FOREIGN KEY (reviewed_by) REFERENCES app_user(id) ON DELETE RESTRICT`
-- `leaderboard_participant_status_check`: `CHECK (((status)::text = ANY (ARRAY[('REGISTERED'::character varying)::text, ('STARTED'::character varying)::text, ('FINISHED'::character varying)::text, ('WITHDRAWN'::character varying)::text, ('DISQUALIFIED'::character varying)::text])))`
+- `leaderboard_participant_status_check`: `CHECK (((status)::text = ANY ((ARRAY['REGISTERED'::character varying, 'STARTED'::character varying, 'FINISHED'::character varying, 'WITHDRAWN'::character varying, 'DISQUALIFIED'::character varying])::text[])))`
 - `leaderboard_participant_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE RESTRICT`
 
 ### Index
@@ -1385,7 +1387,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `payment_presentation_check`: `CHECK (((((presentation_type)::text = 'QR_CODE'::text) AND (qr_action_url IS NOT NULL) AND (bank IS NULL) AND (account_number IS NULL) AND (biller_code IS NULL) AND (bill_key IS NULL) AND (deeplink_url IS NULL) AND (fallback_url IS NULL)) OR (((presentation_type)::text = 'VIRTUAL_ACCOUNT'::text) AND (bank IS NOT NULL) AND (account_number IS NOT NULL) AND (biller_code IS NULL) AND (bill_key IS NULL) AND (qr_action_url IS NULL) AND (deeplink_url IS NULL) AND (fallback_url IS NULL)) OR (((presentation_type)::text = 'BILL_PAYMENT'::text) AND (biller_code IS NOT NULL) AND (bill_key IS NOT NULL) AND (bank IS NULL) AND (account_number IS NULL) AND (qr_action_url IS NULL) AND (deeplink_url IS NULL) AND (fallback_url IS NULL)) OR (((presentation_type)::text = 'E_WALLET'::text) AND ((deeplink_url IS NOT NULL) OR (fallback_url IS NOT NULL)) AND (bank IS NULL) AND (account_number IS NULL) AND (biller_code IS NULL) AND (bill_key IS NULL) AND (qr_action_url IS NULL))))`
 - `payment_presentation_order_id_fkey`: `FOREIGN KEY (order_id) REFERENCES purchase_order(id) ON DELETE CASCADE`
 - `payment_presentation_pkey`: `PRIMARY KEY (order_id)`
-- `payment_presentation_presentation_type_check`: `CHECK (((presentation_type)::text = ANY (ARRAY[('QR_CODE'::character varying)::text, ('VIRTUAL_ACCOUNT'::character varying)::text, ('BILL_PAYMENT'::character varying)::text, ('E_WALLET'::character varying)::text])))`
+- `payment_presentation_presentation_type_check`: `CHECK (((presentation_type)::text = ANY ((ARRAY['QR_CODE'::character varying, 'VIRTUAL_ACCOUNT'::character varying, 'BILL_PAYMENT'::character varying, 'E_WALLET'::character varying])::text[])))`
 
 ### Index
 
@@ -1499,6 +1501,29 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 
 - `points_rule_pkey`: `CREATE UNIQUE INDEX points_rule_pkey ON public.points_rule USING btree (event_type)`
 
+<a id="practice-exam-limit"></a>
+## practice_exam_limit
+
+**Aktif** — Batas soal per sesi latihan campuran untuk tiap jenis ujian, diatur admin.
+
+| Kolom | Tipe PostgreSQL | NULL | Default | Makna/catatan |
+|---|---|---|---|---|
+| exam_type_id | uuid | Tidak | — | Referensi identitas; lihat foreign key di bawah. Lihat primary key. |
+| max_question_count | integer | Tidak | — | Field max_question_count pada practice_exam_limit; tipe/batas dijaga definisi di bawah. |
+| updated_at | timestamp with time zone | Tidak | now() | Timestamp lifecycle sesuai konteks tabel. |
+| updated_by | uuid | Ya | — | Field updated_by pada practice_exam_limit; tipe/batas dijaga definisi di bawah. |
+
+### Constraint
+
+- `practice_exam_limit_exam_type_id_fkey`: `FOREIGN KEY (exam_type_id) REFERENCES exam_type(id)`
+- `practice_exam_limit_max_question_count_check`: `CHECK (((max_question_count >= 10) AND (max_question_count <= 50)))`
+- `practice_exam_limit_pkey`: `PRIMARY KEY (exam_type_id)`
+- `practice_exam_limit_updated_by_fkey`: `FOREIGN KEY (updated_by) REFERENCES app_user(id)`
+
+### Index
+
+- `practice_exam_limit_pkey`: `CREATE UNIQUE INDEX practice_exam_limit_pkey ON public.practice_exam_limit USING btree (exam_type_id)`
+
 <a id="purchase-order"></a>
 ## purchase_order
 
@@ -1538,12 +1563,12 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 
 - `purchase_order_amount_minor_check`: `CHECK ((amount_minor >= 0))`
 - `purchase_order_months_snapshot_check`: `CHECK ((months_snapshot > 0))`
-- `purchase_order_payment_flow_check`: `CHECK (((payment_flow)::text = ANY (ARRAY[('SNAP_REDIRECT'::character varying)::text, ('CORE_API'::character varying)::text])))`
+- `purchase_order_payment_flow_check`: `CHECK (((payment_flow)::text = ANY ((ARRAY['SNAP_REDIRECT'::character varying, 'CORE_API'::character varying])::text[])))`
 - `purchase_order_pkey`: `PRIMARY KEY (id)`
 - `purchase_order_plan_id_fkey`: `FOREIGN KEY (plan_id) REFERENCES plan(id)`
-- `purchase_order_presentation_type_check`: `CHECK (((presentation_type IS NULL) OR ((presentation_type)::text = ANY (ARRAY[('QR_CODE'::character varying)::text, ('VIRTUAL_ACCOUNT'::character varying)::text, ('BILL_PAYMENT'::character varying)::text, ('E_WALLET'::character varying)::text]))))`
+- `purchase_order_presentation_type_check`: `CHECK (((presentation_type IS NULL) OR ((presentation_type)::text = ANY ((ARRAY['QR_CODE'::character varying, 'VIRTUAL_ACCOUNT'::character varying, 'BILL_PAYMENT'::character varying, 'E_WALLET'::character varying])::text[]))))`
 - `purchase_order_provider_order_id_key`: `UNIQUE (provider_order_id)`
-- `purchase_order_selected_payment_method_check`: `CHECK (((selected_payment_method IS NULL) OR ((selected_payment_method)::text = ANY (ARRAY[('QRIS'::character varying)::text, ('BCA_VA'::character varying)::text, ('BNI_VA'::character varying)::text, ('BRI_VA'::character varying)::text, ('MANDIRI_BILL'::character varying)::text, ('GOPAY'::character varying)::text, ('SHOPEEPAY'::character varying)::text, ('CREDIT_CARD'::character varying)::text]))))`
+- `purchase_order_selected_payment_method_check`: `CHECK (((selected_payment_method IS NULL) OR ((selected_payment_method)::text = ANY ((ARRAY['QRIS'::character varying, 'BCA_VA'::character varying, 'BNI_VA'::character varying, 'BRI_VA'::character varying, 'MANDIRI_BILL'::character varying, 'GOPAY'::character varying, 'SHOPEEPAY'::character varying, 'CREDIT_CARD'::character varying])::text[]))))`
 - `purchase_order_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES app_user(id)`
 - `purchase_order_user_id_idempotency_key_key`: `UNIQUE (user_id, idempotency_key)`
 
@@ -1583,7 +1608,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `question_pkey`: `PRIMARY KEY (id)`
 - `question_subtest_id_fkey`: `FOREIGN KEY (subtest_id) REFERENCES subtest(id)`
 - `question_topic_subtest_fk`: `FOREIGN KEY (topic_id, subtest_id) REFERENCES topic(id, subtest_id)`
-- `question_usage_scope_check`: `CHECK (((usage_scope)::text = ANY (ARRAY[('PRACTICE'::character varying)::text, ('TRYOUT'::character varying)::text, ('BOTH'::character varying)::text])))`
+- `question_usage_scope_check`: `CHECK (((usage_scope)::text = ANY ((ARRAY['PRACTICE'::character varying, 'TRYOUT'::character varying, 'BOTH'::character varying])::text[])))`
 
 ### Index
 
@@ -1617,13 +1642,13 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 
 ### Constraint
 
-- `asset_option_target`: `CHECK (((((target)::text = 'OPTION'::text) AND ((option_code)::text = ANY (ARRAY[('A'::character varying)::text, ('B'::character varying)::text, ('C'::character varying)::text, ('D'::character varying)::text, ('E'::character varying)::text]))) OR (((target)::text <> 'OPTION'::text) AND (option_code IS NULL))))`
+- `asset_option_target`: `CHECK (((((target)::text = 'OPTION'::text) AND ((option_code)::text = ANY ((ARRAY['A'::character varying, 'B'::character varying, 'C'::character varying, 'D'::character varying, 'E'::character varying])::text[]))) OR (((target)::text <> 'OPTION'::text) AND (option_code IS NULL))))`
 - `question_asset_file_id_fkey`: `FOREIGN KEY (file_id) REFERENCES stored_file(id) ON DELETE RESTRICT`
 - `question_asset_pkey`: `PRIMARY KEY (id)`
 - `question_asset_position_check`: `CHECK (("position" >= 0))`
 - `question_asset_question_version_id_file_id_purpose_key`: `UNIQUE (question_version_id, file_id, purpose)`
 - `question_asset_question_version_id_fkey`: `FOREIGN KEY (question_version_id) REFERENCES question_version(id) ON DELETE RESTRICT`
-- `question_asset_target_check`: `CHECK (((target)::text = ANY (ARRAY[('STEM'::character varying)::text, ('OPTION'::character varying)::text, ('EXPLANATION'::character varying)::text])))`
+- `question_asset_target_check`: `CHECK (((target)::text = ANY ((ARRAY['STEM'::character varying, 'OPTION'::character varying, 'EXPLANATION'::character varying])::text[])))`
 
 ### Index
 
@@ -1722,9 +1747,9 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `question_set_publication_requires_active`: `CHECK (((student_published_at IS NULL) OR ((status)::text = 'ACTIVE'::text)))`
 - `question_set_revision_check`: `CHECK ((revision >= 0))`
 - `question_set_source_year_check`: `CHECK (((source_year >= 1900) AND (source_year <= 2200)))`
-- `question_set_status_check`: `CHECK (((status)::text = ANY (ARRAY[('ACTIVE'::character varying)::text, ('ARCHIVED'::character varying)::text])))`
+- `question_set_status_check`: `CHECK (((status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'ARCHIVED'::character varying])::text[])))`
 - `question_set_student_published_by_fkey`: `FOREIGN KEY (student_published_by) REFERENCES app_user(id)`
-- `question_set_usage_scope_check`: `CHECK (((usage_scope)::text = ANY (ARRAY[('PRACTICE'::character varying)::text, ('TRYOUT'::character varying)::text, ('BOTH'::character varying)::text])))`
+- `question_set_usage_scope_check`: `CHECK (((usage_scope)::text = ANY ((ARRAY['PRACTICE'::character varying, 'TRYOUT'::character varying, 'BOTH'::character varying])::text[])))`
 
 ### Index
 
@@ -1834,10 +1859,10 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `question_set_release_release_number_check`: `CHECK ((release_number > 0))`
 - `question_set_release_requested_count_check`: `CHECK ((requested_count >= 0))`
 - `question_set_release_revision_check`: `CHECK ((revision >= 0))`
-- `question_set_release_status_check`: `CHECK (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('SUBMITTED'::character varying)::text, ('APPROVED'::character varying)::text, ('REJECTED'::character varying)::text, ('SUPERSEDED'::character varying)::text])))`
+- `question_set_release_status_check`: `CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'SUBMITTED'::character varying, 'APPROVED'::character varying, 'REJECTED'::character varying, 'SUPERSEDED'::character varying])::text[])))`
 - `question_set_release_submitted_by_fkey`: `FOREIGN KEY (submitted_by) REFERENCES app_user(id)`
 - `question_set_release_superseded_by_fkey`: `FOREIGN KEY (superseded_by) REFERENCES question_set_release(id)`
-- `question_set_release_usage_scope_check`: `CHECK (((usage_scope)::text = ANY (ARRAY[('PRACTICE'::character varying)::text, ('TRYOUT'::character varying)::text, ('BOTH'::character varying)::text])))`
+- `question_set_release_usage_scope_check`: `CHECK (((usage_scope)::text = ANY ((ARRAY['PRACTICE'::character varying, 'TRYOUT'::character varying, 'BOTH'::character varying])::text[])))`
 
 ### Index
 
@@ -1919,7 +1944,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 ### Constraint
 
 - `question_version_answer_key_check`: `CHECK ((jsonb_typeof(answer_key) = 'object'::text))`
-- `question_version_answer_type_check`: `CHECK (((answer_type)::text = ANY (ARRAY[('SINGLE_CHOICE'::character varying)::text, ('MULTIPLE_CHOICE'::character varying)::text, ('MULTIPLE_CHOICE_EXACT'::character varying)::text, ('TRUE_FALSE_MATRIX'::character varying)::text, ('NUMERIC_SHORT_ANSWER'::character varying)::text])))`
+- `question_version_answer_type_check`: `CHECK (((answer_type)::text = ANY ((ARRAY['SINGLE_CHOICE'::character varying, 'MULTIPLE_CHOICE'::character varying, 'MULTIPLE_CHOICE_EXACT'::character varying, 'TRUE_FALSE_MATRIX'::character varying, 'NUMERIC_SHORT_ANSWER'::character varying])::text[])))`
 - `question_version_created_by_fkey`: `FOREIGN KEY (created_by) REFERENCES app_user(id)`
 - `question_version_editor_revision_check`: `CHECK ((editor_revision >= 0))`
 - `question_version_id_question_unique`: `UNIQUE (id, question_id)`
@@ -1957,7 +1982,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 ### Constraint
 
 - `quota_configuration_daily_tryout_limit_check`: `CHECK ((daily_tryout_limit > 0))`
-- `quota_configuration_membership_tier_check`: `CHECK (((membership_tier)::text = ANY (ARRAY[('FREE'::character varying)::text, ('PREMIUM'::character varying)::text])))`
+- `quota_configuration_membership_tier_check`: `CHECK (((membership_tier)::text = ANY ((ARRAY['FREE'::character varying, 'PREMIUM'::character varying])::text[])))`
 - `quota_configuration_pkey`: `PRIMARY KEY (membership_tier)`
 
 ### Index
@@ -2005,7 +2030,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 
 - `quota_grant_check`: `CHECK (((used_count >= 0) AND (used_count <= granted_count)))`
 - `quota_grant_granted_count_check`: `CHECK ((granted_count > 0))`
-- `quota_grant_mode_check`: `CHECK (((mode)::text = ANY (ARRAY[('TRYOUT'::character varying)::text, ('PRACTICE'::character varying)::text])))`
+- `quota_grant_mode_check`: `CHECK (((mode)::text = ANY ((ARRAY['TRYOUT'::character varying, 'PRACTICE'::character varying])::text[])))`
 - `quota_grant_pkey`: `PRIMARY KEY (id)`
 - `quota_grant_source_ledger_id_fkey`: `FOREIGN KEY (source_ledger_id) REFERENCES points_ledger(id) ON DELETE RESTRICT`
 - `quota_grant_source_ledger_id_key`: `UNIQUE (source_ledger_id)`
@@ -2033,7 +2058,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 
 ### Constraint
 
-- `quota_product_mode_check`: `CHECK (((mode)::text = ANY (ARRAY[('TRYOUT'::character varying)::text, ('PRACTICE'::character varying)::text])))`
+- `quota_product_mode_check`: `CHECK (((mode)::text = ANY ((ARRAY['TRYOUT'::character varying, 'PRACTICE'::character varying])::text[])))`
 - `quota_product_pkey`: `PRIMARY KEY (code)`
 - `quota_product_points_cost_check`: `CHECK ((points_cost > 0))`
 - `quota_product_quota_amount_check`: `CHECK ((quota_amount > 0))`
@@ -2093,7 +2118,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `refund_request_order_id_idempotency_key_key`: `UNIQUE (order_id, idempotency_key)`
 - `refund_request_pkey`: `PRIMARY KEY (id)`
 - `refund_request_requested_by_fkey`: `FOREIGN KEY (requested_by) REFERENCES app_user(id)`
-- `refund_request_status_check`: `CHECK (((status)::text = ANY (ARRAY[('PENDING_PROVIDER'::character varying)::text, ('PROCESSING'::character varying)::text, ('SUCCEEDED'::character varying)::text, ('FAILED'::character varying)::text, ('CANCELLED'::character varying)::text])))`
+- `refund_request_status_check`: `CHECK (((status)::text = ANY ((ARRAY['PENDING_PROVIDER'::character varying, 'PROCESSING'::character varying, 'SUCCEEDED'::character varying, 'FAILED'::character varying, 'CANCELLED'::character varying])::text[])))`
 
 ### Index
 
@@ -2292,10 +2317,10 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 ### Constraint
 
 - `stored_file_pkey`: `PRIMARY KEY (id)`
-- `stored_file_purpose_check`: `CHECK (((purpose)::text = ANY (ARRAY[('QUESTION_ASSET'::character varying)::text, ('IMPORT_SOURCE'::character varying)::text])))`
+- `stored_file_purpose_check`: `CHECK (((purpose)::text = ANY ((ARRAY['QUESTION_ASSET'::character varying, 'IMPORT_SOURCE'::character varying])::text[])))`
 - `stored_file_relative_path_key`: `UNIQUE (relative_path)`
 - `stored_file_size_bytes_check`: `CHECK ((size_bytes >= 0))`
-- `stored_file_storage_provider_check`: `CHECK (((storage_provider)::text = ANY (ARRAY[('LOCAL'::character varying)::text, ('S3'::character varying)::text])))`
+- `stored_file_storage_provider_check`: `CHECK (((storage_provider)::text = ANY ((ARRAY['LOCAL'::character varying, 'S3'::character varying])::text[])))`
 - `stored_file_uploaded_by_fkey`: `FOREIGN KEY (uploaded_by) REFERENCES app_user(id)`
 
 ### Index
@@ -2367,14 +2392,14 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 |---|---|---|---|---|
 | id | uuid | Tidak | gen_random_uuid() | UUID identitas record. Lihat primary key. |
 | kind | character varying(32) | Tidak | — | Field kind pada target; tipe/batas dijaga definisi di bawah. |
-| institution | character varying(180) | Tidak | — | Field institution pada target; tipe/batas dijaga definisi di bawah. |
+| institution | character varying(180) | Ya | — | Field institution pada target; tipe/batas dijaga definisi di bawah. |
 | program | character varying(180) | Ya | — | Field program pada target; tipe/batas dijaga definisi di bawah. |
 | source_status | character varying(32) | Tidak | 'USER_SELECTED'::character varying | Field source_status pada target; tipe/batas dijaga definisi di bawah. |
 | created_at | timestamp with time zone | Tidak | now() | Timestamp lifecycle sesuai konteks tabel. |
 
 ### Constraint
 
-- `target_kind_check`: `CHECK (((kind)::text = ANY (ARRAY[('CAMPUS'::character varying)::text, ('CIVIL_SERVICE'::character varying)::text, ('ACADEMY'::character varying)::text, ('SCHOOL'::character varying)::text, ('OTHER'::character varying)::text])))`
+- `target_kind_check`: `CHECK (((kind)::text = ANY ((ARRAY['CAMPUS'::character varying, 'CIVIL_SERVICE'::character varying, 'ACADEMY'::character varying, 'SCHOOL'::character varying, 'OTHER'::character varying])::text[])))`
 - `target_pkey`: `PRIMARY KEY (id)`
 
 ### Index
@@ -2415,6 +2440,30 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 
 - `topic_code_default`: `CREATE TRIGGER topic_code_default BEFORE INSERT OR UPDATE OF code ON public.topic FOR EACH ROW EXECUTE FUNCTION assign_topic_code()`
 
+<a id="trial-result"></a>
+## trial_result
+
+**Aktif** — Skor coba 5 soal yang dikirim browser; satu per akun dan hanya untuk ditampilkan.
+
+| Kolom | Tipe PostgreSQL | NULL | Default | Makna/catatan |
+|---|---|---|---|---|
+| user_id | uuid | Tidak | — | FK pemilik/pengguna. Lihat primary key. |
+| category | character varying(16) | Tidak | — | Field category pada trial_result; tipe/batas dijaga definisi di bawah. |
+| completed_at | timestamp with time zone | Tidak | — | Timestamp lifecycle sesuai konteks tabel. |
+| items | jsonb | Tidak | — | Field items pada trial_result; tipe/batas dijaga definisi di bawah. |
+| created_at | timestamp with time zone | Tidak | now() | Timestamp lifecycle sesuai konteks tabel. |
+
+### Constraint
+
+- `trial_result_category_check`: `CHECK (((category)::text = ANY ((ARRAY['UTBK'::character varying, 'CPNS'::character varying, 'KEDINASAN'::character varying, 'SEKOLAH'::character varying])::text[])))`
+- `trial_result_items_check`: `CHECK (((jsonb_typeof(items) = 'array'::text) AND (jsonb_array_length(items) = 5)))`
+- `trial_result_pkey`: `PRIMARY KEY (user_id)`
+- `trial_result_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES app_user(id) ON DELETE CASCADE`
+
+### Index
+
+- `trial_result_pkey`: `CREATE UNIQUE INDEX trial_result_pkey ON public.trial_result USING btree (user_id)`
+
 <a id="tryout-integrity-event"></a>
 ## tryout_integrity_event
 
@@ -2437,7 +2486,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `tryout_integrity_event_attempt_id_fkey`: `FOREIGN KEY (attempt_id) REFERENCES attempt(id)`
 - `tryout_integrity_event_attempt_id_idempotency_key_key`: `UNIQUE (attempt_id, idempotency_key)`
 - `tryout_integrity_event_attempt_id_violation_count_key`: `UNIQUE (attempt_id, violation_count)`
-- `tryout_integrity_event_event_type_check`: `CHECK (((event_type)::text = ANY (ARRAY[('TAB_HIDDEN'::character varying)::text, ('FULLSCREEN_EXIT'::character varying)::text])))`
+- `tryout_integrity_event_event_type_check`: `CHECK (((event_type)::text = ANY ((ARRAY['TAB_HIDDEN'::character varying, 'FULLSCREEN_EXIT'::character varying])::text[])))`
 - `tryout_integrity_event_pkey`: `PRIMARY KEY (event_id)`
 - `tryout_integrity_event_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES app_user(id)`
 - `tryout_integrity_event_violation_count_check`: `CHECK ((violation_count > 0))`
@@ -2489,7 +2538,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 
 ### Constraint
 
-- `user_role_code_check`: `CHECK (((role_code)::text = ANY (ARRAY[('CUSTOMER'::character varying)::text, ('QUESTION_STAFF'::character varying)::text, ('PLATFORM_ADMIN'::character varying)::text])))`
+- `user_role_code_check`: `CHECK (((role_code)::text = ANY ((ARRAY['CUSTOMER'::character varying, 'QUESTION_STAFF'::character varying, 'PLATFORM_ADMIN'::character varying])::text[])))`
 - `user_role_pkey`: `PRIMARY KEY (user_id, role_code)`
 - `user_role_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES app_user(id)`
 
@@ -2522,7 +2571,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 ### Constraint
 
 - `visitor_event_client_event_id_key`: `UNIQUE (client_event_id)`
-- `visitor_event_event_type_check`: `CHECK (((event_type)::text = ANY (ARRAY[('ACCESS'::character varying)::text, ('REGISTRATION'::character varying)::text, ('CHECKOUT'::character varying)::text, ('EXAM_SESSION'::character varying)::text])))`
+- `visitor_event_event_type_check`: `CHECK (((event_type)::text = ANY ((ARRAY['ACCESS'::character varying, 'REGISTRATION'::character varying, 'CHECKOUT'::character varying, 'EXAM_SESSION'::character varying])::text[])))`
 - `visitor_event_order_id_fkey`: `FOREIGN KEY (order_id) REFERENCES purchase_order(id)`
 - `visitor_event_pkey`: `PRIMARY KEY (id)`
 - `visitor_event_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES app_user(id)`
@@ -2556,6 +2605,10 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 | archived_at | timestamp with time zone | Ya | — | Timestamp lifecycle sesuai konteks tabel. |
 | created_at | timestamp with time zone | Tidak | now() | Timestamp lifecycle sesuai konteks tabel. |
 | updated_at | timestamp with time zone | Tidak | now() | Timestamp lifecycle sesuai konteks tabel. |
+| show_to_students | boolean | Tidak | false | Field show_to_students pada voucher; tipe/batas dijaga definisi di bawah. |
+| show_banner | boolean | Tidak | true | Field show_banner pada voucher; tipe/batas dijaga definisi di bawah. |
+| show_popup | boolean | Tidak | true | Field show_popup pada voucher; tipe/batas dijaga definisi di bawah. |
+| repeat_after_days | integer | Ya | 3 | Field repeat_after_days pada voucher; tipe/batas dijaga definisi di bawah. |
 
 ### Constraint
 
@@ -2565,8 +2618,10 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `voucher_code_check`: `CHECK (((code)::text ~ '^[A-Z0-9][A-Z0-9_-]{1,39}$'::text))`
 - `voucher_code_key`: `UNIQUE (code)`
 - `voucher_discount_minor_check`: `CHECK ((discount_minor > 0))`
+- `voucher_display_place_check`: `CHECK (((NOT show_to_students) OR show_banner OR show_popup))`
 - `voucher_pkey`: `PRIMARY KEY (id)`
 - `voucher_plan_id_fkey`: `FOREIGN KEY (plan_id) REFERENCES plan(id)`
+- `voucher_repeat_after_days_check`: `CHECK (((repeat_after_days >= 1) AND (repeat_after_days <= 365)))`
 - `voucher_total_quota_check`: `CHECK ((total_quota > 0))`
 
 ### Index
@@ -2595,13 +2650,13 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `voucher_redemption_check`: `CHECK (((discount_minor > 0) AND (discount_minor < original_amount_minor)))`
 - `voucher_redemption_order_id_fkey`: `FOREIGN KEY (order_id) REFERENCES purchase_order(id)`
 - `voucher_redemption_pkey`: `PRIMARY KEY (order_id)`
-- `voucher_redemption_status_check`: `CHECK (((status)::text = ANY (ARRAY[('RESERVED'::character varying)::text, ('USED'::character varying)::text, ('RELEASED'::character varying)::text])))`
+- `voucher_redemption_status_check`: `CHECK (((status)::text = ANY ((ARRAY['RESERVED'::character varying, 'USED'::character varying, 'RELEASED'::character varying])::text[])))`
 - `voucher_redemption_voucher_id_fkey`: `FOREIGN KEY (voucher_id) REFERENCES voucher(id)`
 
 ### Index
 
 - `voucher_redemption_pkey`: `CREATE UNIQUE INDEX voucher_redemption_pkey ON public.voucher_redemption USING btree (order_id)`
-- `voucher_redemption_quota_idx`: `CREATE INDEX voucher_redemption_quota_idx ON public.voucher_redemption USING btree (voucher_id, status, order_id) WHERE ((status)::text = ANY (ARRAY[('RESERVED'::character varying)::text, ('USED'::character varying)::text]))`
+- `voucher_redemption_quota_idx`: `CREATE INDEX voucher_redemption_quota_idx ON public.voucher_redemption USING btree (voucher_id, status, order_id) WHERE ((status)::text = ANY ((ARRAY['RESERVED'::character varying, 'USED'::character varying])::text[]))`
 
 <a id="workbook-template"></a>
 ## workbook_template
@@ -2683,7 +2738,7 @@ Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadan
 - `workbook_template_version_metadata_check`: `CHECK ((jsonb_typeof(metadata) = 'object'::text))`
 - `workbook_template_version_pkey`: `PRIMARY KEY (id)`
 - `workbook_template_version_schema_version_check`: `CHECK ((schema_version = ANY (ARRAY[1, 2, 3])))`
-- `workbook_template_version_status_check`: `CHECK (((status)::text = ANY (ARRAY[('DRAFT'::character varying)::text, ('PUBLISHED'::character varying)::text])))`
+- `workbook_template_version_status_check`: `CHECK (((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'PUBLISHED'::character varying])::text[])))`
 - `workbook_template_version_template_id_fkey`: `FOREIGN KEY (template_id) REFERENCES workbook_template(id)`
 - `workbook_template_version_template_id_version_key`: `UNIQUE (template_id, version)`
 - `workbook_template_version_version_check`: `CHECK ((version > 0))`

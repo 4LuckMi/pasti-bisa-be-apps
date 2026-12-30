@@ -1,11 +1,12 @@
 package com.pasti_bisa.backend.modules.exam.adapter.out.persistence;
 
-import java.math.BigDecimal;
 import java.util.*;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.json.JsonMapper;
+import com.pasti_bisa.backend.modules.exam.application.SessionBlueprintRepository;
+import com.pasti_bisa.backend.modules.exam.application.SessionBlueprintRepository.SessionBlueprint;
+import com.pasti_bisa.backend.modules.exam.application.SessionBlueprintRepository.SessionSection;
 import com.pasti_bisa.backend.modules.exam.application.SourceLearningRepository;
 import com.pasti_bisa.backend.modules.exam.application.dto.SourceLearningDtos.*;
 import com.pasti_bisa.backend.modules.exam.application.dto.ExamDtos.Blueprint;
@@ -14,9 +15,8 @@ import com.pasti_bisa.backend.shared.web.*;
 @Repository
 public class JdbcSourceLearningRepository implements SourceLearningRepository {
     private final NamedParameterJdbcTemplate jdbc;
-    private final JsonMapper json;
-    private static final String RULES="{\"correctPoints\":1,\"wrongPoints\":0,\"emptyPoints\":0}";
-    public JdbcSourceLearningRepository(NamedParameterJdbcTemplate jdbc,JsonMapper json) { this.jdbc=jdbc;this.json=json; }
+    private final SessionBlueprintRepository blueprints;
+    public JdbcSourceLearningRepository(NamedParameterJdbcTemplate jdbc,SessionBlueprintRepository blueprints) { this.jdbc=jdbc;this.blueprints=blueprints; }
     private static void mode(String mode) {
         if(!List.of("TRYOUT","PRACTICE").contains(mode==null?"":mode))
             throw new BusinessException(400,"INVALID_MODE","Use TRYOUT or PRACTICE");
@@ -91,42 +91,16 @@ public class JdbcSourceLearningRepository implements SourceLearningRepository {
         int count="PRACTICE".equals(request.mode())?(request.questionCount()==null?Math.min(10,available):request.questionCount()):available;
         if(count<1||count>available)throw new BusinessException(409,"POOL_NOT_READY","Not enough published questions in the selected source");
         var sectionCounts="PRACTICE".equals(request.mode())?practiceSectionCounts(sections,count):Map.<UUID,Integer>of();
-        UUID blueprint=UUID.randomUUID(),version=UUID.randomUUID();
-        var p=new MapSqlParameterSource("id",blueprint).addValue("version",version).addValue("source",id)
-                .addValue("type",detail.source().examTypeId()).addValue("mode",request.mode())
-                .addValue("code","source-session:"+blueprint).addValue("title",detail.source().title()).addValue("duration",count*120);
-        jdbc.update("""
-            INSERT INTO scoring_policy(id,code,version,method,rules,aggregation,scale,rounding,code_hash,status)
-            VALUES(gen_random_uuid(),'SOURCE_BINARY',1,'BINARY',:rules::jsonb,'SUM',100,'HALF_UP','source-binary-v1','ACTIVE')
-            ON CONFLICT(code,version) DO NOTHING
-            """,p.addValue("rules",RULES));
-        var policies=jdbc.query("""
-            SELECT id FROM scoring_policy WHERE code='SOURCE_BINARY' AND version=1 AND status='ACTIVE'
-              AND method='BINARY' AND rules=:rules::jsonb AND scale=100 AND aggregation='SUM' AND rounding='HALF_UP'
-            """,p,(r,n)->r.getObject("id",UUID.class));
-        if(policies.isEmpty())throw new BusinessException(409,"UNSUPPORTED_SCORING_POLICY","The source scoring policy is unavailable or has incompatible rules");
-        UUID policy=policies.getFirst();
-        p.addValue("policy",policy);
-        jdbc.update("INSERT INTO blueprint(id,exam_type_id,code,title,mode,source_question_set_id) VALUES(:id,:type,:code,:title,:mode,:source)",p);
-        jdbc.update("""
-            INSERT INTO blueprint_version(id,blueprint_id,version,duration_seconds,scoring_policy,scoring_policy_id)
-            VALUES(:version,:id,1,:duration,'{}',:policy)
-            """,p);
-        int position=1;
-        for(var section:sections) {
-            int sectionCount="PRACTICE".equals(request.mode())?sectionCounts.getOrDefault(section.subtestId(),0):section.questionCount();
-            if(sectionCount==0)continue;
-            p.addValue("section",UUID.randomUUID()).addValue("subtest",section.subtestId()).addValue("position",position++)
-                    .addValue("count",sectionCount);
-            jdbc.update("""
-                INSERT INTO blueprint_section(id,blueprint_version_id,subtest_id,position,item_count,filters)
-                VALUES(:section,:version,:subtest,:position,:count,jsonb_build_object('repeatPolicy',:repeat::text))
-                """,p.addValue("repeat","TRYOUT".equals(request.mode())?"UNSEEN_TODAY":"RECYCLE_OLDEST"));
-            jdbc.update("INSERT INTO blueprint_section_source(section_id,question_set_id) VALUES(:section,:source)",p);
+        boolean tryout = "TRYOUT".equals(request.mode());
+        var chosen = new ArrayList<SessionSection>();
+        for (var section : sections) {
+            int sectionCount = tryout ? section.questionCount() : sectionCounts.getOrDefault(section.subtestId(), 0);
+            if (sectionCount > 0) {
+                chosen.add(new SessionSection(section.subtestId(), sectionCount, List.of(id)));
+            }
         }
-        jdbc.update("UPDATE blueprint_version SET status='ACTIVE' WHERE id=:version",p);
-        jdbc.update("UPDATE blueprint SET status='ACTIVE',active_version_id=:version WHERE id=:id",p);
-        return new Blueprint(version,blueprint,detail.source().examTypeId(),count*120,policy,"BINARY",BigDecimal.valueOf(100),json.readTree(RULES),"SOURCE_BINARY",1);
+        return blueprints.create(new SessionBlueprint(detail.source().examTypeId(), request.mode(), detail.source().title(), id,
+                120, tryout ? "UNSEEN_TODAY" : "RECYCLE_OLDEST", chosen));
     }
 
     /** Membagi jumlah pilihan siswa sebanding dengan pemetaan admin. Sisa terbesar mendapat soal lebih dulu. */

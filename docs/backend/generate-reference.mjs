@@ -13,6 +13,7 @@ import {extendSourceLearningReference} from './source-learning-reference.mjs';
 import {extendCatalogAvailabilityReference} from './catalog-availability-reference.mjs';
 import {extendStaffReviewReference} from './staff-review-reference.mjs';
 import {extendWorkbookV3Reference} from './workbook-v3-reference.mjs';
+import {extendStudentRedesignReference} from './student-redesign-reference.mjs';
 import {refreshExistingReference} from './existing-dto-reference.mjs';
 import {extendEngagementAnalyticsReference} from './engagement-analytics-reference.mjs';
 import {extendCommerceReference} from './commerce-reference.mjs';
@@ -130,7 +131,7 @@ add('GET','/api-docs','OpenAPI runtime','OAuth dan infrastruktur','public',null,
 
 const raw=read('openapi-runtime.json');
 const spec=clone(raw);
-spec.info={title:'PastiSiap Backend - documented implementation',version:'2026-12-29',description:'Kontrak berdasarkan source dan runtime V48; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan.'};
+spec.info={title:'PastiSiap Backend - documented implementation',version:'2026-12-30',description:'Kontrak berdasarkan source dan runtime V55; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan.'};
 spec.servers=[{url:'http://localhost:8080',description:'Docker development'}];
 spec.components??={};spec.components.schemas??={};
 const schemas=spec.components.schemas;
@@ -168,6 +169,7 @@ extendWorkbookV3Reference({schemas,examples:e,add,existing:endpoints});
 extendEngagementAnalyticsReference({schemas,examples:e,add});
 extendCommerceReference({schemas,examples:e,add});
 extendAssessmentReleaseReference({schemas,examples:e,add});
+extendStudentRedesignReference({schemas,examples:e,add,existing:endpoints});
 refreshExistingReference({schemas,examples:e,existing:endpoints});
 const needsCsrf=ep=>['post','put','patch','delete'].includes(ep.method)&&!ep.csrfExempt;
 const authNames={public:'Publik',session:'Session login',customer:'Session + role CUSTOMER',staffAdmin:'Session + role QUESTION_STAFF atau PLATFORM_ADMIN',staff:'Session + role QUESTION_STAFF',admin:'Session + role PLATFORM_ADMIN',csrf:'Session CSRF; tidak memerlukan autentikasi aktif untuk menghapus session'};
@@ -358,7 +360,7 @@ Object.assign(purposes,{
 });
 Object.assign(purposes,addedTablePurposes);
 const dictionary=['# Kamus tabel PostgreSQL','', '[Indeks](README.md) · [ERD dan model data](02-database.md) · [Metadata JSON](database-schema.json)','',
- `Snapshot schema public V48, 29 Desember 2026: **${tables.length} tabel**, **${db.columns.length} kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.`, '',
+ `Snapshot schema public V55, 30 Desember 2026: **${tables.length} tabel**, **${db.columns.length} kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.`, '',
  'Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadang juga mempunyai index; keduanya ditampilkan untuk audit. Foreign key composite jangan disederhanakan menjadi FK tunggal saat mengubah schema.', '',
  '## Inventaris','', '| Tabel | Status implementasi | Tanggung jawab |','|---|---|---|'];
 for(const table of tables){if(!purposes[table])throw Error('Missing table description '+table);dictionary.push(`| [${table}](#${table.replaceAll('_','-')}) | ${purposes[table][0]} | ${purposes[table][1]} |`);}

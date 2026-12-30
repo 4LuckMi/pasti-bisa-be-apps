@@ -368,6 +368,64 @@ class MidtransCheckoutIntegrationTests {
         assertThat(admin.get("/admin/vouchers/" + voucher.path("id").asString()).path("reserved").asLong()).isOne();
     }
 
+    private static List<String> offerCodes(Student student) throws Exception {
+        var codes = new java.util.ArrayList<String>();
+        student.get("/users/current/voucher-offers").path("items").forEach(offer -> codes.add(offer.path("code").asString()));
+        return codes;
+    }
+
+    @Test
+    void studentsSeeOnlyUsableVouchersThatAdminChoseToShow() throws Exception {
+        var admin = new Student().asAdmin();
+        var buyer = new Student();
+        var other = new Student();
+        UUID plan = plan();
+        String code = voucherCode();
+        var voucher = assertStatus(admin.voucherAdmin("POST", "/admin/vouchers", voucherBody(plan, code, 2, 1)), 201);
+        String path = "/admin/vouchers/" + voucher.path("id").asString();
+        assertThat(voucher.path("showToStudents").asBoolean()).isFalse();
+        assertThat(voucher.path("repeatAfterDays").asInt()).isEqualTo(3);
+        assertThat(offerCodes(buyer)).doesNotContain(code);
+
+        var hiddenEverywhere = Map.of("showToStudents", true, "showBanner", false, "showPopup", false, "reason", "Show offer");
+        assertThat(assertStatus(admin.voucherAdmin("PATCH", path, hiddenEverywhere), 422).path("code").asString())
+            .isEqualTo("INVALID_VOUCHER_DISPLAY");
+        assertStatus(admin.voucherAdmin("PATCH", path, Map.of("repeatAfterDays", 0, "reason", "Show offer")), 400);
+        var once = new java.util.HashMap<String, Object>(Map.of("showToStudents", true, "showBanner", false, "reason", "Show offer"));
+        once.put("repeatAfterDays", null);
+        assertThat(assertStatus(admin.voucherAdmin("PATCH", path, once), 200).path("repeatAfterDays").isNull()).isTrue();
+        assertThat(assertStatus(admin.voucherAdmin("PATCH", path, Map.of("discountMinor", 12000, "reason", "Update offer")), 200)
+            .path("repeatAfterDays").isNull()).isTrue();
+
+        var offer = buyer.get("/users/current/voucher-offers").path("items").valueStream()
+            .filter(item -> item.path("code").asString().equals(code)).findFirst().orElseThrow();
+        assertThat(offer.path("discountMinor").asLong()).isEqualTo(12000);
+        assertThat(offer.path("showBanner").asBoolean()).isFalse();
+        assertThat(offer.path("showPopup").asBoolean()).isTrue();
+        assertThat(offer.path("plan").path("id").asString()).isEqualTo(plan.toString());
+        assertThat(offer.path("plan").path("amountMinor").asLong()).isEqualTo(50000);
+
+        var checkout = assertStatus(buyer.voucherCheckout(plan, UUID.randomUUID().toString(), code), 201);
+        assertThat(checkout.path("planName").asString()).isEqualTo("Premium");
+        assertThat(checkout.path("planMonths").asInt()).isEqualTo(1);
+        // Batas per akun sudah terpakai untuk pembeli, tetapi kuota masih ada untuk siswa lain.
+        assertThat(offerCodes(buyer)).doesNotContain(code);
+        assertThat(offerCodes(other)).contains(code);
+        assertStatus(other.voucherCheckout(plan, UUID.randomUUID().toString(), code), 201);
+        assertThat(offerCodes(new Student())).doesNotContain(code);
+
+        var second = new java.util.HashMap<>(voucherBody(plan, voucherCode(), 5, 1));
+        second.put("showToStudents", true);
+        assertStatus(admin.voucherAdmin("POST", "/admin/vouchers", second), 201);
+        assertThat(offerCodes(buyer)).contains((String) second.get("code"));
+        UUID order = UUID.fromString(checkout.path("id").asString());
+        String transaction = UUID.randomUUID().toString();
+        status(order, transaction, "settlement", "200", "38000.00", "accept", "qris");
+        assertThat(assertStatus(buyer.send(notification(order, transaction, "settlement", "38000.00", true)), 200)
+            .path("orderStatus").asString()).isEqualTo("PAID");
+        assertThat(offerCodes(buyer)).isEmpty();
+    }
+
     private static String voucherCode() {
         return "V-" + UUID.randomUUID().toString().toUpperCase(java.util.Locale.ROOT);
     }

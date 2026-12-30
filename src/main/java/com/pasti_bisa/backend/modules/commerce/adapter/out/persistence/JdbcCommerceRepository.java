@@ -352,7 +352,8 @@ public class JdbcCommerceRepository implements CommerceRepository {
         PaymentMethod method = paymentMethod(r.getString("selected_payment_method"));
         PaymentFlow flow = PaymentFlow.valueOf(r.getString("payment_flow"));
         return new CheckoutSession(r.getObject("id", UUID.class), r.getString("status"), r.getObject("plan_id", UUID.class),
-            r.getString("plan_code_snapshot"), method, flow, r.getLong("amount_minor"), r.getString("currency"), r.getString("provider"),
+            r.getString("plan_code_snapshot"), r.getString("plan_name"),
+            r.getInt("months_snapshot"), method, flow, r.getLong("amount_minor"), r.getString("currency"), r.getString("provider"),
             r.getString("provider_order_id"), r.getString("checkout_token"), r.getString("checkout_redirect_url"),
             time(r, "expires_at"), presentation(r, id, method), time(r, "created_at"), voucher(r));
     }

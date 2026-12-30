@@ -22,12 +22,12 @@ export function extendCommerceReference({schemas, examples: e, add}) {
     WebhookResponse: {accepted: true, verified: true, orderStatus: 'PAID'},
     PaymentMethodItem: {code: 'QRIS', displayName: 'QRIS', category: 'QR_CODE', enabled: true, paymentFlow: 'CORE_API'},
     CreateVoucherRequest: {code: 'HEMAT10', planId: id(60), discountMinor: 10000, startsAt: at, endsAt: '2027-01-31T16:59:59Z',
-      totalQuota: 100, perAccountLimit: 1, active: true, reason},
-    UpdateVoucherRequest: {totalQuota: 150, active: false, reason},
+      totalQuota: 100, perAccountLimit: 1, active: true, showToStudents: true, showBanner: true, showPopup: true, repeatAfterDays: 3, reason},
+    UpdateVoucherRequest: {totalQuota: 150, active: false, repeatAfterDays: null, reason},
     VoucherResponse: {id: id(141), code: 'HEMAT10', planId: id(60), discountMinor: 10000, startsAt: at, endsAt: '2027-01-31T16:59:59Z',
-      totalQuota: 100, perAccountLimit: 1, active: true, archivedAt: null, reserved: 1, used: 4, available: 95}
+      totalQuota: 100, perAccountLimit: 1, active: true, archivedAt: null, reserved: 1, used: 4, available: 95, showToStudents: true, showBanner: true, showPopup: true, repeatAfterDays: 3}
   });
-  e.CheckoutSession = {id: order, status: 'PENDING', planId: id(60), planCode: 'PREMIUM_MONTH_R1', paymentMethod: 'QRIS', paymentFlow: 'CORE_API',
+  e.CheckoutSession = {id: order, status: 'PENDING', planId: id(60), planCode: 'PREMIUM_MONTH_R1', planName: 'Premium 1 bulan', planMonths: 1, paymentMethod: 'QRIS', paymentFlow: 'CORE_API',
     amountMinor: 29000, currency: 'IDR', provider: 'MIDTRANS', providerReference: order, snapToken: null, redirectUrl: null,
     expiresAt: '2026-12-29T07:00:00Z', presentation: e.QrCodePresentation, createdAt: at, voucher: e.VoucherDiscount};
   e.PaymentStatus = {id: order, status: 'PAID', provider: 'MIDTRANS', providerReference: order, amountMinor: 29000, currency: 'IDR',
@@ -40,8 +40,10 @@ export function extendCommerceReference({schemas, examples: e, add}) {
     CheckoutSession: ['paymentMethod', 'snapToken', 'redirectUrl', 'expiresAt', 'presentation', 'voucher'],
     PaymentStatus: ['accessGrant'],
     MidtransNotification: ['transaction_id', 'transaction_status', 'fraud_status'],
-    VoucherResponse: ['archivedAt'],
-    UpdateVoucherRequest: ['planId', 'discountMinor', 'startsAt', 'endsAt', 'totalQuota', 'perAccountLimit', 'active']
+    VoucherResponse: ['archivedAt', 'repeatAfterDays'],
+    CreateVoucherRequest: ['showToStudents', 'showBanner', 'showPopup', 'repeatAfterDays'],
+    UpdateVoucherRequest: ['planId', 'discountMinor', 'startsAt', 'endsAt', 'totalQuota', 'perAccountLimit', 'active',
+      'showToStudents', 'showBanner', 'showPopup', 'repeatAfterDays']
   });
 
   const checkout = 'Checkout dan pembayaran';
@@ -95,7 +97,7 @@ export function extendCommerceReference({schemas, examples: e, add}) {
       notes: ['Kode disimpan huruf besar, 2-40 karakter: huruf, angka, tanda hubung, atau garis bawah.', 'Potongan harus menyisakan nominal yang tetap dibayar.']});
   add('PATCH', '/api/v1/admin/vouchers/{id}', 'Ubah voucher', vouchers, 'admin', 'VoucherResponse',
     'Mengubah sebagian aturan voucher. Field yang tidak dikirim atau null tetap memakai nilai lama. Kode tidak bisa diubah.',
-    {request: 'UpdateVoucherRequest', example: {...e.VoucherResponse, totalQuota: 150, active: false, available: 145},
+    {request: 'UpdateVoucherRequest', example: {...e.VoucherResponse, totalQuota: 150, active: false, available: 145, repeatAfterDays: null},
       errors: ['404 VOUCHER_NOT_FOUND', '409 VOUCHER_ARCHIVED', ...voucherErrors]});
   add('DELETE', '/api/v1/admin/vouchers/{id}', 'Arsipkan voucher', vouchers, 'admin', null,
     'Mengarsipkan voucher tanpa menghapus riwayat pemakaiannya.',

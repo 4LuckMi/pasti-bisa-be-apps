@@ -77,11 +77,12 @@ public class JdbcStudentProfileRepository implements StudentProfileRepository {
                                 .addValue("schoolName", command.schoolName())
                                 .addValue("schoolGrade", command.schoolGrade())
                                 .addValue("targetKind", command.targetKind())
-                                .addValue("targetInstitution", command.targetInstitution())
+                                .addValue("targetInstitution", command.targetInstitution(), java.sql.Types.VARCHAR)
                                 .addValue("targetProgram", command.targetProgram(), java.sql.Types.VARCHAR)
                                 .addValue("targetScore", command.targetScore(), java.sql.Types.INTEGER);
                 UUID targetId = command.targetKind()==null?null:jdbc.query("""
-                                SELECT id FROM target WHERE kind = :targetKind AND institution = :targetInstitution
+                                SELECT id FROM target WHERE kind = :targetKind
+                                AND institution IS NOT DISTINCT FROM :targetInstitution
                                 AND program IS NOT DISTINCT FROM :targetProgram
                                 """, params, (rs, row) -> rs.getObject("id", UUID.class)).stream().findFirst()
                                 .orElseGet(() -> {

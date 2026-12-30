@@ -6,6 +6,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.pasti_bisa.backend.modules.exam.application.dto.AttemptQuestionDtos.*;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 @Transactional(readOnly = true)
@@ -15,6 +17,7 @@ public class AttemptQuestionService {
 
     public QuestionResponse question(QuestionQuery query) {
         QuestionRow question = repository.findQuestion(query);
+        var passage = takePassage(question.stem());
         var images=repository.findImages(question.versionId());
         if(question.stem() instanceof tools.jackson.databind.node.ObjectNode stem){var ids=stem.putArray("assetIds");images.stream().filter(i->i.target().equals("STEM")).forEach(i->ids.add(i.id().toString()));}
         List<OptionRow> options = repository.findOptions(question.versionId());
@@ -35,6 +38,21 @@ public class AttemptQuestionService {
                 selected == null ? null : selected.toString(), question.flagged(), question.revision(), correct,
                 question.finalized() ? question.explanation() : null,question.scope(),images.stream()
                 .filter(image->question.finalized()||!image.target().equals("EXPLANATION"))
-                .map(image->new QuestionImageResponse(image.id(),image.target(),image.optionCode(),image.position(),"/api/v1/users/current/attempts/"+query.attemptId()+"/questions/"+query.position()+"/assets/"+image.id())).toList(),question.answerType(),question.selectedOptionIds().stream().map(UUID::toString).toList(),question.responsePayload());
+                .map(image->new QuestionImageResponse(image.id(),image.target(),image.optionCode(),image.position(),"/api/v1/users/current/attempts/"+query.attemptId()+"/questions/"+query.position()+"/assets/"+image.id())).toList(),question.answerType(),question.selectedOptionIds().stream().map(UUID::toString).toList(),question.responsePayload(),passage);
+    }
+
+    /** Teks soal disimpan utuh bersama bacaannya. Siswa menerima keduanya terpisah. */
+    private static PassageResponse takePassage(JsonNode content) {
+        if (!(content instanceof ObjectNode stem)) {
+            return null;
+        }
+        String passage = stem.path("passage").asString("");
+        stem.remove("passage");
+        String text = stem.path("text").asString("");
+        if (passage.isEmpty() || !text.startsWith(passage + "\n\n")) {
+            return null;
+        }
+        stem.put("text", text.substring(passage.length() + 2));
+        return new PassageResponse(null, passage);
     }
 }

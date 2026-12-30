@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import jakarta.validation.constraints.*;
 
@@ -26,10 +27,11 @@ public final class StudentExperienceDtos {
         }
     }
     public record CatalogQuery(String category, @Size(max=120) String search, UUID examTypeId,
-            UUID subtestId, Boolean ready, @Pattern(regexp="TITLE|NEWEST") String sort,
+            UUID subtestId, Boolean ready, @Pattern(regexp="TITLE|NEWEST|POPULAR") String sort,
+            @Pattern(regexp="NOT_STARTED|COMPLETED") String status,
             @Min(0) Integer offset, @Min(1) @Max(100) Integer limit) {
         public CatalogQuery { category=normalize(category); if("ALL".equals(category)) category=null;
-            search=search==null||search.isBlank()?null:search.trim(); sort=normalize(sort);
+            search=search==null||search.isBlank()?null:search.trim(); sort=normalize(sort); status=normalize(status);
             offset=offset==null?0:offset; limit=limit==null?12:limit; }
     }
     public record Paging(@Min(0) Integer offset,@Min(1) @Max(100) Integer limit) {
@@ -82,6 +84,8 @@ public final class StudentExperienceDtos {
     public record TryoutCard(UUID id,String code,String title,String category,UUID examTypeId,String examType,
             UUID blueprintVersionId,int durationSeconds,int questionCount,boolean ready,long attemptCount,
             BigDecimal latestScore,Instant latestCompletedAt,Integer packageNumber,Integer editionYear,String description) {}
+    /** counts: jumlah paket per kategori untuk pencarian yang sama, tanpa saringan kategori dan status. */
+    public record TryoutPage(List<TryoutCard> items, long total, int offset, int limit, Map<String, Long> counts) {}
     public record TopicCard(UUID id,String topic,UUID subtestId,String subtestCode,String subtest,
             UUID examTypeId,String examType,String category,long questionCount,boolean ready) {}
     public record Cohort(UUID id,String title,String category,UUID examTypeId,UUID formId,UUID scoringPolicyId,

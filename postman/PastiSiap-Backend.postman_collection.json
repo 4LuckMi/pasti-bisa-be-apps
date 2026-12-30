@@ -385,6 +385,91 @@
       "key": "adminExpectedActiveVersionJson",
       "value": "null",
       "type": "string"
+    },
+    {
+      "key": "questionSourceRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "checkoutOrderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "voucherId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "assessmentVersionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "assessmentAttemptId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "assessmentRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "assessmentQuestionVersionIdsJson",
+      "value": "[]",
+      "type": "string"
+    },
+    {
+      "key": "releaseId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "releaseRevision",
+      "value": "0",
+      "type": "string"
+    },
+    {
+      "key": "formSetId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "formId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "checkoutKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "assessmentKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "bulkPublishKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "integrityKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "pointsKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "eventKey",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -1418,7 +1503,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"question\": {\n    \"id\": \"00000000-0000-4000-8000-000000000007\",\n    \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n    \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n    \"version\": 1,\n    \"status\": \"DRAFT\",\n    \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n    \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n    \"sourceYear\": 2026,\n    \"sourceTitle\": \"Contoh PDF PastiSiap\",\n    \"sourcePage\": 1,\n    \"content\": {\n      \"stemText\": \"Berapa hasil 2 + 3?\",\n      \"options\": [\n        {\n          \"code\": \"A\",\n          \"text\": \"4\",\n          \"correct\": false,\n          \"weight\": 0\n        },\n        {\n          \"code\": \"B\",\n          \"text\": \"5\",\n          \"correct\": true,\n          \"weight\": 1\n        }\n      ],\n      \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n      \"shuffleAllowed\": false\n    }\n  },\n  \"revision\": 0\n}"
+              "body": "{\n  \"question\": {\n    \"id\": \"00000000-0000-4000-8000-000000000007\",\n    \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n    \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n    \"version\": 1,\n    \"status\": \"DRAFT\",\n    \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n    \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n    \"sourceYear\": 2026,\n    \"sourceTitle\": \"Contoh PDF PastiSiap\",\n    \"sourcePage\": 1,\n    \"content\": {\n      \"stemText\": \"Berapa hasil 2 + 3?\",\n      \"options\": [\n        {\n          \"code\": \"A\",\n          \"text\": \"4\",\n          \"correct\": false,\n          \"weight\": 0\n        },\n        {\n          \"code\": \"B\",\n          \"text\": \"5\",\n          \"correct\": true,\n          \"weight\": 1\n        }\n      ],\n      \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n      \"shuffleAllowed\": false,\n      \"images\": [],\n      \"answerType\": \"SINGLE_CHOICE\",\n      \"answerPayload\": null,\n      \"passage\": null\n    }\n  },\n  \"revision\": 0\n}"
             }
           ]
         },
@@ -1442,7 +1527,7 @@
             "description": "GET latest question + editor revision. PUT hanya DRAFT nonarsip; expectedVersionId dan expectedRevision wajib cocok. Opsi diganti atomik, revision naik sekali; konflik 409 REVISION_CONFLICT.\n\nRole: QUESTION_STAFF. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"expectedVersionId\": \"{{questionVersionId}}\",\n  \"expectedRevision\": {{draftRevision}},\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false\n  },\n  \"reason\": \"{{operationReason}}\"\n}",
+              "raw": "{\n  \"expectedVersionId\": \"{{questionVersionId}}\",\n  \"expectedRevision\": {{draftRevision}},\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": [],\n    \"answerType\": \"SINGLE_CHOICE\",\n    \"answerPayload\": null,\n    \"passage\": null\n  },\n  \"reason\": \"{{operationReason}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1484,7 +1569,7 @@
                 "description": "GET latest question + editor revision. PUT hanya DRAFT nonarsip; expectedVersionId dan expectedRevision wajib cocok. Opsi diganti atomik, revision naik sekali; konflik 409 REVISION_CONFLICT.\n\nRole: QUESTION_STAFF. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"expectedVersionId\": \"{{questionVersionId}}\",\n  \"expectedRevision\": {{draftRevision}},\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false\n  },\n  \"reason\": \"{{operationReason}}\"\n}",
+                  "raw": "{\n  \"expectedVersionId\": \"{{questionVersionId}}\",\n  \"expectedRevision\": {{draftRevision}},\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": [],\n    \"answerType\": \"SINGLE_CHOICE\",\n    \"answerPayload\": null,\n    \"passage\": null\n  },\n  \"reason\": \"{{operationReason}}\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -1502,7 +1587,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"question\": {\n    \"id\": \"00000000-0000-4000-8000-000000000007\",\n    \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n    \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n    \"version\": 1,\n    \"status\": \"DRAFT\",\n    \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n    \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n    \"sourceYear\": 2026,\n    \"sourceTitle\": \"Contoh PDF PastiSiap\",\n    \"sourcePage\": 1,\n    \"content\": {\n      \"stemText\": \"Berapa hasil 2 + 3?\",\n      \"options\": [\n        {\n          \"code\": \"A\",\n          \"text\": \"4\",\n          \"correct\": false,\n          \"weight\": 0\n        },\n        {\n          \"code\": \"B\",\n          \"text\": \"5\",\n          \"correct\": true,\n          \"weight\": 1\n        }\n      ],\n      \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n      \"shuffleAllowed\": false\n    }\n  },\n  \"revision\": 0\n}"
+              "body": "{\n  \"question\": {\n    \"id\": \"00000000-0000-4000-8000-000000000007\",\n    \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n    \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n    \"version\": 1,\n    \"status\": \"DRAFT\",\n    \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n    \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n    \"sourceYear\": 2026,\n    \"sourceTitle\": \"Contoh PDF PastiSiap\",\n    \"sourcePage\": 1,\n    \"content\": {\n      \"stemText\": \"Berapa hasil 2 + 3?\",\n      \"options\": [\n        {\n          \"code\": \"A\",\n          \"text\": \"4\",\n          \"correct\": false,\n          \"weight\": 0\n        },\n        {\n          \"code\": \"B\",\n          \"text\": \"5\",\n          \"correct\": true,\n          \"weight\": 1\n        }\n      ],\n      \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n      \"shuffleAllowed\": false,\n      \"images\": [],\n      \"answerType\": \"SINGLE_CHOICE\",\n      \"answerPayload\": null,\n      \"passage\": null\n    }\n  },\n  \"revision\": 0\n}"
             }
           ]
         },
@@ -1628,7 +1713,7 @@
                 }
               ],
               "cookie": [],
-              "body": "[\n  {\n    \"id\": \"00000000-0000-4000-8000-000000000007\",\n    \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n    \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n    \"version\": 1,\n    \"status\": \"DRAFT\",\n    \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n    \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n    \"sourceYear\": 2026,\n    \"sourceTitle\": \"Contoh PDF PastiSiap\",\n    \"sourcePage\": 1,\n    \"content\": {\n      \"stemText\": \"Berapa hasil 2 + 3?\",\n      \"options\": [\n        {\n          \"code\": \"A\",\n          \"text\": \"4\",\n          \"correct\": false,\n          \"weight\": 0\n        },\n        {\n          \"code\": \"B\",\n          \"text\": \"5\",\n          \"correct\": true,\n          \"weight\": 1\n        }\n      ],\n      \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n      \"shuffleAllowed\": false\n    }\n  }\n]"
+              "body": "[\n  {\n    \"id\": \"00000000-0000-4000-8000-000000000007\",\n    \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n    \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n    \"version\": 1,\n    \"status\": \"DRAFT\",\n    \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n    \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n    \"sourceYear\": 2026,\n    \"sourceTitle\": \"Contoh PDF PastiSiap\",\n    \"sourcePage\": 1,\n    \"content\": {\n      \"stemText\": \"Berapa hasil 2 + 3?\",\n      \"options\": [\n        {\n          \"code\": \"A\",\n          \"text\": \"4\",\n          \"correct\": false,\n          \"weight\": 0\n        },\n        {\n          \"code\": \"B\",\n          \"text\": \"5\",\n          \"correct\": true,\n          \"weight\": 1\n        }\n      ],\n      \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n      \"shuffleAllowed\": false,\n      \"images\": [],\n      \"answerType\": \"SINGLE_CHOICE\",\n      \"answerPayload\": null,\n      \"passage\": null\n    }\n  }\n]"
             }
           ]
         },
@@ -1754,7 +1839,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000007\",\n  \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n  \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n  \"version\": 1,\n  \"status\": \"DRAFT\",\n  \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n  \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n  \"sourceYear\": 2026,\n  \"sourceTitle\": \"Contoh PDF PastiSiap\",\n  \"sourcePage\": 1,\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false\n  }\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000007\",\n  \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n  \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n  \"version\": 1,\n  \"status\": \"DRAFT\",\n  \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n  \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n  \"sourceYear\": 2026,\n  \"sourceTitle\": \"Contoh PDF PastiSiap\",\n  \"sourcePage\": 1,\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": [],\n    \"answerType\": \"SINGLE_CHOICE\",\n    \"answerPayload\": null,\n    \"passage\": null\n  }\n}"
             }
           ]
         },
@@ -1850,7 +1935,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/staff/import-history?offset=0&limit=10",
-            "description": "Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas.\n\nRole: QUESTION_STAFF. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
+            "description": "Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.\n\nRole: QUESTION_STAFF. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
           },
           "event": [
             {
@@ -1871,7 +1956,7 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/staff/import-history?offset=0&limit=10",
-                "description": "Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas.\n\nRole: QUESTION_STAFF. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
+                "description": "Pagination total dengan search nama berkas/sumber/UUID, subtestId, uploaderId dan status. Seluruh ruang konten sesuai izin petugas. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.\n\nRole: QUESTION_STAFF. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel."
               },
               "status": "OK",
               "code": 200,
@@ -2209,7 +2294,7 @@
             "description": "Parent subtes harus ada.\n\nRole: PLATFORM_ADMIN. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. managedUserId harus dipilih eksplisit; tidak mengambil ID admin yang sedang login. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"subtestId\": \"{{subtestId}}\",\n  \"name\": \"Aritmetika\",\n  \"active\": true,\n  \"reason\": \"{{operationReason}}\"\n}",
+              "raw": "{\n  \"subtestId\": \"{{subtestId}}\",\n  \"name\": \"Aritmetika\",\n  \"active\": true,\n  \"reason\": \"{{operationReason}}\",\n  \"code\": \"ARITMETIKA\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2251,7 +2336,7 @@
                 "description": "Parent subtes harus ada.\n\nRole: PLATFORM_ADMIN. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. managedUserId harus dipilih eksplisit; tidak mengambil ID admin yang sedang login. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"subtestId\": \"{{subtestId}}\",\n  \"name\": \"Aritmetika\",\n  \"active\": true,\n  \"reason\": \"{{operationReason}}\"\n}",
+                  "raw": "{\n  \"subtestId\": \"{{subtestId}}\",\n  \"name\": \"Aritmetika\",\n  \"active\": true,\n  \"reason\": \"{{operationReason}}\",\n  \"code\": \"ARITMETIKA\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2479,7 +2564,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000070\",\n      \"code\": \"BINARY_100\",\n      \"version\": 1,\n      \"method\": \"BINARY\",\n      \"scale\": 100,\n      \"rules\": {\n        \"correctPoints\": 1,\n        \"wrongPoints\": 0,\n        \"emptyPoints\": 0\n      },\n      \"status\": \"ACTIVE\"\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000070\",\n      \"code\": \"BINARY_100\",\n      \"version\": 1,\n      \"method\": \"BINARY\",\n      \"scale\": 100,\n      \"rules\": {\n        \"correctPoints\": 1,\n        \"wrongPoints\": 0,\n        \"emptyPoints\": 0\n      },\n      \"status\": \"ACTIVE\",\n      \"deletable\": false,\n      \"usage\": {\n        \"blueprintVersions\": 1,\n        \"assessmentVersions\": 0,\n        \"scoreRuns\": 0,\n        \"leaderboardCohorts\": 0,\n        \"total\": 1\n      }\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
             }
           ]
         },
@@ -2563,7 +2648,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000070\",\n  \"code\": \"BINARY_100\",\n  \"version\": 1,\n  \"method\": \"BINARY\",\n  \"scale\": 100,\n  \"rules\": {\n    \"correctPoints\": 1,\n    \"wrongPoints\": 0,\n    \"emptyPoints\": 0\n  },\n  \"status\": \"ACTIVE\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000070\",\n  \"code\": \"BINARY_100\",\n  \"version\": 1,\n  \"method\": \"BINARY\",\n  \"scale\": 100,\n  \"rules\": {\n    \"correctPoints\": 1,\n    \"wrongPoints\": 0,\n    \"emptyPoints\": 0\n  },\n  \"status\": \"ACTIVE\",\n  \"deletable\": false,\n  \"usage\": {\n    \"blueprintVersions\": 1,\n    \"assessmentVersions\": 0,\n    \"scoreRuns\": 0,\n    \"leaderboardCohorts\": 0,\n    \"total\": 1\n  }\n}"
             }
           ]
         },
@@ -3253,7 +3338,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000002\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"code\": \"TRYOUT_UTBK_01\",\n      \"title\": \"Tryout UTBK 01\",\n      \"status\": \"ACTIVE\",\n      \"activeVersionId\": \"00000000-0000-4000-8000-000000000003\"\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000002\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"code\": \"TRYOUT_UTBK_01\",\n      \"title\": \"Tryout UTBK 01\",\n      \"status\": \"ACTIVE\",\n      \"activeVersionId\": \"00000000-0000-4000-8000-000000000003\",\n      \"packageNumber\": 1,\n      \"editionYear\": 2027,\n      \"description\": \"Paket latihan UTBK edisi 2027\",\n      \"revision\": 0\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
             }
           ]
         },
@@ -3337,7 +3422,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000002\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"TRYOUT_UTBK_01\",\n  \"title\": \"Tryout UTBK 01\",\n  \"status\": \"ACTIVE\",\n  \"activeVersionId\": \"00000000-0000-4000-8000-000000000003\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000002\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"TRYOUT_UTBK_01\",\n  \"title\": \"Tryout UTBK 01\",\n  \"status\": \"ACTIVE\",\n  \"activeVersionId\": \"00000000-0000-4000-8000-000000000003\",\n  \"packageNumber\": 1,\n  \"editionYear\": 2027,\n  \"description\": \"Paket latihan UTBK edisi 2027\",\n  \"revision\": 0\n}"
             }
           ]
         },
@@ -3421,7 +3506,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000003\",\n  \"version\": 1,\n  \"status\": \"ACTIVE\",\n  \"durationSeconds\": 5400,\n  \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n  \"sections\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000023\",\n      \"position\": 1,\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"subtestName\": \"Penalaran Numerik\",\n      \"questionCount\": 3,\n      \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n      \"sourceYear\": null,\n      \"available\": 12,\n      \"questionSetIds\": [\n        \"00000000-0000-4000-8000-000000000100\"\n      ],\n      \"difficultyQuotas\": [\n        {\n          \"difficulty\": \"EASY\",\n          \"count\": 1\n        },\n        {\n          \"difficulty\": \"MEDIUM\",\n          \"count\": 2\n        }\n      ],\n      \"repeatPolicy\": \"UNSEEN_TODAY\"\n    }\n  ],\n  \"ready\": true\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000003\",\n  \"version\": 1,\n  \"status\": \"ACTIVE\",\n  \"durationSeconds\": 5400,\n  \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n  \"sections\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000023\",\n      \"position\": 1,\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"subtestName\": \"Penalaran Numerik\",\n      \"questionCount\": 3,\n      \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n      \"sourceYear\": null,\n      \"available\": 12,\n      \"questionSetIds\": [\n        \"00000000-0000-4000-8000-000000000100\"\n      ],\n      \"difficultyQuotas\": [\n        {\n          \"difficulty\": \"EASY\",\n          \"count\": 1\n        },\n        {\n          \"difficulty\": \"MEDIUM\",\n          \"count\": 2\n        }\n      ],\n      \"repeatPolicy\": \"UNSEEN_TODAY\",\n      \"sources\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000100\",\n          \"code\": \"UTBK_2025_A\",\n          \"title\": \"Sumber UTBK 2025 paket A\",\n          \"sourceYear\": 2025,\n          \"status\": \"ACTIVE\",\n          \"usageScope\": \"BOTH\"\n        }\n      ]\n    }\n  ],\n  \"ready\": true,\n  \"scoringPolicy\": {\n    \"id\": \"00000000-0000-4000-8000-000000000070\",\n    \"code\": \"BINARY_100\",\n    \"version\": 1,\n    \"method\": \"BINARY\",\n    \"scale\": 100,\n    \"rules\": {\n      \"correctPoints\": 1,\n      \"wrongPoints\": 0,\n      \"emptyPoints\": 0\n    },\n    \"status\": \"ACTIVE\",\n    \"deletable\": false,\n    \"usage\": {\n      \"blueprintVersions\": 1,\n      \"assessmentVersions\": 0,\n      \"scoreRuns\": 0,\n      \"leaderboardCohorts\": 0,\n      \"total\": 1\n    }\n  }\n}"
             }
           ]
         },
@@ -3505,7 +3590,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"blueprint\": {\n    \"id\": \"00000000-0000-4000-8000-000000000002\",\n    \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n    \"code\": \"TRYOUT_UTBK_01\",\n    \"title\": \"Tryout UTBK 01\",\n    \"status\": \"ACTIVE\",\n    \"activeVersionId\": \"00000000-0000-4000-8000-000000000003\"\n  },\n  \"versions\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000003\",\n      \"version\": 1,\n      \"status\": \"ACTIVE\",\n      \"durationSeconds\": 5400,\n      \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n      \"sections\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000023\",\n          \"position\": 1,\n          \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n          \"subtestName\": \"Penalaran Numerik\",\n          \"questionCount\": 3,\n          \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n          \"sourceYear\": null,\n          \"available\": 12,\n          \"questionSetIds\": [\n            \"00000000-0000-4000-8000-000000000100\"\n          ],\n          \"difficultyQuotas\": [\n            {\n              \"difficulty\": \"EASY\",\n              \"count\": 1\n            },\n            {\n              \"difficulty\": \"MEDIUM\",\n              \"count\": 2\n            }\n          ],\n          \"repeatPolicy\": \"UNSEEN_TODAY\"\n        }\n      ],\n      \"ready\": true\n    }\n  ]\n}"
+              "body": "{\n  \"blueprint\": {\n    \"id\": \"00000000-0000-4000-8000-000000000002\",\n    \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n    \"code\": \"TRYOUT_UTBK_01\",\n    \"title\": \"Tryout UTBK 01\",\n    \"status\": \"ACTIVE\",\n    \"activeVersionId\": \"00000000-0000-4000-8000-000000000003\",\n    \"packageNumber\": 1,\n    \"editionYear\": 2027,\n    \"description\": \"Paket latihan UTBK edisi 2027\",\n    \"revision\": 0\n  },\n  \"versions\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000003\",\n      \"version\": 1,\n      \"status\": \"ACTIVE\",\n      \"durationSeconds\": 5400,\n      \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n      \"sections\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000023\",\n          \"position\": 1,\n          \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n          \"subtestName\": \"Penalaran Numerik\",\n          \"questionCount\": 3,\n          \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n          \"sourceYear\": null,\n          \"available\": 12,\n          \"questionSetIds\": [\n            \"00000000-0000-4000-8000-000000000100\"\n          ],\n          \"difficultyQuotas\": [\n            {\n              \"difficulty\": \"EASY\",\n              \"count\": 1\n            },\n            {\n              \"difficulty\": \"MEDIUM\",\n              \"count\": 2\n            }\n          ],\n          \"repeatPolicy\": \"UNSEEN_TODAY\",\n          \"sources\": [\n            {\n              \"id\": \"00000000-0000-4000-8000-000000000100\",\n              \"code\": \"UTBK_2025_A\",\n              \"title\": \"Sumber UTBK 2025 paket A\",\n              \"sourceYear\": 2025,\n              \"status\": \"ACTIVE\",\n              \"usageScope\": \"BOTH\"\n            }\n          ]\n        }\n      ],\n      \"ready\": true,\n      \"scoringPolicy\": {\n        \"id\": \"00000000-0000-4000-8000-000000000070\",\n        \"code\": \"BINARY_100\",\n        \"version\": 1,\n        \"method\": \"BINARY\",\n        \"scale\": 100,\n        \"rules\": {\n          \"correctPoints\": 1,\n          \"wrongPoints\": 0,\n          \"emptyPoints\": 0\n        },\n        \"status\": \"ACTIVE\",\n        \"deletable\": false,\n        \"usage\": {\n          \"blueprintVersions\": 1,\n          \"assessmentVersions\": 0,\n          \"scoreRuns\": 0,\n          \"leaderboardCohorts\": 0,\n          \"total\": 1\n        }\n      }\n    }\n  ]\n}"
             }
           ]
         },
@@ -3612,7 +3697,7 @@
             "description": "Parent immutable; nonaktifkan tanpa menghapus soal dan sesi lama.\n\nRole: PLATFORM_ADMIN. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. managedUserId harus dipilih eksplisit; tidak mengambil ID admin yang sedang login. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"subtestId\": \"{{subtestId}}\",\n  \"name\": \"Aritmetika\",\n  \"active\": true,\n  \"reason\": \"{{operationReason}}\"\n}",
+              "raw": "{\n  \"subtestId\": \"{{subtestId}}\",\n  \"name\": \"Aritmetika\",\n  \"active\": true,\n  \"reason\": \"{{operationReason}}\",\n  \"code\": \"ARITMETIKA\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3653,7 +3738,7 @@
                 "description": "Parent immutable; nonaktifkan tanpa menghapus soal dan sesi lama.\n\nRole: PLATFORM_ADMIN. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. managedUserId harus dipilih eksplisit; tidak mengambil ID admin yang sedang login. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"subtestId\": \"{{subtestId}}\",\n  \"name\": \"Aritmetika\",\n  \"active\": true,\n  \"reason\": \"{{operationReason}}\"\n}",
+                  "raw": "{\n  \"subtestId\": \"{{subtestId}}\",\n  \"name\": \"Aritmetika\",\n  \"active\": true,\n  \"reason\": \"{{operationReason}}\",\n  \"code\": \"ARITMETIKA\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4068,7 +4153,7 @@
                 "description": "Reaktivasi memerlukan active version dan stok cukup. Archive menghentikan start baru; sesi/history lama tetap dapat dibaca.\n\nRole: PLATFORM_ADMIN. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. managedUserId harus dipilih eksplisit; tidak mengambil ID admin yang sedang login. Mutasi memerlukan CSRF dari cookie session yang sama. Respons list baru memakai {items,total,offset,limit}; list legacy tetap kompatibel.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"status\": \"ARCHIVED\",\n  \"reason\": \"{{operationReason}}\"\n}",
+                  "raw": "{\n  \"status\": \"ARCHIVED\",\n  \"reason\": \"{{operationReason}}\",\n  \"expectedRevision\": {{blueprintRevision}}\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4086,7 +4171,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"blueprint\": {\n    \"id\": \"00000000-0000-4000-8000-000000000002\",\n    \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n    \"code\": \"TRYOUT_UTBK_01\",\n    \"title\": \"Tryout UTBK 01\",\n    \"status\": \"ACTIVE\",\n    \"activeVersionId\": \"00000000-0000-4000-8000-000000000003\"\n  },\n  \"versions\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000003\",\n      \"version\": 1,\n      \"status\": \"ACTIVE\",\n      \"durationSeconds\": 5400,\n      \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n      \"sections\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000023\",\n          \"position\": 1,\n          \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n          \"subtestName\": \"Penalaran Numerik\",\n          \"questionCount\": 3,\n          \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n          \"sourceYear\": null,\n          \"available\": 12,\n          \"questionSetIds\": [\n            \"00000000-0000-4000-8000-000000000100\"\n          ],\n          \"difficultyQuotas\": [\n            {\n              \"difficulty\": \"EASY\",\n              \"count\": 1\n            },\n            {\n              \"difficulty\": \"MEDIUM\",\n              \"count\": 2\n            }\n          ],\n          \"repeatPolicy\": \"UNSEEN_TODAY\"\n        }\n      ],\n      \"ready\": true\n    }\n  ]\n}"
+              "body": "{\n  \"blueprint\": {\n    \"id\": \"00000000-0000-4000-8000-000000000002\",\n    \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n    \"code\": \"TRYOUT_UTBK_01\",\n    \"title\": \"Tryout UTBK 01\",\n    \"status\": \"ACTIVE\",\n    \"activeVersionId\": \"00000000-0000-4000-8000-000000000003\",\n    \"packageNumber\": 1,\n    \"editionYear\": 2027,\n    \"description\": \"Paket latihan UTBK edisi 2027\",\n    \"revision\": 0\n  },\n  \"versions\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000003\",\n      \"version\": 1,\n      \"status\": \"ACTIVE\",\n      \"durationSeconds\": 5400,\n      \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n      \"sections\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000023\",\n          \"position\": 1,\n          \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n          \"subtestName\": \"Penalaran Numerik\",\n          \"questionCount\": 3,\n          \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n          \"sourceYear\": null,\n          \"available\": 12,\n          \"questionSetIds\": [\n            \"00000000-0000-4000-8000-000000000100\"\n          ],\n          \"difficultyQuotas\": [\n            {\n              \"difficulty\": \"EASY\",\n              \"count\": 1\n            },\n            {\n              \"difficulty\": \"MEDIUM\",\n              \"count\": 2\n            }\n          ],\n          \"repeatPolicy\": \"UNSEEN_TODAY\",\n          \"sources\": [\n            {\n              \"id\": \"00000000-0000-4000-8000-000000000100\",\n              \"code\": \"UTBK_2025_A\",\n              \"title\": \"Sumber UTBK 2025 paket A\",\n              \"sourceYear\": 2025,\n              \"status\": \"ACTIVE\",\n              \"usageScope\": \"BOTH\"\n            }\n          ]\n        }\n      ],\n      \"ready\": true,\n      \"scoringPolicy\": {\n        \"id\": \"00000000-0000-4000-8000-000000000070\",\n        \"code\": \"BINARY_100\",\n        \"version\": 1,\n        \"method\": \"BINARY\",\n        \"scale\": 100,\n        \"rules\": {\n          \"correctPoints\": 1,\n          \"wrongPoints\": 0,\n          \"emptyPoints\": 0\n        },\n        \"status\": \"ACTIVE\",\n        \"deletable\": false,\n        \"usage\": {\n          \"blueprintVersions\": 1,\n          \"assessmentVersions\": 0,\n          \"scoreRuns\": 0,\n          \"leaderboardCohorts\": 0,\n          \"total\": 1\n        }\n      }\n    }\n  ]\n}"
             }
           ]
         },
@@ -4568,7 +4653,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"blueprint\": {\n    \"id\": \"00000000-0000-4000-8000-000000000002\",\n    \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n    \"code\": \"TRYOUT_UTBK_01\",\n    \"title\": \"Tryout UTBK 01\",\n    \"status\": \"ACTIVE\",\n    \"activeVersionId\": \"00000000-0000-4000-8000-000000000003\"\n  },\n  \"versions\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000003\",\n      \"version\": 1,\n      \"status\": \"ACTIVE\",\n      \"durationSeconds\": 5400,\n      \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n      \"sections\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000023\",\n          \"position\": 1,\n          \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n          \"subtestName\": \"Penalaran Numerik\",\n          \"questionCount\": 3,\n          \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n          \"sourceYear\": null,\n          \"available\": 12,\n          \"questionSetIds\": [\n            \"00000000-0000-4000-8000-000000000100\"\n          ],\n          \"difficultyQuotas\": [\n            {\n              \"difficulty\": \"EASY\",\n              \"count\": 1\n            },\n            {\n              \"difficulty\": \"MEDIUM\",\n              \"count\": 2\n            }\n          ],\n          \"repeatPolicy\": \"UNSEEN_TODAY\"\n        }\n      ],\n      \"ready\": true\n    }\n  ]\n}"
+              "body": "{\n  \"blueprint\": {\n    \"id\": \"00000000-0000-4000-8000-000000000002\",\n    \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n    \"code\": \"TRYOUT_UTBK_01\",\n    \"title\": \"Tryout UTBK 01\",\n    \"status\": \"ACTIVE\",\n    \"activeVersionId\": \"00000000-0000-4000-8000-000000000003\",\n    \"packageNumber\": 1,\n    \"editionYear\": 2027,\n    \"description\": \"Paket latihan UTBK edisi 2027\",\n    \"revision\": 0\n  },\n  \"versions\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000003\",\n      \"version\": 1,\n      \"status\": \"ACTIVE\",\n      \"durationSeconds\": 5400,\n      \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n      \"sections\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000023\",\n          \"position\": 1,\n          \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n          \"subtestName\": \"Penalaran Numerik\",\n          \"questionCount\": 3,\n          \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n          \"sourceYear\": null,\n          \"available\": 12,\n          \"questionSetIds\": [\n            \"00000000-0000-4000-8000-000000000100\"\n          ],\n          \"difficultyQuotas\": [\n            {\n              \"difficulty\": \"EASY\",\n              \"count\": 1\n            },\n            {\n              \"difficulty\": \"MEDIUM\",\n              \"count\": 2\n            }\n          ],\n          \"repeatPolicy\": \"UNSEEN_TODAY\",\n          \"sources\": [\n            {\n              \"id\": \"00000000-0000-4000-8000-000000000100\",\n              \"code\": \"UTBK_2025_A\",\n              \"title\": \"Sumber UTBK 2025 paket A\",\n              \"sourceYear\": 2025,\n              \"status\": \"ACTIVE\",\n              \"usageScope\": \"BOTH\"\n            }\n          ]\n        }\n      ],\n      \"ready\": true,\n      \"scoringPolicy\": {\n        \"id\": \"00000000-0000-4000-8000-000000000070\",\n        \"code\": \"BINARY_100\",\n        \"version\": 1,\n        \"method\": \"BINARY\",\n        \"scale\": 100,\n        \"rules\": {\n          \"correctPoints\": 1,\n          \"wrongPoints\": 0,\n          \"emptyPoints\": 0\n        },\n        \"status\": \"ACTIVE\",\n        \"deletable\": false,\n        \"usage\": {\n          \"blueprintVersions\": 1,\n          \"assessmentVersions\": 0,\n          \"scoreRuns\": 0,\n          \"leaderboardCohorts\": 0,\n          \"total\": 1\n        }\n      }\n    }\n  ]\n}"
             }
           ]
         },
@@ -4611,7 +4696,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000003\",\n  \"version\": 1,\n  \"status\": \"ACTIVE\",\n  \"durationSeconds\": 5400,\n  \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n  \"sections\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000023\",\n      \"position\": 1,\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"subtestName\": \"Penalaran Numerik\",\n      \"questionCount\": 3,\n      \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n      \"sourceYear\": null,\n      \"available\": 12,\n      \"questionSetIds\": [\n        \"00000000-0000-4000-8000-000000000100\"\n      ],\n      \"difficultyQuotas\": [\n        {\n          \"difficulty\": \"EASY\",\n          \"count\": 1\n        },\n        {\n          \"difficulty\": \"MEDIUM\",\n          \"count\": 2\n        }\n      ],\n      \"repeatPolicy\": \"UNSEEN_TODAY\"\n    }\n  ],\n  \"ready\": true\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000003\",\n  \"version\": 1,\n  \"status\": \"ACTIVE\",\n  \"durationSeconds\": 5400,\n  \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n  \"sections\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000023\",\n      \"position\": 1,\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"subtestName\": \"Penalaran Numerik\",\n      \"questionCount\": 3,\n      \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n      \"sourceYear\": null,\n      \"available\": 12,\n      \"questionSetIds\": [\n        \"00000000-0000-4000-8000-000000000100\"\n      ],\n      \"difficultyQuotas\": [\n        {\n          \"difficulty\": \"EASY\",\n          \"count\": 1\n        },\n        {\n          \"difficulty\": \"MEDIUM\",\n          \"count\": 2\n        }\n      ],\n      \"repeatPolicy\": \"UNSEEN_TODAY\",\n      \"sources\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000100\",\n          \"code\": \"UTBK_2025_A\",\n          \"title\": \"Sumber UTBK 2025 paket A\",\n          \"sourceYear\": 2025,\n          \"status\": \"ACTIVE\",\n          \"usageScope\": \"BOTH\"\n        }\n      ]\n    }\n  ],\n  \"ready\": true,\n  \"scoringPolicy\": {\n    \"id\": \"00000000-0000-4000-8000-000000000070\",\n    \"code\": \"BINARY_100\",\n    \"version\": 1,\n    \"method\": \"BINARY\",\n    \"scale\": 100,\n    \"rules\": {\n      \"correctPoints\": 1,\n      \"wrongPoints\": 0,\n      \"emptyPoints\": 0\n    },\n    \"status\": \"ACTIVE\",\n    \"deletable\": false,\n    \"usage\": {\n      \"blueprintVersions\": 1,\n      \"assessmentVersions\": 0,\n      \"scoreRuns\": 0,\n      \"leaderboardCohorts\": 0,\n      \"total\": 1\n    }\n  }\n}"
             }
           ]
         },
@@ -4655,6 +4740,131 @@
               ],
               "cookie": [],
               "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000090\",\n      \"actorId\": \"00000000-0000-4000-8000-000000000090\",\n      \"action\": \"USER_STATUS_CHANGED\",\n      \"entityType\": \"USER\",\n      \"entityId\": \"00000000-0000-4000-8000-000000000090\",\n      \"reason\": \"Pemeriksaan operasional berdasarkan tiket dukungan contoh\",\n      \"requestId\": \"example-request-id\",\n      \"occurredAt\": \"2026-11-20T07:00:00Z\",\n      \"before\": {},\n      \"after\": {}\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+            }
+          ]
+        },
+        {
+          "name": "DELETE Hapus skema penilaian",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/scoring-policies/{{policyId}}",
+            "description": "Menghapus skema penilaian yang belum pernah dipakai.\n\nRole: PLATFORM_ADMIN. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. managedUserId harus dipilih eksplisit; tidak mengambil ID admin yang sedang login. reason wajib walaupun body ditandai opsional di OpenAPI.\nPeriksa deletable dan usage pada daftar skema sebelum menghapus.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', function () { pm.response.to.have.status(204); });",
+                  "pm.test('Request correlation ID', function () { pm.expect(pm.response.headers.get('X-Request-ID')).to.be.ok; });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "PATCH Ubah metadata paket",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/blueprints/{{blueprintId}}/metadata",
+            "description": "Mengganti nomor paket, tahun edisi, dan deskripsi tanpa mengubah komposisi soal.\n\nRole: PLATFORM_ADMIN. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. managedUserId harus dipilih eksplisit; tidak mengambil ID admin yang sedang login. Ketiga field diganti sekaligus. Field yang tidak dikirim menjadi null.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"packageNumber\": 1,\n  \"editionYear\": 2027,\n  \"description\": \"Paket latihan UTBK edisi 2027\",\n  \"expectedRevision\": {{blueprintRevision}},\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Request correlation ID', function () { pm.expect(pm.response.headers.get('X-Request-ID')).to.be.ok; });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Synthetic example - 200",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "X-CSRF-TOKEN",
+                    "value": "{{csrfToken}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/admin/blueprints/{{blueprintId}}/metadata",
+                "description": "Mengganti nomor paket, tahun edisi, dan deskripsi tanpa mengubah komposisi soal.\n\nRole: PLATFORM_ADMIN. Login menggunakan folder Identity, lalu ambil CSRF dari cookie yang sama. managedUserId harus dipilih eksplisit; tidak mengambil ID admin yang sedang login. Ketiga field diganti sekaligus. Field yang tidak dikirim menjadi null.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"packageNumber\": 1,\n  \"editionYear\": 2027,\n  \"description\": \"Paket latihan UTBK edisi 2027\",\n  \"expectedRevision\": {{blueprintRevision}},\n  \"reason\": \"{{operationReason}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000002\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"TRYOUT_UTBK_01\",\n  \"title\": \"Tryout UTBK 01\",\n  \"status\": \"ACTIVE\",\n  \"activeVersionId\": \"00000000-0000-4000-8000-000000000003\",\n  \"packageNumber\": 1,\n  \"editionYear\": 2027,\n  \"description\": \"Paket latihan UTBK edisi 2027\",\n  \"revision\": 0\n}"
             }
           ]
         }
@@ -4703,7 +4913,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"category\": \"UTBK\",\n  \"mode\": \"TRYOUT\",\n  \"totalTryouts\": 10,\n  \"totalPractices\": 0,\n  \"completed\": 8,\n  \"elapsedSeconds\": 3600,\n  \"currentStreakDays\": 1,\n  \"scoreGroups\": [\n    {\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"examType\": \"TPS\",\n      \"policyVersion\": \"DEMO_BINARY:1\",\n      \"count\": 8,\n      \"average\": 80,\n      \"trend\": [\n        {\n          \"attemptId\": \"00000000-0000-4000-8000-000000000006\",\n          \"completedAt\": \"2026-11-21T07:00:00Z\",\n          \"score\": 80\n        }\n      ]\n    }\n  ],\n  \"recentActivity\": [\n    {\n      \"attemptId\": \"00000000-0000-4000-8000-000000000006\",\n      \"tryoutId\": \"00000000-0000-4000-8000-000000000002\",\n      \"title\": \"Tryout UTBK Contoh\",\n      \"category\": \"UTBK\",\n      \"mode\": \"TRYOUT\",\n      \"status\": \"COMPLETED\",\n      \"terminalReason\": \"SUBMITTED\",\n      \"topicId\": null,\n      \"topicName\": null,\n      \"startedAt\": \"2026-11-21T06:50:00Z\",\n      \"finalizedAt\": \"2026-11-21T07:00:00Z\",\n      \"totalScore\": 80,\n      \"questionCount\": 3,\n      \"durationSeconds\": 5400,\n      \"processing\": {\n        \"state\": \"READY\",\n        \"poll\": false,\n        \"retryAfterSeconds\": 0,\n        \"errorCode\": null\n      }\n    }\n  ],\n  \"quota\": {\n    \"dateWib\": \"2026-11-19\",\n    \"used\": 1,\n    \"limit\": 2,\n    \"remaining\": 1\n  },\n  \"membership\": {\n    \"tier\": \"PREMIUM\",\n    \"startsAt\": \"2026-11-01T00:00:00Z\",\n    \"endsAt\": \"2026-12-01T00:00:00Z\",\n    \"plan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000060\",\n      \"code\": \"PREMIUM_MONTH_R1\",\n      \"name\": \"Premium 1 bulan\",\n      \"months\": 1,\n      \"amountMinor\": 39000,\n      \"currency\": \"IDR\"\n    },\n    \"benefits\": {\n      \"fullLeaderboard\": true\n    },\n    \"leaderboardPreviewLimit\": 3,\n    \"dailyTryoutLimit\": 2\n  }\n}"
+              "body": "{\n  \"category\": \"UTBK\",\n  \"mode\": \"TRYOUT\",\n  \"totalTryouts\": 10,\n  \"totalPractices\": 0,\n  \"completed\": 8,\n  \"elapsedSeconds\": 3600,\n  \"currentStreakDays\": 1,\n  \"scoreGroups\": [\n    {\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"examType\": \"TPS\",\n      \"policyVersion\": \"DEMO_BINARY:1\",\n      \"count\": 8,\n      \"average\": 80,\n      \"trend\": [\n        {\n          \"attemptId\": \"00000000-0000-4000-8000-000000000006\",\n          \"completedAt\": \"2026-11-21T07:00:00Z\",\n          \"score\": 80\n        }\n      ]\n    }\n  ],\n  \"recentActivity\": [\n    {\n      \"attemptId\": \"00000000-0000-4000-8000-000000000006\",\n      \"tryoutId\": \"00000000-0000-4000-8000-000000000002\",\n      \"title\": \"Tryout UTBK Contoh\",\n      \"category\": \"UTBK\",\n      \"mode\": \"TRYOUT\",\n      \"status\": \"COMPLETED\",\n      \"terminalReason\": \"SUBMITTED\",\n      \"topicId\": null,\n      \"topicName\": null,\n      \"startedAt\": \"2026-11-21T06:50:00Z\",\n      \"finalizedAt\": \"2026-11-21T07:00:00Z\",\n      \"totalScore\": 80,\n      \"questionCount\": 3,\n      \"durationSeconds\": 5400,\n      \"processing\": {\n        \"state\": \"READY\",\n        \"poll\": false,\n        \"retryAfterSeconds\": 0,\n        \"errorCode\": null\n      }\n    }\n  ],\n  \"quota\": {\n    \"dateWib\": \"2026-11-19\",\n    \"used\": 1,\n    \"limit\": 2,\n    \"remaining\": 1\n  },\n  \"membership\": {\n    \"tier\": \"PREMIUM\",\n    \"startsAt\": \"2026-11-01T00:00:00Z\",\n    \"endsAt\": \"2026-12-01T00:00:00Z\",\n    \"plan\": {\n      \"id\": \"00000000-0000-4000-8000-000000000060\",\n      \"code\": \"PREMIUM_MONTH_R1\",\n      \"name\": \"Premium 1 bulan\",\n      \"months\": 1,\n      \"amountMinor\": 39000,\n      \"currency\": \"IDR\"\n    },\n    \"benefits\": {\n      \"fullLeaderboard\": true\n    },\n    \"leaderboardPreviewLimit\": 3,\n    \"dailyTryoutLimit\": 2,\n    \"accessEndsAt\": \"2026-12-01T00:00:00Z\",\n    \"scheduledRenewals\": []\n  },\n  \"dailyGoal\": {\n    \"targetQuestions\": 30,\n    \"answeredQuestions\": 12,\n    \"completed\": false\n  },\n  \"weeklyGoal\": {\n    \"targetSessions\": 7,\n    \"completedSessions\": 1,\n    \"periodStart\": \"2026-12-28\",\n    \"periodEnd\": \"2027-01-03\",\n    \"percentage\": 14,\n    \"completed\": false,\n    \"rewardEligible\": false,\n    \"days\": [\n      {\n        \"date\": \"2026-12-28\",\n        \"day\": \"MONDAY\",\n        \"completedSessions\": 1,\n        \"studySeconds\": 900,\n        \"active\": true\n      },\n      {\n        \"date\": \"2026-12-29\",\n        \"day\": \"TUESDAY\",\n        \"completedSessions\": 0,\n        \"studySeconds\": 0,\n        \"active\": false\n      },\n      {\n        \"date\": \"2026-12-30\",\n        \"day\": \"WEDNESDAY\",\n        \"completedSessions\": 0,\n        \"studySeconds\": 0,\n        \"active\": false\n      },\n      {\n        \"date\": \"2026-12-31\",\n        \"day\": \"THURSDAY\",\n        \"completedSessions\": 0,\n        \"studySeconds\": 0,\n        \"active\": false\n      },\n      {\n        \"date\": \"2027-01-01\",\n        \"day\": \"FRIDAY\",\n        \"completedSessions\": 0,\n        \"studySeconds\": 0,\n        \"active\": false\n      },\n      {\n        \"date\": \"2027-01-02\",\n        \"day\": \"SATURDAY\",\n        \"completedSessions\": 0,\n        \"studySeconds\": 0,\n        \"active\": false\n      },\n      {\n        \"date\": \"2027-01-03\",\n        \"day\": \"SUNDAY\",\n        \"completedSessions\": 0,\n        \"studySeconds\": 0,\n        \"active\": false\n      }\n    ]\n  },\n  \"dailyStudyGoal\": {\n    \"date\": \"2026-12-28\",\n    \"targetMinutes\": 20,\n    \"completedSeconds\": 900,\n    \"completedMinutes\": 15,\n    \"percentage\": 75,\n    \"completed\": false,\n    \"rewardEligible\": false\n  },\n  \"points\": {\n    \"balance\": 125,\n    \"updatedAt\": \"2026-12-28T07:00:00Z\"\n  },\n  \"recommendation\": {\n    \"resourceType\": \"ATTEMPT\",\n    \"resourceId\": \"00000000-0000-4000-8000-000000000006\",\n    \"title\": \"Tryout UTBK Contoh\",\n    \"reasonCode\": \"RESUME_ATTEMPT\",\n    \"reasonLabel\": \"Lanjutkan sesi yang belum selesai\"\n  }\n}"
             }
           ]
         },
@@ -4790,7 +5000,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"tier\": \"PREMIUM\",\n  \"startsAt\": \"2026-11-01T00:00:00Z\",\n  \"endsAt\": \"2026-12-01T00:00:00Z\",\n  \"plan\": {\n    \"id\": \"00000000-0000-4000-8000-000000000060\",\n    \"code\": \"PREMIUM_MONTH_R1\",\n    \"name\": \"Premium 1 bulan\",\n    \"months\": 1,\n    \"amountMinor\": 39000,\n    \"currency\": \"IDR\"\n  },\n  \"benefits\": {\n    \"fullLeaderboard\": true\n  },\n  \"leaderboardPreviewLimit\": 3,\n  \"dailyTryoutLimit\": 2\n}"
+              "body": "{\n  \"tier\": \"PREMIUM\",\n  \"startsAt\": \"2026-11-01T00:00:00Z\",\n  \"endsAt\": \"2026-12-01T00:00:00Z\",\n  \"plan\": {\n    \"id\": \"00000000-0000-4000-8000-000000000060\",\n    \"code\": \"PREMIUM_MONTH_R1\",\n    \"name\": \"Premium 1 bulan\",\n    \"months\": 1,\n    \"amountMinor\": 39000,\n    \"currency\": \"IDR\"\n  },\n  \"benefits\": {\n    \"fullLeaderboard\": true\n  },\n  \"leaderboardPreviewLimit\": 3,\n  \"dailyTryoutLimit\": 2,\n  \"accessEndsAt\": \"2026-12-01T00:00:00Z\",\n  \"scheduledRenewals\": []\n}"
             }
           ]
         },
@@ -4800,7 +5010,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/plans?limit={{pageLimit}}&offset=0",
-            "description": "Harga integer amountMinor dan currency dari database. Hanya versi paket active. Default limit 12 maksimal 100. Tidak membuat checkout atau pembayaran.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
+            "description": "Harga integer amountMinor dan currency dari database. Hanya versi paket active. Default limit 12 maksimal 100. Tidak membuat checkout atau pembayaran. Bisa dibaca tanpa login.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
           },
           "event": [
             {
@@ -4822,7 +5032,7 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/plans?limit={{pageLimit}}&offset=0",
-                "description": "Harga integer amountMinor dan currency dari database. Hanya versi paket active. Default limit 12 maksimal 100. Tidak membuat checkout atau pembayaran.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
+                "description": "Harga integer amountMinor dan currency dari database. Hanya versi paket active. Default limit 12 maksimal 100. Tidak membuat checkout atau pembayaran. Bisa dibaca tanpa login.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
               },
               "status": "OK",
               "code": 200,
@@ -4887,7 +5097,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/catalog/tryouts?category={{category}}&limit={{pageLimit}}&offset=0",
-            "description": "Filter category, examTypeId, subtestId, search dan ready. sort NEWEST (default) atau TITLE; default limit 12 maksimal 100. Stok readiness mengikuti versi soal PUBLISHED terbaru dan taksonomi aktif; start tetap memeriksa stock/exposure personal. Tidak mengarang editionYear dari sourceYear soal.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
+            "description": "Filter category, examTypeId, subtestId, search dan ready. sort NEWEST (default), POPULAR (paling banyak dicoba siswa berbeda) atau TITLE; default limit 12 maksimal 100. Stok readiness mengikuti versi soal PUBLISHED terbaru dan taksonomi aktif; start tetap memeriksa stock/exposure personal. Tidak mengarang editionYear dari sourceYear soal.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
           },
           "event": [
             {
@@ -4908,7 +5118,7 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/catalog/tryouts?category={{category}}&limit={{pageLimit}}&offset=0",
-                "description": "Filter category, examTypeId, subtestId, search dan ready. sort NEWEST (default) atau TITLE; default limit 12 maksimal 100. Stok readiness mengikuti versi soal PUBLISHED terbaru dan taksonomi aktif; start tetap memeriksa stock/exposure personal. Tidak mengarang editionYear dari sourceYear soal.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
+                "description": "Filter category, examTypeId, subtestId, search dan ready. sort NEWEST (default), POPULAR (paling banyak dicoba siswa berbeda) atau TITLE; default limit 12 maksimal 100. Stok readiness mengikuti versi soal PUBLISHED terbaru dan taksonomi aktif; start tetap memeriksa stock/exposure personal. Tidak mengarang editionYear dari sourceYear soal.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
               },
               "status": "OK",
               "code": 200,
@@ -4920,7 +5130,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000002\",\n      \"code\": \"DEMO_TRYOUT\",\n      \"title\": \"Tryout UTBK Contoh\",\n      \"category\": \"UTBK\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"examType\": \"TPS\",\n      \"blueprintVersionId\": \"00000000-0000-4000-8000-000000000003\",\n      \"durationSeconds\": 5400,\n      \"questionCount\": 3,\n      \"ready\": true,\n      \"attemptCount\": 2,\n      \"latestScore\": 80,\n      \"latestCompletedAt\": \"2026-11-21T07:00:00Z\"\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000002\",\n      \"code\": \"DEMO_TRYOUT\",\n      \"title\": \"Tryout UTBK Contoh\",\n      \"category\": \"UTBK\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"examType\": \"TPS\",\n      \"blueprintVersionId\": \"00000000-0000-4000-8000-000000000003\",\n      \"durationSeconds\": 5400,\n      \"questionCount\": 3,\n      \"ready\": true,\n      \"attemptCount\": 2,\n      \"latestScore\": 80,\n      \"latestCompletedAt\": \"2026-11-21T07:00:00Z\",\n      \"packageNumber\": 1,\n      \"editionYear\": 2027,\n      \"description\": \"Paket latihan UTBK edisi 2027\"\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 12,\n  \"counts\": {\n    \"CPNS\": 14,\n    \"UTBK\": 22\n  }\n}"
             }
           ]
         },
@@ -4930,7 +5140,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/catalog/practice-topics?category={{category}}&limit={{pageLimit}}&offset=0",
-            "description": "Filter category, examTypeId, subtestId, search dan ready. Urutan TITLE; NEWEST ditolak. Default limit 12 maksimal 100. ready berarti stok global >0; batas/jumlah personal tetap diperiksa saat start.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
+            "description": "Filter category, examTypeId, subtestId, search dan ready. Urutan TITLE; NEWEST, POPULAR dan status ditolak. Default limit 12 maksimal 100. ready berarti stok global >0; batas/jumlah personal tetap diperiksa saat start.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
           },
           "event": [
             {
@@ -4951,7 +5161,7 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/catalog/practice-topics?category={{category}}&limit={{pageLimit}}&offset=0",
-                "description": "Filter category, examTypeId, subtestId, search dan ready. Urutan TITLE; NEWEST ditolak. Default limit 12 maksimal 100. ready berarti stok global >0; batas/jumlah personal tetap diperiksa saat start.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
+                "description": "Filter category, examTypeId, subtestId, search dan ready. Urutan TITLE; NEWEST, POPULAR dan status ditolak. Default limit 12 maksimal 100. ready berarti stok global >0; batas/jumlah personal tetap diperiksa saat start.\n\nMemerlukan session CUSTOMER. Jalankan Get CSRF Token dan login/register dahulu. Jangan Run Folder untuk mutasi privacy tanpa meninjau pilihan persetujuan."
               },
               "status": "OK",
               "code": 200,
@@ -5007,7 +5217,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000061\",\n      \"title\": \"Tryout UTBK Contoh\",\n      \"category\": \"UTBK\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"formId\": \"00000000-0000-4000-8000-000000000062\",\n      \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n      \"periodStart\": \"2026-11-01T00:00:00Z\",\n      \"periodEnd\": \"2026-12-01T00:00:00Z\",\n      \"attemptPolicy\": \"BEST\",\n      \"ended\": false\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000061\",\n      \"title\": \"Tryout UTBK Contoh\",\n      \"category\": \"UTBK\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"formId\": \"00000000-0000-4000-8000-000000000062\",\n      \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n      \"periodStart\": \"2026-11-01T00:00:00Z\",\n      \"periodEnd\": \"2026-12-01T00:00:00Z\",\n      \"attemptPolicy\": \"BEST\",\n      \"ended\": false,\n      \"cohortType\": \"WEEKLY_PERFORMANCE\",\n      \"code\": \"UTBK_2026_11\",\n      \"eventStatus\": \"OPEN\",\n      \"registrationStart\": null,\n      \"registrationEnd\": null,\n      \"attemptStart\": null,\n      \"attemptEnd\": null,\n      \"publicationAt\": null\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
             }
           ]
         },
@@ -5050,7 +5260,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"cohort\": {\n    \"id\": \"00000000-0000-4000-8000-000000000061\",\n    \"title\": \"Tryout UTBK Contoh\",\n    \"category\": \"UTBK\",\n    \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n    \"formId\": \"00000000-0000-4000-8000-000000000062\",\n    \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n    \"periodStart\": \"2026-11-01T00:00:00Z\",\n    \"periodEnd\": \"2026-12-01T00:00:00Z\",\n    \"attemptPolicy\": \"BEST\",\n    \"ended\": false\n  },\n  \"accessTier\": \"FULL\",\n  \"leaderboardOptIn\": true,\n  \"totalParticipants\": 1,\n  \"accessibleTotal\": 1,\n  \"offset\": 0,\n  \"limit\": 20,\n  \"items\": [\n    {\n      \"rank\": 1,\n      \"displayName\": \"Siswa Contoh\",\n      \"totalScore\": 80,\n      \"targetKind\": \"CAMPUS\",\n      \"targetInstitution\": \"Universitas Contoh\",\n      \"targetProgram\": \"Informatika\",\n      \"currentUser\": true\n    }\n  ],\n  \"ownRank\": {\n    \"rank\": 1,\n    \"displayName\": \"Siswa Contoh\",\n    \"totalScore\": 80,\n    \"targetKind\": \"CAMPUS\",\n    \"targetInstitution\": \"Universitas Contoh\",\n    \"targetProgram\": \"Informatika\",\n    \"currentUser\": true\n  }\n}"
+              "body": "{\n  \"cohort\": {\n    \"id\": \"00000000-0000-4000-8000-000000000061\",\n    \"title\": \"Tryout UTBK Contoh\",\n    \"category\": \"UTBK\",\n    \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n    \"formId\": \"00000000-0000-4000-8000-000000000062\",\n    \"scoringPolicyId\": \"00000000-0000-4000-8000-000000000070\",\n    \"periodStart\": \"2026-11-01T00:00:00Z\",\n    \"periodEnd\": \"2026-12-01T00:00:00Z\",\n    \"attemptPolicy\": \"BEST\",\n    \"ended\": false,\n    \"cohortType\": \"WEEKLY_PERFORMANCE\",\n    \"code\": \"UTBK_2026_11\",\n    \"eventStatus\": \"OPEN\",\n    \"registrationStart\": null,\n    \"registrationEnd\": null,\n    \"attemptStart\": null,\n    \"attemptEnd\": null,\n    \"publicationAt\": null\n  },\n  \"accessTier\": \"FULL\",\n  \"leaderboardOptIn\": true,\n  \"totalParticipants\": 1,\n  \"accessibleTotal\": 1,\n  \"offset\": 0,\n  \"limit\": 20,\n  \"items\": [\n    {\n      \"rank\": 1,\n      \"displayName\": \"Siswa Contoh\",\n      \"totalScore\": 80,\n      \"targetKind\": \"CAMPUS\",\n      \"targetInstitution\": \"Universitas Contoh\",\n      \"targetProgram\": \"Informatika\",\n      \"currentUser\": true,\n      \"previousRank\": 2,\n      \"rankDelta\": 1,\n      \"previousTotalScore\": 75,\n      \"scoreDelta\": 5,\n      \"comparisonAt\": \"2026-11-20T17:00:00Z\",\n      \"rankMovement\": \"UP\",\n      \"completedAttempts\": 2\n    }\n  ],\n  \"ownRank\": {\n    \"rank\": 1,\n    \"displayName\": \"Siswa Contoh\",\n    \"totalScore\": 80,\n    \"targetKind\": \"CAMPUS\",\n    \"targetInstitution\": \"Universitas Contoh\",\n    \"targetProgram\": \"Informatika\",\n    \"currentUser\": true,\n    \"previousRank\": 2,\n    \"rankDelta\": 1,\n    \"previousTotalScore\": 75,\n    \"scoreDelta\": 5,\n    \"comparisonAt\": \"2026-11-20T17:00:00Z\",\n    \"rankMovement\": \"UP\",\n    \"completedAttempts\": 2\n  },\n  \"scope\": {\n    \"type\": \"GLOBAL\",\n    \"targetKind\": null,\n    \"targetInstitution\": null,\n    \"targetProgram\": null,\n    \"label\": \"Peringkat Global\"\n  },\n  \"statistics\": {\n    \"averageScore\": 80,\n    \"highestScore\": 80,\n    \"lowestScore\": 80,\n    \"completedAttempts\": 2,\n    \"rankedParticipants\": 1\n  },\n  \"rankingPolicy\": {\n    \"version\": \"CURRENT_RANK_V1\",\n    \"attemptPolicy\": \"BEST\",\n    \"scorePolicy\": \"COHORT_SCORE\",\n    \"tieBreakers\": [\n      \"TOTAL_SCORE_DESC\"\n    ],\n    \"integrityReviewRequired\": false\n  },\n  \"calculatedAt\": \"2026-11-21T07:00:00Z\",\n  \"publishedAt\": null\n}"
             }
           ]
         },
@@ -5220,7 +5430,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000100\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"code\": \"UTBK_2025_A\",\n      \"sourceYear\": 2025,\n      \"title\": \"Sumber UTBK 2025 paket A\",\n      \"status\": \"ACTIVE\",\n      \"questionCount\": 100,\n      \"publishedCount\": 80,\n      \"usageScope\": \"BOTH\"\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000100\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"code\": \"UTBK_2025_A\",\n      \"sourceYear\": 2025,\n      \"title\": \"Sumber UTBK 2025 paket A\",\n      \"status\": \"ACTIVE\",\n      \"questionCount\": 100,\n      \"publishedCount\": 80,\n      \"usageScope\": \"BOTH\",\n      \"revision\": 0,\n      \"publishedToStudents\": false,\n      \"practiceQuestionCount\": 40\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
             }
           ]
         },
@@ -5299,7 +5509,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\",\n  \"revision\": 0,\n  \"publishedToStudents\": false,\n  \"practiceQuestionCount\": 40\n}"
             }
           ]
         },
@@ -5341,7 +5551,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\",\n  \"revision\": 0,\n  \"publishedToStudents\": false,\n  \"practiceQuestionCount\": 40\n}"
             }
           ]
         },
@@ -5419,7 +5629,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\",\n  \"revision\": 0,\n  \"publishedToStudents\": false,\n  \"practiceQuestionCount\": 40\n}"
             }
           ]
         },
@@ -5539,7 +5749,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\",\n  \"revision\": 0,\n  \"publishedToStudents\": false,\n  \"practiceQuestionCount\": 40\n}"
             }
           ]
         },
@@ -5618,7 +5828,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/staff/workbook-imports",
-            "description": "Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Multi-jawaban dan benar-salah ditandai invalid, bukan dipaksa MCQ.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
+            "description": "Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Kunci A atau daftar eksplisit B, C, D dibaca sebagai SINGLE_CHOICE atau MULTIPLE_CHOICE. Matriks benar-salah belum didukung dan tetap invalid. Untuk template V3, Nama Paket, Tahun, dan Dipakai Untuk di sheet INFO_PAKET harus sama dengan metadata.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
             "body": {
               "mode": "formdata",
               "formdata": [
@@ -5661,7 +5871,7 @@
                   }
                 ],
                 "url": "{{baseUrl}}/api/v1/staff/workbook-imports",
-                "description": "Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Multi-jawaban dan benar-salah ditandai invalid, bukan dipaksa MCQ.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
+                "description": "Upload multipart file + metadata JSON. Alur utama: examTypeId, templateVersionId, sourceYear, sourceTitle, usageScope. Backend membuat/memakai sumber sesuai identitas dan memetakan sheet otomatis. Nama dan urutan wajib sesuai template. Untuk revisi, questionSetId opsional dengan metadata yang sama; sheets tidak boleh dikirim bersama templateVersionId. Kontrak legacy questionSetId+sheets masih tersedia. XLSX dan XLSM asli diterima; VBA tidak dijalankan, formula tidak dievaluasi. PNG/JPEG anchored disimpan privat, ditautkan ke baris/STEM/OPTION/EXPLANATION. Gambar/opsi tidak ditebak dari isi gambar. Kunci A atau daftar eksplisit B, C, D dibaca sebagai SINGLE_CHOICE atau MULTIPLE_CHOICE. Matriks benar-salah belum didukung dan tetap invalid. Untuk template V3, Nama Paket, Tahun, dan Dipakai Untuk di sheet INFO_PAKET harus sama dengan metadata.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
                 "body": {
                   "mode": "formdata",
                   "formdata": [
@@ -5690,7 +5900,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000101\",\n  \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n  \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n  \"inputFormat\": \"XLSX\",\n  \"status\": \"READY\",\n  \"candidateCount\": 2,\n  \"validCount\": 2,\n  \"invalidCount\": 0,\n  \"errorCode\": null,\n  \"jobStatus\": \"SUCCEEDED\",\n  \"createdAt\": \"2026-11-21T07:00:00Z\",\n  \"sheets\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sheetIndex\": 0,\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"invalidCount\": 0\n    }\n  ],\n  \"templateVersionId\": \"00000000-0000-4000-8000-000000000120\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000101\",\n  \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n  \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n  \"inputFormat\": \"XLSX\",\n  \"status\": \"READY\",\n  \"candidateCount\": 2,\n  \"validCount\": 2,\n  \"invalidCount\": 0,\n  \"errorCode\": null,\n  \"jobStatus\": \"SUCCEEDED\",\n  \"createdAt\": \"2026-11-21T07:00:00Z\",\n  \"sheets\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sheetIndex\": 0,\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"invalidCount\": 0\n    }\n  ],\n  \"templateVersionId\": \"00000000-0000-4000-8000-000000000120\",\n  \"errorDetail\": null,\n  \"submittedReleaseId\": null,\n  \"originalName\": \"soal-utbk.xlsx\",\n  \"uploader\": {\n    \"id\": \"00000000-0000-4000-8000-000000000001\",\n    \"displayName\": \"Tim Konten\"\n  }\n}"
             }
           ]
         },
@@ -5700,7 +5910,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/staff/workbook-imports?questionSetId={{questionSetId}}&limit=20&offset=0",
-            "description": "Filter questionSetId/status dan pagination offset/limit. Tidak menyertakan isi/kunci soal.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+            "description": "Filter questionSetId/status dan pagination offset/limit. Tidak menyertakan isi/kunci soal. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
           },
           "event": [
             {
@@ -5720,7 +5930,7 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/staff/workbook-imports?questionSetId={{questionSetId}}&limit=20&offset=0",
-                "description": "Filter questionSetId/status dan pagination offset/limit. Tidak menyertakan isi/kunci soal.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+                "description": "Filter questionSetId/status dan pagination offset/limit. Tidak menyertakan isi/kunci soal. Riwayat legacy tetap tersedia dan mengecualikan tempat sampah; FE terbaru memakai /staff/upload-history untuk metadata/permissions terpadu.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
               },
               "status": "OK",
               "code": 200,
@@ -5732,7 +5942,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000101\",\n      \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n      \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n      \"inputFormat\": \"XLSX\",\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"validCount\": 2,\n      \"invalidCount\": 0,\n      \"errorCode\": null,\n      \"jobStatus\": \"SUCCEEDED\",\n      \"createdAt\": \"2026-11-21T07:00:00Z\",\n      \"sheets\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000102\",\n          \"sheetName\": \"NUMERIK\",\n          \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n          \"sheetIndex\": 0,\n          \"status\": \"READY\",\n          \"candidateCount\": 2,\n          \"invalidCount\": 0\n        }\n      ],\n      \"templateVersionId\": \"00000000-0000-4000-8000-000000000120\"\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000101\",\n      \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n      \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n      \"inputFormat\": \"XLSX\",\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"validCount\": 2,\n      \"invalidCount\": 0,\n      \"errorCode\": null,\n      \"jobStatus\": \"SUCCEEDED\",\n      \"createdAt\": \"2026-11-21T07:00:00Z\",\n      \"sheets\": [\n        {\n          \"id\": \"00000000-0000-4000-8000-000000000102\",\n          \"sheetName\": \"NUMERIK\",\n          \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n          \"sheetIndex\": 0,\n          \"status\": \"READY\",\n          \"candidateCount\": 2,\n          \"invalidCount\": 0\n        }\n      ],\n      \"templateVersionId\": \"00000000-0000-4000-8000-000000000120\",\n      \"errorDetail\": null,\n      \"submittedReleaseId\": null,\n      \"originalName\": \"soal-utbk.xlsx\",\n      \"uploader\": {\n        \"id\": \"00000000-0000-4000-8000-000000000001\",\n        \"displayName\": \"Tim Konten\"\n      }\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
             }
           ]
         },
@@ -5742,7 +5952,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{workbookBatchId}}",
-            "description": "Status batch/job, hitungan valid-invalid, dan status tiap sheet. READY berarti siap direview/disimpan, bukan otomatis published.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+            "description": "Status batch/job, hitungan valid-invalid, dan status tiap sheet. READY berarti siap direview/disimpan, bukan otomatis published. errorDetail menjelaskan sheet atau sel penyebab file gagal dibaca. submittedReleaseId terisi setelah paket dikirim ke admin.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
           },
           "event": [
             {
@@ -5762,7 +5972,7 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{workbookBatchId}}",
-                "description": "Status batch/job, hitungan valid-invalid, dan status tiap sheet. READY berarti siap direview/disimpan, bukan otomatis published.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+                "description": "Status batch/job, hitungan valid-invalid, dan status tiap sheet. READY berarti siap direview/disimpan, bukan otomatis published. errorDetail menjelaskan sheet atau sel penyebab file gagal dibaca. submittedReleaseId terisi setelah paket dikirim ke admin.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
               },
               "status": "OK",
               "code": 200,
@@ -5774,7 +5984,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000101\",\n  \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n  \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n  \"inputFormat\": \"XLSX\",\n  \"status\": \"READY\",\n  \"candidateCount\": 2,\n  \"validCount\": 2,\n  \"invalidCount\": 0,\n  \"errorCode\": null,\n  \"jobStatus\": \"SUCCEEDED\",\n  \"createdAt\": \"2026-11-21T07:00:00Z\",\n  \"sheets\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sheetIndex\": 0,\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"invalidCount\": 0\n    }\n  ],\n  \"templateVersionId\": \"00000000-0000-4000-8000-000000000120\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000101\",\n  \"questionSetId\": \"00000000-0000-4000-8000-000000000100\",\n  \"fileId\": \"00000000-0000-4000-8000-000000000021\",\n  \"inputFormat\": \"XLSX\",\n  \"status\": \"READY\",\n  \"candidateCount\": 2,\n  \"validCount\": 2,\n  \"invalidCount\": 0,\n  \"errorCode\": null,\n  \"jobStatus\": \"SUCCEEDED\",\n  \"createdAt\": \"2026-11-21T07:00:00Z\",\n  \"sheets\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sheetIndex\": 0,\n      \"status\": \"READY\",\n      \"candidateCount\": 2,\n      \"invalidCount\": 0\n    }\n  ],\n  \"templateVersionId\": \"00000000-0000-4000-8000-000000000120\",\n  \"errorDetail\": null,\n  \"submittedReleaseId\": null,\n  \"originalName\": \"soal-utbk.xlsx\",\n  \"uploader\": {\n    \"id\": \"00000000-0000-4000-8000-000000000001\",\n    \"displayName\": \"Tim Konten\"\n  }\n}"
             }
           ]
         },
@@ -5784,7 +5994,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{workbookBatchId}}/candidates?offset=0&limit=20",
-            "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+            "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400. validationIssues berisi penjelasan berbahasa Indonesia untuk setiap kode di validationErrors.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
           },
           "event": [
             {
@@ -5805,7 +6015,7 @@
                 "method": "GET",
                 "header": [],
                 "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{workbookBatchId}}/candidates?offset=0&limit=20",
-                "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
+                "description": "Filter sheetId opsional, pagination 1..100. sourceRow mulai 2; sourceItemCode adalah identitas stabil pada sumber/subtes. expectedVersionId dibekukan saat ekstraksi; resolvedVersionId merekam hasil simpan. Filter sheetId, validationStatus=VALID|INVALID dan saveStatus=SAVED|UNSAVED dapat digabung. total mengikuti semua filter; summary mengikuti batch/sheet sebelum filter status. Query invalid menghasilkan 400. validationIssues berisi penjelasan berbahasa Indonesia untuk setiap kode di validationErrors.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source."
               },
               "status": "OK",
               "code": 200,
@@ -5817,7 +6027,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000103\",\n      \"sheetId\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sourceRow\": 2,\n      \"sourceItemCode\": \"PU_Q001\",\n      \"topicId\": null,\n      \"difficulty\": \"MEDIUM\",\n      \"extractedContent\": {\n        \"stemText\": \"Berapa hasil 2 + 3?\",\n        \"options\": [\n          {\n            \"code\": \"A\",\n            \"text\": \"4\",\n            \"correct\": false,\n            \"weight\": 0\n          },\n          {\n            \"code\": \"B\",\n            \"text\": \"5\",\n            \"correct\": true,\n            \"weight\": 1\n          }\n        ],\n        \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n        \"shuffleAllowed\": false,\n        \"images\": []\n      },\n      \"draftContent\": null,\n      \"validationErrors\": [],\n      \"expectedVersionId\": null,\n      \"resolvedQuestionId\": null,\n      \"resolvedVersionId\": null\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20,\n  \"summary\": {\n    \"validCount\": 1,\n    \"invalidCount\": 0,\n    \"savedCount\": 0,\n    \"unsavedCount\": 1\n  }\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000103\",\n      \"sheetId\": \"00000000-0000-4000-8000-000000000102\",\n      \"sheetName\": \"NUMERIK\",\n      \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n      \"sourceRow\": 2,\n      \"sourceItemCode\": \"PU_Q001\",\n      \"topicId\": null,\n      \"difficulty\": \"MEDIUM\",\n      \"extractedContent\": {\n        \"stemText\": \"Berapa hasil 2 + 3?\",\n        \"options\": [\n          {\n            \"code\": \"A\",\n            \"text\": \"4\",\n            \"correct\": false,\n            \"weight\": 0\n          },\n          {\n            \"code\": \"B\",\n            \"text\": \"5\",\n            \"correct\": true,\n            \"weight\": 1\n          }\n        ],\n        \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n        \"shuffleAllowed\": false,\n        \"images\": [],\n        \"answerType\": \"SINGLE_CHOICE\",\n        \"answerPayload\": null,\n        \"passage\": null\n      },\n      \"draftContent\": null,\n      \"validationErrors\": [],\n      \"expectedVersionId\": null,\n      \"resolvedQuestionId\": null,\n      \"resolvedVersionId\": null,\n      \"validationIssues\": []\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20,\n  \"summary\": {\n    \"validCount\": 1,\n    \"invalidCount\": 0,\n    \"savedCount\": 0,\n    \"unsavedCount\": 1\n  }\n}"
             }
           ]
         },
@@ -5839,7 +6049,7 @@
             "description": "Memperbaiki kode/topik/difficulty/konten sebelum simpan. Topik harus aktif dan sesuai subtes sheet. Kandidat tersimpan tidak dapat diedit. Mengubah konten saja tidak memperbarui expectedVersionId untuk melewati konflik.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sourceItemCode\": \"{{workbookSourceItemCode}}\",\n  \"topicId\": {{workbookTopicIdJson}},\n  \"difficulty\": \"MEDIUM\",\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": []\n  }\n}",
+              "raw": "{\n  \"sourceItemCode\": \"{{workbookSourceItemCode}}\",\n  \"topicId\": {{workbookTopicIdJson}},\n  \"difficulty\": \"MEDIUM\",\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": [],\n    \"answerType\": \"SINGLE_CHOICE\",\n    \"answerPayload\": null,\n    \"passage\": null\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5877,7 +6087,7 @@
                 "description": "Memperbaiki kode/topik/difficulty/konten sebelum simpan. Topik harus aktif dan sesuai subtes sheet. Kandidat tersimpan tidak dapat diedit. Mengubah konten saja tidak memperbarui expectedVersionId untuk melewati konflik.\n\nRole: QUESTION_STAFF. Login dan CSRF memakai cookie session yang sama. Jalankan bertahap; tinjau mutasi sebelum mengirim. Unduhan source file memakai GET /staff/imports/{{workbookBatchId}}/source.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"sourceItemCode\": \"{{workbookSourceItemCode}}\",\n  \"topicId\": {{workbookTopicIdJson}},\n  \"difficulty\": \"MEDIUM\",\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": []\n  }\n}",
+                  "raw": "{\n  \"sourceItemCode\": \"{{workbookSourceItemCode}}\",\n  \"topicId\": {{workbookTopicIdJson}},\n  \"difficulty\": \"MEDIUM\",\n  \"content\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": [],\n    \"answerType\": \"SINGLE_CHOICE\",\n    \"answerPayload\": null,\n    \"passage\": null\n  }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -5895,7 +6105,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000103\",\n  \"sheetId\": \"00000000-0000-4000-8000-000000000102\",\n  \"sheetName\": \"NUMERIK\",\n  \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n  \"sourceRow\": 2,\n  \"sourceItemCode\": \"PU_Q001\",\n  \"topicId\": null,\n  \"difficulty\": \"MEDIUM\",\n  \"extractedContent\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": []\n  },\n  \"draftContent\": null,\n  \"validationErrors\": [],\n  \"expectedVersionId\": null,\n  \"resolvedQuestionId\": null,\n  \"resolvedVersionId\": null\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000103\",\n  \"sheetId\": \"00000000-0000-4000-8000-000000000102\",\n  \"sheetName\": \"NUMERIK\",\n  \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n  \"sourceRow\": 2,\n  \"sourceItemCode\": \"PU_Q001\",\n  \"topicId\": null,\n  \"difficulty\": \"MEDIUM\",\n  \"extractedContent\": {\n    \"stemText\": \"Berapa hasil 2 + 3?\",\n    \"options\": [\n      {\n        \"code\": \"A\",\n        \"text\": \"4\",\n        \"correct\": false,\n        \"weight\": 0\n      },\n      {\n        \"code\": \"B\",\n        \"text\": \"5\",\n        \"correct\": true,\n        \"weight\": 1\n      }\n    ],\n    \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n    \"shuffleAllowed\": false,\n    \"images\": [],\n    \"answerType\": \"SINGLE_CHOICE\",\n    \"answerPayload\": null,\n    \"passage\": null\n  },\n  \"draftContent\": null,\n  \"validationErrors\": [],\n  \"expectedVersionId\": null,\n  \"resolvedQuestionId\": null,\n  \"resolvedVersionId\": null,\n  \"validationIssues\": []\n}"
             }
           ]
         },
@@ -5974,7 +6184,7 @@
                 }
               ],
               "cookie": [],
-              "body": "[\n  {\n    \"id\": \"00000000-0000-4000-8000-000000000007\",\n    \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n    \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n    \"version\": 1,\n    \"status\": \"DRAFT\",\n    \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n    \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n    \"sourceYear\": 2026,\n    \"sourceTitle\": \"Contoh PDF PastiSiap\",\n    \"sourcePage\": 1,\n    \"content\": {\n      \"stemText\": \"Berapa hasil 2 + 3?\",\n      \"options\": [\n        {\n          \"code\": \"A\",\n          \"text\": \"4\",\n          \"correct\": false,\n          \"weight\": 0\n        },\n        {\n          \"code\": \"B\",\n          \"text\": \"5\",\n          \"correct\": true,\n          \"weight\": 1\n        }\n      ],\n      \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n      \"shuffleAllowed\": false,\n      \"images\": []\n    }\n  }\n]"
+              "body": "[\n  {\n    \"id\": \"00000000-0000-4000-8000-000000000007\",\n    \"versionId\": \"00000000-0000-4000-8000-000000000008\",\n    \"code\": \"Q-00000000-0000-4000-8000-000000000007\",\n    \"version\": 1,\n    \"status\": \"DRAFT\",\n    \"subtestId\": \"00000000-0000-4000-8000-000000000004\",\n    \"topicId\": \"00000000-0000-4000-8000-000000000005\",\n    \"sourceYear\": 2026,\n    \"sourceTitle\": \"Contoh PDF PastiSiap\",\n    \"sourcePage\": 1,\n    \"content\": {\n      \"stemText\": \"Berapa hasil 2 + 3?\",\n      \"options\": [\n        {\n          \"code\": \"A\",\n          \"text\": \"4\",\n          \"correct\": false,\n          \"weight\": 0\n        },\n        {\n          \"code\": \"B\",\n          \"text\": \"5\",\n          \"correct\": true,\n          \"weight\": 1\n        }\n      ],\n      \"explanation\": \"Dua ditambah tiga sama dengan lima.\",\n      \"shuffleAllowed\": false,\n      \"images\": [],\n      \"answerType\": \"SINGLE_CHOICE\",\n      \"answerPayload\": null,\n      \"passage\": null\n    }\n  }\n]"
             }
           ]
         },
@@ -6016,7 +6226,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000100\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"code\": \"UTBK_2025_A\",\n      \"sourceYear\": 2025,\n      \"title\": \"Sumber UTBK 2025 paket A\",\n      \"status\": \"ACTIVE\",\n      \"questionCount\": 100,\n      \"publishedCount\": 80,\n      \"usageScope\": \"BOTH\"\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"00000000-0000-4000-8000-000000000100\",\n      \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n      \"code\": \"UTBK_2025_A\",\n      \"sourceYear\": 2025,\n      \"title\": \"Sumber UTBK 2025 paket A\",\n      \"status\": \"ACTIVE\",\n      \"questionCount\": 100,\n      \"publishedCount\": 80,\n      \"usageScope\": \"BOTH\",\n      \"revision\": 0,\n      \"publishedToStudents\": false,\n      \"practiceQuestionCount\": 40\n    }\n  ],\n  \"total\": 1,\n  \"offset\": 0,\n  \"limit\": 20\n}"
             }
           ]
         },
@@ -6058,7 +6268,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\"\n}"
+              "body": "{\n  \"id\": \"00000000-0000-4000-8000-000000000100\",\n  \"examTypeId\": \"00000000-0000-4000-8000-000000000025\",\n  \"code\": \"UTBK_2025_A\",\n  \"sourceYear\": 2025,\n  \"title\": \"Sumber UTBK 2025 paket A\",\n  \"status\": \"ACTIVE\",\n  \"questionCount\": 100,\n  \"publishedCount\": 80,\n  \"usageScope\": \"BOTH\",\n  \"revision\": 0,\n  \"publishedToStudents\": false,\n  \"practiceQuestionCount\": 40\n}"
             }
           ]
         }
@@ -7243,6 +7453,2405 @@
               }
             }
           ]
+        },
+        {
+          "name": "Preview question source availability",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/admin/question-sets/{{questionSetId}}/availability",
+            "description": "Returns published stock, practice catalog visibility, active tryout references, stable warnings, revision and calculatedAt.",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('questionSourceRevision',pm.response.json().source.revision);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish question source to students",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/question-sets/{{questionSetId}}/publication",
+            "description": "Approving a release does not publish it. Add practiceSections [{subtestId,questionCount}] to set the questions per practice session. Send published=false to withdraw. 409 SOURCE_NOT_APPROVED, SOURCE_ARCHIVED or SOURCE_STATUS_STALE.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"published\": true,\n  \"expectedRevision\": {{questionSourceRevision}},\n  \"reason\": \"Materi sudah diperiksa dan siap untuk siswa\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('questionSourceRevision',pm.response.json().source.revision);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Archive question source with revision check",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/v1/admin/question-sets/{{questionSetId}}/status",
+            "description": "Affects only new sessions. Stale revision returns 409 SOURCE_STATUS_STALE; reload availability before retrying.",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ARCHIVED\",\n  \"expectedRevision\": {{questionSourceRevision}},\n  \"reason\": \"Menghentikan sumber latihan selama peninjauan materi\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));",
+                  "if(pm.response.code===200)pm.collectionVariables.set('questionSourceRevision',pm.response.json().source.revision);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Template V3 - file perbaikan dan kirim ke admin",
+      "description": "Login QUESTION_STAFF. Isi workbookBatchId dari hasil unggah template V3 dan tunggu status READY.",
+      "item": [
+        {
+          "name": "GET Download correction file",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{workbookBatchId}}/correction-file",
+            "description": "Excel dengan sel merah dan kolom Catatan Sistem. 409 NO_INVALID_ROWS jika semua baris valid."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Submit package to admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/staff/workbook-imports/{{workbookBatchId}}/submit",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Soal, kunci, dan pembahasan sudah dicocokkan\"\n}"
+            },
+            "description": "Simpan, terbitkan, dan kirim semua soal ke antrean admin. 409 WORKBOOK_NOT_READY jika masih ada baris bermasalah."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200',()=>pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Student - checkout and payment",
+      "description": "Ambil CSRF setelah login. Pakai kredensial Midtrans sandbox. Webhook tidak disertakan karena hanya dikirim Midtrans dengan signature yang sah. Key idempotensi disimpan di checkoutKey; kosongkan sebelum operasi baru. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "GET Daftar metode pembayaran",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/payment-methods",
+            "description": "Mengembalikan semua metode yang dikenal backend. enabled menunjukkan apakah metode itu diizinkan konfigurasi server.\n\nJika selectionEnabled=false, siswa memilih metode di halaman Snap Midtrans dan paymentMethod pada checkout diabaikan.\n\npaymentFlow=CORE_API berarti instruksi bayar tampil di aplikasi. SNAP_REDIRECT berarti siswa diarahkan ke redirectUrl."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Buat checkout paket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{checkoutKey}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/checkout-sessions",
+            "description": "Membuat order dari harga paket di server lalu meminta transaksi ke Midtrans. Voucher opsional memotong harga dan memesan kuotanya.\n\nUntuk mencoba ulang setelah timeout atau CHECKOUT_IN_PROGRESS, kirim Idempotency-Key dan body yang sama agar order tidak ganda.\n\nOrder dibuat dengan batas 24 jam. Setelah transaksi dibuat, expiresAt mengikuti hasil dari penyedia pembayaran.\n\npresentation hanya terisi pada CORE_API. snapToken dan redirectUrl hanya terisi pada SNAP_REDIRECT.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"{{planId}}\",\n  \"paymentMethod\": \"QRIS\",\n  \"voucherCode\": \"HEMAT10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('checkoutKey')) pm.collectionVariables.set('checkoutKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('checkoutOrderId', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Baca checkout sendiri",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/checkout-sessions/{{checkoutOrderId}}",
+            "description": "Membaca order milik akun beserta instruksi bayar yang tersimpan.\n\nHanya membaca database, tidak menanyakan status ke Midtrans."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Gambar QR pembayaran",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/checkout-sessions/{{checkoutOrderId}}/qr",
+            "description": "Meneruskan gambar QR dari Midtrans untuk order Core API yang masih PENDING dan belum kedaluwarsa.\n\nTambahkan ?download=true agar browser menyimpannya sebagai payment-qr.png."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Status pembayaran",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/payments/{{checkoutOrderId}}",
+            "description": "Membaca status order milik akun. accessGrant berisi masa akses setelah pembayaran diterima.\n\nid adalah ID order dari checkout.\n\nStatus dari alur checkout: PENDING, PAID, EXPIRED, CANCELLED, atau FAILED."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Perbarui status pembayaran",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/payments/{{checkoutOrderId}}/refresh",
+            "description": "Menanyakan status terbaru ke Midtrans untuk order PENDING, lalu mengembalikan status yang tersimpan.\n\nDalam 5 detik setelah pengecekan terakhir, status tersimpan dikembalikan tanpa menghubungi Midtrans."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Voucher yang ditampilkan ke siswa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/users/current/voucher-offers",
+            "description": "Voucher yang dipilih admin untuk ditampilkan dan masih bisa dipakai akun ini, dari potongan terbesar.\n\nitems kosong untuk akun Premium, atau jika kuota maupun batas per akun sudah habis.\n\nrepeatAfterDays=null berarti popup cukup tampil sekali."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - vouchers",
+      "description": "Ambil CSRF setelah login. Isi planId dan sesuaikan masa berlaku sebelum membuat voucher. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "GET Daftar voucher",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/vouchers?offset=0&limit=20",
+            "description": "Daftar voucher beserta kuota yang sedang dipesan, sudah dipakai, dan masih tersedia.\n\nVoucher arsip hanya tampil jika includeArchived=true."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Detail voucher",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/vouchers/{{voucherId}}",
+            "description": "Membaca satu voucher, termasuk yang sudah diarsipkan."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Buat voucher",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/vouchers",
+            "description": "Membuat voucher potongan nominal untuk satu versi paket. Aksi dicatat di audit.\n\nKode disimpan huruf besar, 2-40 karakter: huruf, angka, tanda hubung, atau garis bawah.\n\nPotongan harus menyisakan nominal yang tetap dibayar.\n\nshowToStudents=true memerlukan showBanner atau showPopup.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"HEMAT10\",\n  \"planId\": \"{{planId}}\",\n  \"discountMinor\": 10000,\n  \"startsAt\": \"2026-12-28T07:00:00Z\",\n  \"endsAt\": \"2027-01-31T16:59:59Z\",\n  \"totalQuota\": 100,\n  \"perAccountLimit\": 1,\n  \"active\": true,\n  \"showToStudents\": true,\n  \"showBanner\": true,\n  \"showPopup\": true,\n  \"repeatAfterDays\": 3,\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('voucherId', String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "PATCH Ubah voucher",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/vouchers/{{voucherId}}",
+            "description": "Mengubah sebagian aturan voucher. Field yang tidak dikirim atau null tetap memakai nilai lama. Kode tidak bisa diubah.\n\nrepeatAfterDays: kirim null untuk menampilkan popup sekali saja. Tidak mengirim field berarti nilai lama dipakai.\n\nshowToStudents=true memerlukan showBanner atau showPopup.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"totalQuota\": 150,\n  \"active\": false,\n  \"repeatAfterDays\": null,\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "DELETE Arsipkan voucher",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/vouchers/{{voucherId}}",
+            "description": "Mengarsipkan voucher tanpa menghapus riwayat pemakaiannya.\n\nPengulangan tetap menghasilkan 204."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Student - initial assessment",
+      "description": "Ambil CSRF setelah login. Isi examTypeId, lalu mulai asesmen. Kosongkan assessmentKey untuk sesi baru. Key idempotensi disimpan di assessmentKey; kosongkan sebelum operasi baru. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "GET Status asesmen terakhir",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/users/current/initial-assessment",
+            "description": "Membaca asesmen terbaru milik akun dari semua jenis ujian.\n\nstatus: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.\n\nstrengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements.\n\navailability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.\n\nSoal dan availability.sections diurutkan per subtes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Status asesmen per jenis ujian",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/users/current/initial-assessments/{{examTypeId}}",
+            "description": "Membaca asesmen terbaru milik akun untuk satu jenis ujian.\n\nstatus: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.\n\nJenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404.\n\navailability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.\n\nSoal dan availability.sections diurutkan per subtes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Mulai asesmen tanpa memilih jenis ujian",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{assessmentKey}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/initial-assessments/attempts",
+            "description": "Memulai asesmen aktif jika hanya ada satu jenis ujian yang tersedia.\n\nJika tersedia lebih dari satu jenis ujian, pakai endpoint dengan examTypeId."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('assessmentKey')) pm.collectionVariables.set('assessmentKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('assessmentAttemptId', String(pm.response.json().attemptId));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Mulai asesmen per jenis ujian",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{assessmentKey}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/initial-assessments/{{examTypeId}}/attempts",
+            "description": "Membuat sesi 12 soal tetap, atau melanjutkan sesi asesmen yang masih berjalan.\n\nSetiap jenis ujian hanya bisa diselesaikan sekali. Sesi belajar lain harus diselesaikan dahulu."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('assessmentKey')) pm.collectionVariables.set('assessmentKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('assessmentAttemptId', String(pm.response.json().attemptId));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Sesi asesmen",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/initial-assessments/attempts/{{assessmentAttemptId}}",
+            "description": "Membaca navigasi dan batas waktu sesi asesmen milik akun.\n\nIsi soal dibaca lewat /api/v1/users/current/attempts/{attemptId}/questions/{position}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "PUT Simpan jawaban asesmen",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/initial-assessments/attempts/{{assessmentAttemptId}}/answers/{{questionPosition}}",
+            "description": "Menyimpan satu jawaban dengan pemeriksaan revisi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"selectedOptionId\": \"{{selectedOptionId}}\",\n  \"flagged\": false,\n  \"expectedRevision\": {{expectedRevision}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('expectedRevision', String(pm.response.json().revision));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Selesaikan asesmen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/initial-assessments/attempts/{{assessmentAttemptId}}/finalize",
+            "description": "Menutup sesi dan mengirimnya ke antrean penilaian.\n\nTidak ada body dan tidak ada pilihan abandon."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Hasil asesmen",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/initial-assessments/attempts/{{assessmentAttemptId}}/result",
+            "description": "Membaca status penilaian dan skor sesi asesmen.\n\nUlangi hanya selama processing.poll=true dan ikuti retryAfterSeconds."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Staff and admin - initial assessment",
+      "description": "Ambil CSRF setelah login. assessmentQuestionVersionIdsJson harus berisi tepat 12 questionVersionId dari pencarian soal. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "GET Daftar versi asesmen",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/initial-assessments",
+            "description": "Semua versi asesmen beserta 12 soalnya, nomor versi terbesar dahulu."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Cari soal untuk asesmen",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/initial-assessments/question-options?offset=0&limit=20",
+            "description": "Mencari soal dari rilis yang sudah disetujui berdasarkan kode, teks soal, jenis ujian, atau subtes.\n\nKirim questionVersionId dari hasil ini saat membuat asesmen."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Detail versi asesmen",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/initial-assessments/{{assessmentVersionId}}",
+            "description": "Membaca satu versi asesmen."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Buat draft asesmen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/staff/initial-assessments",
+            "description": "Membuat versi DRAFT dari tepat 12 soal berbeda dalam satu jenis ujian.\n\nUrutan questionVersionIds menjadi urutan soal.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"examTypeId\": \"{{examTypeId}}\",\n  \"title\": \"Asesmen awal SNBT\",\n  \"durationSeconds\": 1800,\n  \"scoringPolicyId\": \"{{policyId}}\",\n  \"questionVersionIds\": {{assessmentQuestionVersionIdsJson}},\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('assessmentVersionId', String(pm.response.json().id));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('assessmentRevision', String(pm.response.json().revision));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Terbitkan asesmen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/staff/initial-assessments/{{assessmentVersionId}}/publish",
+            "description": "Mengaktifkan versi ini dan mengarsipkan versi aktif sebelumnya untuk jenis ujian yang sama.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": {{assessmentRevision}},\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Daftar versi asesmen untuk admin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/initial-assessments",
+            "description": "Daftar baca saja untuk admin.\n\nPembuatan dan penerbitan dilakukan QUESTION_STAFF."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Detail asesmen untuk admin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/initial-assessments/{{assessmentVersionId}}",
+            "description": "Detail baca saja untuk admin."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Staff and admin - question releases",
+      "description": "Ambil CSRF setelah login. Petugas membuat dan mengirim rilis, lalu admin memutuskan. Baca detail rilis agar releaseRevision terbaru. Key idempotensi disimpan di bulkPublishKey; kosongkan sebelum operasi baru. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "POST Pratinjau isi rilis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/staff/question-sets/{{questionSetId}}/releases/preview",
+            "description": "Menghitung soal yang memenuhi syarat dan yang terlewat tanpa menyimpan rilis.\n\nquestionIds kosong berarti semua soal terbit pada sumber. Maksimal 2000 ID.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionIds\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Buat draft rilis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/staff/question-sets/{{questionSetId}}/releases",
+            "description": "Membekukan daftar versi soal terbit menjadi rilis DRAFT dengan nomor berikutnya.\n\nquestionIds kosong berarti semua soal terbit pada sumber. Maksimal 2000 ID.\n\nJika ID dipilih satu per satu, semuanya harus memenuhi syarat.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"questionIds\": [],\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseId', String(pm.response.json().id));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseRevision', String(pm.response.json().revision));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Daftar rilis satu sumber",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/question-sets/{{questionSetId}}/releases?offset=0&limit=20",
+            "description": "Riwayat rilis satu sumber, nomor terbaru dahulu. Bisa difilter dengan status."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Detail rilis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/question-sets/{{questionSetId}}/releases/{{releaseId}}",
+            "description": "Membaca status dan revisi rilis. Rilis dari sumber lain menghasilkan 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseId', String(pm.response.json().id));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseRevision', String(pm.response.json().revision));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Isi rilis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/question-sets/{{questionSetId}}/releases/{{releaseId}}/items?offset=0&limit=20",
+            "description": "Daftar versi soal yang dibekukan dalam rilis."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Kirim rilis ke admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/staff/question-sets/{{questionSetId}}/releases/{{releaseId}}/submit",
+            "description": "Mengirim rilis DRAFT ke antrean persetujuan admin.\n\nIsi expectedRevision dengan revision terakhir yang dibaca.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": {{releaseRevision}},\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseId', String(pm.response.json().id));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseRevision', String(pm.response.json().revision));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Antrean persetujuan rilis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/question-set-releases?offset=0&limit=20",
+            "description": "Daftar rilis dari semua sumber. Tanpa filter status, hanya SUBMITTED yang tampil."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Detail rilis untuk admin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/question-set-releases/{{releaseId}}",
+            "description": "Membaca satu rilis dari sumber mana pun."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseId', String(pm.response.json().id));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseRevision', String(pm.response.json().revision));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Isi rilis untuk admin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/question-set-releases/{{releaseId}}/items?offset=0&limit=20",
+            "description": "Daftar metadata soal dalam rilis, tanpa isi dan kunci."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Setujui rilis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/question-set-releases/{{releaseId}}/approve",
+            "description": "Menyetujui rilis SUBMITTED. Rilis APPROVED sebelumnya pada sumber dan usageScope yang sama menjadi SUPERSEDED.\n\nIsi expectedRevision dengan revision terakhir yang dibaca.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": {{releaseRevision}},\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseId', String(pm.response.json().id));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseRevision', String(pm.response.json().revision));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Tolak rilis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/question-set-releases/{{releaseId}}/reject",
+            "description": "Menolak rilis SUBMITTED dengan alasan.\n\nIsi expectedRevision dengan revision terakhir yang dibaca.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": {{releaseRevision}},\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseId', String(pm.response.json().id));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('releaseRevision', String(pm.response.json().revision));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Terbitkan banyak soal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{bulkPublishKey}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/staff/questions/bulk-publish",
+            "description": "Menerbitkan beberapa draft yang sudah diperiksa dalam satu transaksi. Satu item gagal membatalkan semuanya.\n\nKey dan body yang sama mengembalikan operasi lama dengan replayed=true.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"questionId\": \"{{questionId}}\",\n      \"expectedVersionId\": \"{{questionVersionId}}\",\n      \"expectedRevision\": {{draftRevision}}\n    }\n  ],\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('bulkPublishKey')) pm.collectionVariables.set('bulkPublishKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Staff - tryout forms",
+      "description": "Ambil CSRF setelah login. Versi blueprint harus sudah terbit dan soalnya berasal dari rilis yang disetujui. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "POST Buat form set",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/staff/blueprints/{{blueprintId}}/versions/{{blueprintVersionId}}/form-sets",
+            "description": "Membuat dan langsung menerbitkan form berisi soal tetap dari rilis yang disetujui.\n\nFIXED_FORM harus 1 varian. BALANCED_VARIANTS 2-20 varian.\n\ngenerationSeed yang sama pada versi blueprint yang sama mengembalikan form set lama.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deliveryMode\": \"BALANCED_VARIANTS\",\n  \"variantCount\": 2,\n  \"generationSeed\": \"tantangan-2026-w53\",\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('formSetId', String(pm.response.json().id));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('formId', String(pm.response.json().forms[0].id));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Daftar form set",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/blueprint-versions/{{blueprintVersionId}}/form-sets",
+            "description": "Form set milik satu versi blueprint."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Detail form set",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/staff/form-sets/{{formSetId}}",
+            "description": "Membaca form set beserta susunan soal tiap varian."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Student - integrity events",
+      "description": "Ambil CSRF setelah login. Melebihi batas pelanggaran akan menutup sesi. Pakai sesi uji. Key idempotensi disimpan di integrityKey; kosongkan sebelum operasi baru. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "POST Catat pelanggaran sesi tryout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{integrityKey}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/users/current/attempts/{{attemptId}}/integrity-events",
+            "description": "Mencatat siswa keluar dari tab atau layar penuh. Sesi ditutup otomatis setelah pelanggaran melewati batas server.\n\nHanya untuk sesi TRYOUT. Batas bawaan 3; pelanggaran berikutnya menutup sesi dengan terminalReason INTEGRITY_VIOLATION.\n\nKirim ulang dengan eventId, body, dan key yang sama agar tidak dihitung dua kali.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": \"{{integrityKey}}\",\n  \"type\": \"TAB_HIDDEN\",\n  \"occurredAt\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('integrityKey')) pm.collectionVariables.set('integrityKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Points and quota",
+      "description": "Ambil CSRF setelah login. Endpoint /admin memakai akun admin. Pilih managedUserId dengan sengaja sebelum koreksi poin. Key idempotensi disimpan di pointsKey; kosongkan sebelum operasi baru. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "GET Saldo dan riwayat poin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/users/current/points",
+            "description": "Membaca saldo poin dan 20 mutasi terakhir milik akun.\n\nAkun yang belum punya poin mendapat balance 0, updatedAt null, dan daftar kosong."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Produk penukaran poin",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/quota-products",
+            "description": "Daftar tambahan kuota yang bisa ditukar dengan poin, dari harga termurah."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Tukar poin dengan kuota",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{pointsKey}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/points/redemptions",
+            "description": "Memotong poin dan memberikan tambahan kuota dalam satu transaksi.\n\nPakai key baru untuk setiap penukaran. Key yang pernah dipakai mengembalikan penukaran lama, walaupun productCode berbeda.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productCode\": \"TRYOUT_PLUS_1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('pointsKey')) pm.collectionVariables.set('pointsKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Riwayat target belajar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/engagement/goals",
+            "description": "Semua versi target belajar per tingkat keanggotaan."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Atur target belajar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/engagement/goals",
+            "description": "Membuat versi target baru dan menonaktifkan versi aktif pada tingkat yang sama.\n\ndailyTargetMinutes null memakai 20 menit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipTier\": \"FREE\",\n  \"dailyTargetQuestions\": 20,\n  \"dailyTargetMinutes\": 20,\n  \"weeklyTargetSessions\": 5,\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Koreksi saldo poin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{pointsKey}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/engagement/points/adjustments",
+            "description": "Menambah atau mengurangi poin satu siswa.\n\ndelta tidak boleh 0 dan saldo akhir tidak boleh negatif.\n\nKey yang pernah dipakai untuk siswa yang sama tidak mengubah saldo lagi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{managedUserId}}\",\n  \"delta\": 25,\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('pointsKey')) pm.collectionVariables.set('pointsKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Leaderboard events",
+      "description": "Ambil CSRF setelah login. Sesuaikan semua tanggal event. Endpoint /admin memakai akun admin, sisanya akun siswa. Key idempotensi disimpan di eventKey; kosongkan sebelum operasi baru. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "POST Daftar event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/leaderboards/cohorts/{{cohortId}}/registrations",
+            "description": "Mendaftarkan akun ke event atau tantangan mingguan yang sedang dibuka.\n\nMendaftar otomatis menyalakan persetujuan tampil di leaderboard. Beri tahu siswa sebelum mengirim.\n\nPengulangan mengembalikan pendaftaran yang sama."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Status pendaftaran event",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/leaderboards/cohorts/{{cohortId}}/registration",
+            "description": "Membaca pendaftaran milik akun."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Mulai sesi event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{eventKey}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/leaderboards/cohorts/{{cohortId}}/attempts",
+            "description": "Memulai satu-satunya sesi event dengan form yang sudah ditentukan.\n\nJika sesi sudah ada, sesi itu dikembalikan. Jawaban dan penyelesaian memakai endpoint attempt biasa.\n\ndeadlineAt tidak melewati akhir event. Hasil ditahan dengan 409 RESULT_EMBARGOED sampai admin mengumumkan peringkat."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.collectionVariables.get('eventKey')) pm.collectionVariables.set('eventKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('attemptId', String(pm.response.json().attemptId));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Buat event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/leaderboards",
+            "description": "Membuat event DRAFT dengan satu form tetap untuk semua peserta.\n\nAturan waktu: registrationStart < registrationEnd <= attemptEnd <= publicationAt, dan attemptStart < attemptEnd.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"EVENT_UTBK_2027_01\",\n  \"title\": \"Event UTBK Januari\",\n  \"formId\": \"{{formId}}\",\n  \"scoringPolicyId\": \"{{policyId}}\",\n  \"registrationStart\": \"2027-01-01T00:00:00Z\",\n  \"registrationEnd\": \"2027-01-05T00:00:00Z\",\n  \"attemptStart\": \"2027-01-05T01:00:00Z\",\n  \"attemptEnd\": \"2027-01-07T00:00:00Z\",\n  \"publicationAt\": \"2027-01-08T00:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('cohortId', String(pm.response.json().cohortId));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Buat tantangan mingguan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/leaderboards/weekly-challenges",
+            "description": "Membuat tantangan DRAFT dari form set BALANCED_VARIANTS. Setiap peserta mendapat satu varian tetap.\n\nAturan waktu: registrationStart < registrationEnd <= attemptEnd <= publicationAt, dan attemptStart < attemptEnd.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"WEEKLY_2027_W01\",\n  \"title\": \"Tantangan minggu ke-1\",\n  \"formSetId\": \"{{formSetId}}\",\n  \"registrationStart\": \"2027-01-01T00:00:00Z\",\n  \"registrationEnd\": \"2027-01-05T00:00:00Z\",\n  \"attemptStart\": \"2027-01-05T01:00:00Z\",\n  \"attemptEnd\": \"2027-01-07T00:00:00Z\",\n  \"publicationAt\": \"2027-01-08T00:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "if (pm.response.code < 300) pm.collectionVariables.set('cohortId', String(pm.response.json().cohortId));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Buka event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/leaderboards/{{cohortId}}/open",
+            "description": "Mengubah event DRAFT menjadi OPEN selama pendaftaran belum berakhir."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Tutup event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/leaderboards/{{cohortId}}/close",
+            "description": "Menutup event setelah attemptEnd lewat."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Hitung peringkat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/leaderboards/{{cohortId}}/recalculate",
+            "description": "Menghitung ulang peringkat event CLOSED atau REVIEWING dan menyiapkan pemeriksaan integritas.\n\nUrutan: skor, jumlah benar, durasi tersingkat, lalu waktu selesai paling awal.\n\nSesi yang ditutup karena pelanggaran masuk pemeriksaan PENDING dan tidak ikut peringkat."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Loloskan peserta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/leaderboards/{{cohortId}}/participants/{{managedUserId}}/approve",
+            "description": "Menyetujui hasil pemeriksaan integritas peserta.\n\nJalankan recalculate setelah keputusan agar peringkat ikut berubah.\n\nSesi dengan terminalReason INTEGRITY_VIOLATION tetap tidak masuk peringkat.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Diskualifikasi peserta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/leaderboards/{{cohortId}}/participants/{{managedUserId}}/disqualify",
+            "description": "Mendiskualifikasi peserta dengan alasan.\n\nJalankan recalculate setelah keputusan agar peringkat ikut berubah.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Umumkan peringkat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/leaderboards/{{cohortId}}/publish",
+            "description": "Mengumumkan peringkat REVIEWING setelah publicationAt lewat."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "POST Simpan pembanding peringkat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/engagement/leaderboards/{{cohortId}}/snapshots",
+            "description": "Menyimpan peringkat hari ini (WIB) sebagai pembanding naik atau turunnya peringkat.\n\nSatu snapshot per kelompok per hari. Pengulangan mengembalikan snapshot yang sama."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "description": "Ambil CSRF setelah login. Kirim kejadian pengunjung hanya ke lingkungan uji. Laporan memakai akun admin. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "POST Catat kunjungan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/visitor-events",
+            "description": "Mencatat satu kejadian pengunjung untuk analitik. Bisa dipanggil sebelum login.\n\nclientEventId yang sama tidak dicatat dua kali. visitorId disimpan sebagai hash.\n\noccurredAt boleh dari 7 hari lalu sampai 5 menit ke depan. Jika null, waktu server yang dipakai.\n\norderId harus milik akun yang sedang login.\n\nBatasnya 120 permintaan per menit per IP dan body 16 KB.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientEventId\": \"{{$guid}}\",\n  \"visitorId\": \"visitor-contoh\",\n  \"source\": \"instagram\",\n  \"type\": \"ACCESS\",\n  \"path\": \"/paket\",\n  \"orderId\": null,\n  \"occurredAt\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Ringkasan bisnis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/analytics/overview?from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z",
+            "description": "Pendaftaran, order, dan pendapatan per hari atau minggu, dari from sampai sebelum to.\n\nRentang maksimal 400 hari. granularity: DAY atau WEEK. Periode tanpa data tidak dikirim.\n\nOrder lunas dan pendapatan dihitung dari updated_at order berstatus PAID."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Ringkasan pengunjung",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/visitor-analytics/summary?from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z",
+            "description": "Jumlah kunjungan dan konversi, total serta per sumber."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Daftar kejadian pengunjung",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/visitor-analytics/events?from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z&offset=0&limit=20",
+            "description": "Kejadian terbaru dengan filter sumber, jenis, dan pencarian.\n\nvisitorId pada respons adalah 16 karakter awal hash, bukan ID asli dari browser."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Analisis pengguna",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/user-analysis?offset=0&limit=20",
+            "description": "Daftar pengguna dengan ringkasan langganan, belajar, aktivitas terakhir, dan order.\n\nfrom dan to opsional, memfilter tanggal pembuatan akun. Respons berisi data pribadi, jadi jangan disalin ke log.\n\norders.totalMinor menjumlahkan semua order, termasuk yang belum lunas."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Practice by category",
+      "description": "Ambil CSRF setelah login. Endpoint /admin memakai akun admin. Pilih examTypeId sebelum mengubah batas. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "GET Kategori latihan campuran",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/practice/categories",
+            "description": "Kategori ujian aktif beserta batas soal per sesi, stok, daftar subtes, dan nilai latihan terakhir milik akun.\n\nHanya menghitung sumber yang diterbitkan admin dan subtes yang ikut latihan menurut pemetaan admin.\n\nmaxQuestionCount adalah angka terkecil antara batas admin per jenis ujian dan stok. Nilai 0 berarti belum bisa dimulai.\n\nUntuk SEKOLAH, siswa memilih satu mapel. Pakai maxQuestionCount pada subtes, dan kelompokkan dengan examTypeId karena nama mapel berulang antarjenjang.\n\nSelain SEKOLAH, jika satu kategori punya beberapa jenis ujian, yang dipakai adalah jenis dengan stok terbanyak."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "GET Batas soal latihan per jenis ujian",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/practice-limits",
+            "description": "Daftar jenis ujian aktif dan batas soal per sesi latihan campuran. Tanpa pengaturan, batasnya 50."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "PUT Ubah batas soal latihan",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/practice-limits/{{examTypeId}}",
+            "description": "Mengatur batas 10 sampai 50 soal untuk satu jenis ujian. Aksi dicatat di audit.\n\nBerlaku untuk latihan campuran yang baru dimulai. Latihan per topik dan per sumber soal tidak berubah.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maxQuestionCount\": 40,\n  \"reason\": \"{{operationReason}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Student - trial result",
+      "description": "Ambil CSRF setelah login. completedAt harus dalam 7 hari terakhir. Hasil pertama yang disimpan. Jangan memakai Run Folder untuk mutasi yang belum ditinjau.",
+      "item": [
+        {
+          "name": "GET Baca skor coba 5 soal",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/users/current/trial-result",
+            "description": "Mengembalikan skor yang tersimpan untuk akun ini.\n\nAkun tanpa skor mendapat 204 tanpa body."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "PUT Simpan skor coba 5 soal",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-CSRF-TOKEN",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/users/current/trial-result",
+            "description": "Menyimpan skor yang dikerjakan sebelum mendaftar. Satu hasil per akun.\n\nHasil pertama yang dipakai. Jika sudah ada, respons berisi hasil yang tersimpan, bukan yang baru dikirim.\n\ncompletedAt harus dalam 7 hari terakhir. items tepat 5.\n\nSkor dihitung di browser, jadi tidak dipakai untuk poin, peringkat, riwayat, asesmen, atau kuota.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"CPNS\",\n  \"completedAt\": \"{{$isoTimestamp}}\",\n  \"items\": [\n    {\n      \"topic\": \"TWK\",\n      \"correct\": true\n    },\n    {\n      \"topic\": \"TIU\",\n      \"correct\": false\n    },\n    {\n      \"topic\": \"TIU\",\n      \"correct\": true\n    },\n    {\n      \"topic\": \"TKP\",\n      \"correct\": false\n    },\n    {\n      \"topic\": \"TKP\",\n      \"correct\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "response": []
         }
       ]
     }

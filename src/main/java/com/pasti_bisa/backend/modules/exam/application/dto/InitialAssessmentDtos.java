@@ -20,8 +20,20 @@ public final class InitialAssessmentDtos {
     public record AssessmentVersion(UUID id,UUID trackId,UUID examTypeId,String examTypeCode,int version,String title,int durationSeconds,
             UUID scoringPolicyId,String status,long revision,Instant publishedAt,List<AssessmentQuestion> questions) {}
     public record AssessmentResult(BigDecimal score,List<String> strengths,List<String> improvements) {}
-    public record AssessmentStatus(UUID trackId,UUID examTypeId,String status,UUID attemptId,Instant completedAt,AssessmentResult result) {
-        public AssessmentStatus(String status,UUID attemptId,Instant completedAt,AssessmentResult result){this(null,null,status,attemptId,completedAt,result);}
+    public record AssessmentSection(UUID subtestId, String name, int questionCount) {}
+    /** reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, INVALID_SCORING_POLICY, atau null saat siap. */
+    public record AssessmentAvailability(boolean ready, int questionCount, Integer durationSeconds, UUID versionId,
+            String reasonCode, List<AssessmentSection> sections) {
+        public static AssessmentAvailability unavailable(String reasonCode) {
+            return new AssessmentAvailability(false, 0, null, null, reasonCode, List.of());
+        }
+    }
+    public record AssessmentStatus(UUID trackId,UUID examTypeId,String status,UUID attemptId,Instant completedAt,AssessmentResult result,
+            AssessmentAvailability availability) {
+        public AssessmentStatus(UUID trackId,UUID examTypeId,String status,UUID attemptId,Instant completedAt,AssessmentResult result){this(trackId,examTypeId,status,attemptId,completedAt,result,null);}
+        public AssessmentStatus withAvailability(AssessmentAvailability value) {
+            return new AssessmentStatus(trackId, examTypeId, status, attemptId, completedAt, result, value);
+        }
     }
     public record AssessmentQuestionQuery(@Size(max=120) String search,UUID examTypeId,UUID subtestId,
             @Min(0) Integer offset,@Min(1) @Max(100) Integer limit) {

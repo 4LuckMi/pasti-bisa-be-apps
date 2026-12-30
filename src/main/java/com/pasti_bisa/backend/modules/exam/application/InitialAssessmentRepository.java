@@ -17,6 +17,7 @@ public interface InitialAssessmentRepository {
     default AssessmentStatus status(String email){return status(email,null);}
     boolean completed(UUID userId,UUID trackId);
     List<FixedItem> items(UUID assessmentVersionId);
+    List<AssessmentSection> sections(UUID assessmentVersionId);
     void attachAttempt(UUID attemptId,UUID assessmentVersionId);
     boolean attemptUsesTrack(UUID attemptId,UUID trackId);
     PageResponse<AssessmentQuestionCandidate> candidates(AssessmentQuestionQuery query);

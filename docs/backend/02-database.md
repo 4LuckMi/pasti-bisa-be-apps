@@ -2,7 +2,7 @@
 
 [Indeks dokumentasi](README.md) · [Kamus kolom lengkap](database-dictionary.md)
 
-Skema aplikasi berkembang melalui migrasi V1–V50, di luar `flyway_schema_history`, serta memakai view/function read-only untuk pool soal dan readiness.
+Skema aplikasi berkembang melalui migrasi V1–V55, di luar `flyway_schema_history`, serta memakai view/function read-only untuk pool soal dan readiness.
 ERD di bawah memakai nama camelCase untuk keterbacaan; nama tabel SQL padanannya adalah snake_case.
 Diagram menunjukkan relasi utama, sedangkan seluruh foreign key/composite constraint ada pada kamus tabel.
 
@@ -341,7 +341,7 @@ dapat menonaktifkan guard, sehingga operasi langsung ke database harus dibatasi 
 - Skor dan bobot NUMERIC/BigDecimal; jangan menghitung ulang score resmi di browser.
 - JSONB dipakai untuk konten fleksibel, filter, payload dan detail; identitas/relasi utama tetap kolom/FK.
 - Array list kosong sah. Nilai NULL punya makna berbeda dengan 0 atau string kosong.
-- Migrasi V1–V50 immutable. Tambahkan V51+ untuk perubahan schema berikutnya; jangan memakai ddl-auto=update.
+- Migrasi V1–V55 immutable. Tambahkan V56+ untuk perubahan schema berikutnya; jangan memakai ddl-auto=update.
 
 ## Tambahan V7 untuk operasi internal
 

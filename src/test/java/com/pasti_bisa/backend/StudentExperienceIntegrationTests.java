@@ -148,8 +148,16 @@ class StudentExperienceIntegrationTests {
         assertThat(profile.get("targetKind").asString()).isEqualTo("CIVIL_SERVICE");
         profile=b.send("PATCH","/users/current/profile","{\"displayName\":\"Nama Baru\"}",200);
         assertThat(profile.get("targetInstitution").asString()).isEqualTo("Kementerian Contoh");
-        var bad=b.send("PATCH","/users/current/profile","{\"targetCategory\":\"UTBK\",\"targetInstitution\":\"Kampus\"}",400);
-        assertThat(bad.get("fieldErrors").has("schoolName")).isTrue();
+        var campus=b.send("PATCH","/users/current/profile","{\"targetCategory\":\"UTBK\",\"targetInstitution\":\"Kampus\"}",200);
+        assertThat(campus.get("schoolName").isNull()).isTrue();
+        assertThat(campus.get("targetInstitution").asString()).isEqualTo("Kampus");
+        // Kategori boleh disimpan dulu, instansinya menyusul.
+        for(String category:List.of("UTBK","CPNS","KEDINASAN","SEKOLAH")){
+            var fresh=new Browser().register();
+            var target=fresh.send("PATCH","/users/current/profile","{\"targetCategory\":\""+category+"\"}",200);
+            assertThat(target.get("targetInstitution").isNull()).isTrue();
+            assertThat(fresh.send("GET","/users/current/profile",null,200).get("targetKind").isNull()).isFalse();
+        }
         b.send("PATCH","/users/current/profile","{\"displayName\":null}",400);
         assertThat(b.send("PATCH","/users/current/profile","{\"targetCategory\":null}",200).get("targetKind").isNull()).isTrue();
         assertThat(b.send("GET","/users/current/privacy",null,200).get("leaderboardOptIn").asBoolean()).isFalse();
@@ -157,6 +165,57 @@ class StudentExperienceIntegrationTests {
         assertThat(privacy.get("leaderboardOptIn").asBoolean()).isTrue();assertThat(privacy.get("updatedAt").isNull()).isFalse();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_event WHERE actor_id=? AND action='STUDENT_PRIVACY_UPDATED'",Long.class,b.id)).isEqualTo(1);
         b.send("PATCH","/users/current/privacy","{}",400);
+    }
+    @Test void catalogFiltersByAttemptStatusAndCountsEveryCategory()throws Exception{
+        var b=new Browser().register();completed(b,"UTBK",Instant.now(),null,80);
+        var all=b.send("GET","/catalog/tryouts?sort=POPULAR&limit=100",null,200);
+        var done=b.send("GET","/catalog/tryouts?status=COMPLETED",null,200);
+        var open=b.send("GET","/catalog/tryouts?status=NOT_STARTED&limit=100",null,200);
+        assertThat(done.get("total").asInt()).isEqualTo(1);
+        assertThat(done.get("items").get(0).get("attemptCount").asInt()).isEqualTo(1);
+        assertThat(open.get("total").asInt()).isEqualTo(all.get("total").asInt()-1);
+        for(var card:open.get("items"))assertThat(card.get("attemptCount").asInt()).isZero();
+        var filtered=b.send("GET","/catalog/tryouts?category=CPNS&status=COMPLETED",null,200);
+        assertThat(filtered.get("total").asInt()).isZero();
+        assertThat(filtered.get("counts")).isEqualTo(all.get("counts"));
+        long sum=0;for(var count:all.get("counts"))sum+=count.asLong();
+        assertThat(sum).isEqualTo(all.get("total").asLong());
+        assertThat(b.send("GET","/catalog/tryouts?search=no-such-"+UUID.randomUUID(),null,200).get("counts").isEmpty()).isTrue();
+        b.send("GET","/catalog/tryouts?status=OTHER",null,400);
+        b.send("GET","/catalog/practice-topics?sort=POPULAR",null,400);
+        b.send("GET","/catalog/practice-topics?status=COMPLETED",null,400);
+    }
+    @Test void onlyThePlanListIsReadableWithoutLogin()throws Exception{
+        UUID plan=paid(new Browser().register(),false);
+        var visitor=new Browser();
+        assertThat(visitor.send("GET","/plans?limit=100",null,200).get("total").asInt()).isPositive();
+        visitor.send("GET","/plans/"+plan,null,401);
+        visitor.send("GET","/catalog/tryouts",null,401);
+        visitor.send("GET","/users/current/voucher-offers",null,401);
+        visitor.send("GET","/practice/categories",null,401);
+    }
+    @Test void firstTrialResultIsKeptPerAccount()throws Exception{
+        String path="/users/current/trial-result";
+        var b=new Browser().register();var other=new Browser().register();
+        assertThat(b.send("GET",path,null,204)).isNull();
+        var now=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        b.send("PUT",path,trial("CPNS",now.minus(Duration.ofDays(8)),5),400);
+        b.send("PUT",path,trial("CPNS",now.plus(Duration.ofHours(1)),5),400);
+        b.send("PUT",path,trial("CPNS",now,4),400);
+        b.send("PUT",path,trial("OTHER",now,5),400);
+        var saved=b.send("PUT",path,trial("CPNS",now.minusSeconds(60),5),200);
+        assertThat(saved.get("items")).hasSize(5);
+        assertThat(saved.get("items").get(1).get("correct").asBoolean()).isFalse();
+        assertThat(b.send("PUT",path,trial("UTBK",now,5),200)).isEqualTo(saved);
+        assertThat(b.send("GET",path,null,200)).isEqualTo(saved);
+        assertThat(other.send("GET",path,null,204)).isNull();
+        assertThat(b.send("GET","/users/current/learning-history",null,200).get("total").asInt()).isZero();
+        new Browser().send("GET",path,null,401);
+    }
+    private String trial(String category,Instant completedAt,int count){
+        var items=new ArrayList<Map<String,Object>>();
+        for(int n=0;n<count;n++)items.add(Map.of("topic","TIU","correct",n%2==0));
+        return json.writeValueAsString(Map.of("category",category,"completedAt",completedAt.toString(),"items",items));
     }
     @Test void catalogPlansAndMembershipUsePersistedValues()throws Exception{
         var b=new Browser().register();

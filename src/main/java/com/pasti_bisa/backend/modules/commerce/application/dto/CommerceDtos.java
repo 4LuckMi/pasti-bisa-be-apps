@@ -14,7 +14,7 @@ import com.pasti_bisa.backend.modules.commerce.domain.PaymentPresentationType;
 public final class CommerceDtos {
     private CommerceDtos() {}
     public record CheckoutRequest(@NotNull UUID planId,PaymentMethod paymentMethod,@Size(max=40) String voucherCode) {}
-    public record CheckoutSession(UUID id,String status,UUID planId,String planCode,PaymentMethod paymentMethod,
+    public record CheckoutSession(UUID id,String status,UUID planId,String planCode,String planName,int planMonths,PaymentMethod paymentMethod,
             PaymentFlow paymentFlow,long amountMinor,String currency,String provider,String providerReference,
             String snapToken,String redirectUrl,Instant expiresAt,PaymentPresentation presentation,Instant createdAt,VoucherDiscount voucher) {}
     public record VoucherDiscount(String code,long originalAmountMinor,long discountMinor) {}

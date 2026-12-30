@@ -197,8 +197,12 @@ public class JdbcExamRepository implements ExamRepository {
                     rs.getString("exam_type"),rs.getObject("topic_id",UUID.class),rs.getString("topic_name"),List.of()));
         var sections=jdbc.query("""
                 SELECT section.position,section.subtest_id,s.name,section.item_count FROM blueprint_section section
-                JOIN subtest s ON s.id=section.subtest_id WHERE section.blueprint_version_id=:id ORDER BY section.position
-                """,p("id",versionId),(rs,row)->new SessionSection(rs.getInt("position"),rs.getObject("subtest_id",UUID.class),rs.getString("name"),rs.getInt("item_count")));
+                JOIN subtest s ON s.id=section.subtest_id
+                JOIN blueprint_version v ON v.id=section.blueprint_version_id
+                JOIN blueprint b ON b.id=v.blueprint_id
+                WHERE section.blueprint_version_id=:id
+                ORDER BY CASE WHEN b.mode='ASSESSMENT' THEN subtest_template_position(s.id) END,section.position
+                """,p("id",versionId),(rs,row)->new SessionSection(row+1,rs.getObject("subtest_id",UUID.class),rs.getString("name"),rs.getInt("item_count")));
         return new CourseContext(context.title(),context.category(),context.examType(),context.topicId(),context.topicName(),sections);
     }
     @Override public AnswerResponse saveAnswer(UUID attemptId,int position,AnswerRequest answer,Instant now) {

@@ -371,6 +371,35 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 }
 ```
 
+<a id="assessmentavailability"></a>
+## AssessmentAvailability
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| ready | boolean | Tidak ditandai | — | Seluruh section mempunyai stok global minimal kebutuhan. |
+| questionCount | integer (int32) | Tidak ditandai | — | Jumlah soal diminta pada practice atau kebutuhan section. |
+| durationSeconds | integer (int32) \| null | Tidak ditandai | — | Durasi konfigurasi dalam detik. |
+| versionId | string (uuid) \| null | Tidak ditandai | — | UUID versi soal terbaru yang dikembalikan. |
+| reasonCode | string \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| sections | array<AssessmentSection> | Tidak ditandai | — | Rincian subtes atau section pada konteks DTO. |
+
+```json
+{
+  "ready": true,
+  "questionCount": 12,
+  "durationSeconds": 900,
+  "versionId": "00000000-0000-4000-8000-000000000151",
+  "reasonCode": null,
+  "sections": [
+    {
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "name": "Penalaran Umum",
+      "questionCount": 12
+    }
+  ]
+}
+```
+
 <a id="assessmentpublishrequest"></a>
 ## AssessmentPublishRequest
 
@@ -459,6 +488,23 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 }
 ```
 
+<a id="assessmentsection"></a>
+## AssessmentSection
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| subtestId | string (uuid) | Tidak ditandai | — | UUID subtes dalam lingkup exam type. |
+| name | string | Tidak ditandai | — | Nama section/subtes. |
+| questionCount | integer (int32) | Tidak ditandai | — | Jumlah soal diminta pada practice atau kebutuhan section. |
+
+```json
+{
+  "subtestId": "00000000-0000-4000-8000-000000000004",
+  "name": "Penalaran Umum",
+  "questionCount": 12
+}
+```
+
 <a id="assessmentstatus"></a>
 ## AssessmentStatus
 
@@ -470,6 +516,7 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 | attemptId | string (uuid) \| null | Tidak ditandai | — | UUID sesi milik akun aktif. |
 | completedAt | string (date-time) \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | result | AssessmentResult \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| availability | AssessmentAvailability \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 
 ```json
 {
@@ -485,6 +532,20 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
     ],
     "improvements": [
       "Penalaran Matematika"
+    ]
+  },
+  "availability": {
+    "ready": true,
+    "questionCount": 12,
+    "durationSeconds": 900,
+    "versionId": "00000000-0000-4000-8000-000000000151",
+    "reasonCode": null,
+    "sections": [
+      {
+        "subtestId": "00000000-0000-4000-8000-000000000004",
+        "name": "Penalaran Umum",
+        "questionCount": 12
+      }
     ]
   }
 }
@@ -669,6 +730,7 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 | answerType | string | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | selectedOptionIds | array<string> | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | response | JsonNode | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| passage | PassageResponse \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 
 ```json
 {
@@ -708,7 +770,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
   "images": [],
   "answerType": "SINGLE_CHOICE",
   "selectedOptionIds": [],
-  "response": null
+  "response": null,
+  "passage": null
 }
 ```
 
@@ -1300,7 +1363,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
         "shuffleAllowed": false,
         "images": [],
         "answerType": "SINGLE_CHOICE",
-        "answerPayload": null
+        "answerPayload": null,
+        "passage": null
       }
     }
   ]
@@ -1342,7 +1406,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   }
 }
 ```
@@ -1390,7 +1455,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
         "shuffleAllowed": false,
         "images": [],
         "answerType": "SINGLE_CHOICE",
-        "answerPayload": null
+        "answerPayload": null,
+        "passage": null
       },
       "draftContent": null,
       "validationErrors": [],
@@ -1450,7 +1516,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   },
   "draftContent": null,
   "validationErrors": [],
@@ -1535,6 +1602,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 | status | string | Tidak ditandai | — | Status resource; baca state machine sesuai attempt/batch/job. |
 | planId | string (uuid) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | planCode | string | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| planName | string | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| planMonths | integer (int32) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | paymentMethod | string \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | paymentFlow | string | Tidak ditandai | enum=SNAP_REDIRECT/CORE_API | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | amountMinor | integer (int64) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
@@ -1554,6 +1623,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
   "status": "PENDING",
   "planId": "00000000-0000-4000-8000-000000000060",
   "planCode": "PREMIUM_MONTH_R1",
+  "planName": "Premium 1 bulan",
+  "planMonths": 1,
   "paymentMethod": "QRIS",
   "paymentFlow": "CORE_API",
   "amountMinor": 29000,
@@ -1869,7 +1940,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   },
   "usageScope": "TRYOUT"
 }
@@ -1905,6 +1977,10 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 | totalQuota | integer (int32) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | perAccountLimit | integer (int32) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | active | boolean | Ya | — | Hak/grant masih berlaku saat server membaca. |
+| showToStudents | boolean \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| showBanner | boolean \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| showPopup | boolean \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| repeatAfterDays | integer \| null (int32) \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | reason | string | Ya | minLength=0; maxLength=500 | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 
 ```json
@@ -1917,6 +1993,10 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
   "totalQuota": 100,
   "perAccountLimit": 1,
   "active": true,
+  "showToStudents": true,
+  "showBanner": true,
+  "showPopup": true,
+  "repeatAfterDays": 3,
   "reason": "Promo akhir tahun yang sudah disetujui"
 }
 ```
@@ -2118,7 +2198,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   },
   "reason": "Pemeriksaan operasional berdasarkan tiket dukungan contoh"
 }
@@ -2165,7 +2246,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
       "shuffleAllowed": false,
       "images": [],
       "answerType": "SINGLE_CHOICE",
-      "answerPayload": null
+      "answerPayload": null,
+      "passage": null
     }
   },
   "revision": 0
@@ -2281,7 +2363,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   },
   "draftContent": null,
   "validationErrors": [],
@@ -2879,6 +2962,23 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 }
 ```
 
+<a id="latestscore"></a>
+## LatestScore
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| attemptId | string (uuid) | Tidak ditandai | — | UUID sesi milik akun aktif. |
+| score | number | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| completedAt | string (date-time) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+
+```json
+{
+  "attemptId": "00000000-0000-4000-8000-000000000006",
+  "score": 80,
+  "completedAt": "2026-12-30T08:15:00Z"
+}
+```
+
 <a id="leaderboardresponse"></a>
 ## LeaderboardResponse
 
@@ -3085,6 +3185,27 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
   "answered": false,
   "flagged": false,
   "revision": 0
+}
+```
+
+<a id="offerplan"></a>
+## OfferPlan
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| id | string (uuid) | Tidak ditandai | — | Identitas resource/record pada konteks DTO. |
+| name | string | Tidak ditandai | — | Nama section/subtes. |
+| months | integer (int32) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| amountMinor | integer (int64) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| currency | string | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+
+```json
+{
+  "id": "00000000-0000-4000-8000-000000000060",
+  "name": "Premium 1 bulan",
+  "months": 1,
+  "amountMinor": 39000,
+  "currency": "IDR"
 }
 ```
 
@@ -3984,44 +4105,6 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 }
 ```
 
-<a id="pageresponsetryoutcard"></a>
-## PageResponseTryoutCard
-
-| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
-|---|---|---|---|---|
-| items | array<TryoutCard> | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
-| total | integer (int64) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
-| offset | integer (int32) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
-| limit | integer (int32) | Tidak ditandai | — | Batas halaman atau kuota sesuai konteks DTO; baca catatan endpoint. |
-
-```json
-{
-  "items": [
-    {
-      "id": "00000000-0000-4000-8000-000000000002",
-      "code": "DEMO_TRYOUT",
-      "title": "Tryout UTBK Contoh",
-      "category": "UTBK",
-      "examTypeId": "00000000-0000-4000-8000-000000000025",
-      "examType": "TPS",
-      "blueprintVersionId": "00000000-0000-4000-8000-000000000003",
-      "durationSeconds": 5400,
-      "questionCount": 3,
-      "ready": true,
-      "attemptCount": 2,
-      "latestScore": 80,
-      "latestCompletedAt": "2026-11-21T07:00:00Z",
-      "packageNumber": 1,
-      "editionYear": 2027,
-      "description": "Paket latihan UTBK edisi 2027"
-    }
-  ],
-  "total": 1,
-  "offset": 0,
-  "limit": 20
-}
-```
-
 <a id="pageresponseuploadhistoryitem"></a>
 ## PageResponseUploadHistoryItem
 
@@ -4218,7 +4301,11 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
       "archivedAt": null,
       "reserved": 1,
       "used": 4,
-      "available": 95
+      "available": 95,
+      "showToStudents": true,
+      "showBanner": true,
+      "showPopup": true,
+      "repeatAfterDays": 3
     }
   ],
   "total": 1,
@@ -4276,6 +4363,21 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
   "total": 1,
   "offset": 0,
   "limit": 20
+}
+```
+
+<a id="passageresponse"></a>
+## PassageResponse
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| title | string \| null | Tidak ditandai | — | Judul paket/blueprint. |
+| text | string | Tidak ditandai | — | Teks opsi authoring. |
+
+```json
+{
+  "title": null,
+  "text": "Contoh bacaan yang tampil di samping pertanyaan."
 }
 ```
 
@@ -4714,6 +4816,131 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 }
 ```
 
+<a id="practicecategoriesresponse"></a>
+## PracticeCategoriesResponse
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| items | array<PracticeCategory> | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+
+```json
+{
+  "items": [
+    {
+      "category": "UTBK",
+      "maxQuestionCount": 40,
+      "secondsPerQuestion": 120,
+      "questionCount": 120,
+      "subtests": [
+        {
+          "subtestId": "00000000-0000-4000-8000-000000000004",
+          "name": "Penalaran Umum",
+          "examTypeId": "00000000-0000-4000-8000-000000000025",
+          "examType": "SNBT",
+          "questionCount": 120,
+          "maxQuestionCount": 50
+        }
+      ],
+      "latestScore": {
+        "attemptId": "00000000-0000-4000-8000-000000000006",
+        "score": 80,
+        "completedAt": "2026-12-30T08:15:00Z"
+      }
+    }
+  ]
+}
+```
+
+<a id="practicecategory"></a>
+## PracticeCategory
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| category | string | Tidak ditandai | — | Kode kategori; filter opsional pada read API. |
+| maxQuestionCount | integer (int32) | Tidak ditandai | — | Batas jumlah latihan min(stok,50); 0 bila belum ada stok. |
+| secondsPerQuestion | integer (int32) | Tidak ditandai | — | Durasi teknis per soal dalam detik; saat ini 120. |
+| questionCount | integer (int32) | Tidak ditandai | — | Jumlah soal diminta pada practice atau kebutuhan section. |
+| subtests | array<PracticeSubtest> | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| latestScore | LatestScore \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+
+```json
+{
+  "category": "UTBK",
+  "maxQuestionCount": 40,
+  "secondsPerQuestion": 120,
+  "questionCount": 120,
+  "subtests": [
+    {
+      "subtestId": "00000000-0000-4000-8000-000000000004",
+      "name": "Penalaran Umum",
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "examType": "SNBT",
+      "questionCount": 120,
+      "maxQuestionCount": 50
+    }
+  ],
+  "latestScore": {
+    "attemptId": "00000000-0000-4000-8000-000000000006",
+    "score": 80,
+    "completedAt": "2026-12-30T08:15:00Z"
+  }
+}
+```
+
+<a id="practicelimit"></a>
+## PracticeLimit
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| examTypeId | string (uuid) | Tidak ditandai | — | UUID jenis ujian. |
+| category | string | Tidak ditandai | — | Kode kategori; filter opsional pada read API. |
+| examType | string | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| maxQuestionCount | integer (int32) | Tidak ditandai | — | Batas jumlah latihan min(stok,50); 0 bila belum ada stok. |
+
+```json
+{
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "category": "UTBK",
+  "examType": "SNBT",
+  "maxQuestionCount": 40
+}
+```
+
+<a id="practicelimitrequest"></a>
+## PracticeLimitRequest
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| maxQuestionCount | integer (int32) | Ya | minimum=10; maximum=50 | Batas jumlah latihan min(stok,50); 0 bila belum ada stok. |
+| reason | string | Ya | minLength=0; maxLength=500 | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+
+```json
+{
+  "maxQuestionCount": 40,
+  "reason": "Menyesuaikan panjang sesi latihan"
+}
+```
+
+<a id="practicelimitsresponse"></a>
+## PracticeLimitsResponse
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| items | array<PracticeLimit> | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+
+```json
+{
+  "items": [
+    {
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "category": "UTBK",
+      "examType": "SNBT",
+      "maxQuestionCount": 40
+    }
+  ]
+}
+```
+
 <a id="practicesection"></a>
 ## PracticeSection
 
@@ -4747,6 +4974,29 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 {
   "subtestId": "00000000-0000-4000-8000-000000000003",
   "questionCount": 15
+}
+```
+
+<a id="practicesubtest"></a>
+## PracticeSubtest
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| subtestId | string (uuid) | Tidak ditandai | — | UUID subtes dalam lingkup exam type. |
+| name | string | Tidak ditandai | — | Nama section/subtes. |
+| examTypeId | string (uuid) | Tidak ditandai | — | UUID jenis ujian. |
+| examType | string | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| questionCount | integer (int32) | Tidak ditandai | — | Jumlah soal diminta pada practice atau kebutuhan section. |
+| maxQuestionCount | integer (int32) | Tidak ditandai | — | Batas jumlah latihan min(stok,50); 0 bila belum ada stok. |
+
+```json
+{
+  "subtestId": "00000000-0000-4000-8000-000000000004",
+  "name": "Penalaran Umum",
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "examType": "SNBT",
+  "questionCount": 120,
+  "maxQuestionCount": 50
 }
 ```
 
@@ -5002,6 +5252,7 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 | images | array<QuestionImage> | Tidak ditandai | minItems=0; maxItems=20 | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | answerType | string | Tidak ditandai | pattern=SINGLE_CHOICE\|MULTIPLE_CHOICE\|MULTIPLE_CHOICE_EXACT\|TRUE_FALSE_MATRIX\|NUMERIC_SHORT_ANSWER | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | answerPayload | JsonNode | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| passage | string \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 
 ```json
 {
@@ -5024,7 +5275,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
   "shuffleAllowed": false,
   "images": [],
   "answerType": "SINGLE_CHOICE",
-  "answerPayload": null
+  "answerPayload": null,
+  "passage": null
 }
 ```
 
@@ -6605,7 +6857,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
     "shuffleAllowed": false,
     "images": [],
     "answerType": "SINGLE_CHOICE",
-    "answerPayload": null
+    "answerPayload": null,
+    "passage": null
   }
 }
 ```
@@ -6615,7 +6868,9 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 
 | Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
 |---|---|---|---|---|
-| topicId | string (uuid) | Ya | — | ID topik; harus sesuai subtes. |
+| topicId | string (uuid) \| null | Tidak ditandai | — | ID topik; harus sesuai subtes. |
+| category | string \| null | Tidak ditandai | — | Kode kategori; filter opsional pada read API. |
+| subtestId | string (uuid) \| null | Tidak ditandai | — | UUID subtes dalam lingkup exam type. |
 | questionCount | integer (int32) | Ya | minimum=1; maximum=50 | Jumlah soal diminta pada practice atau kebutuhan section. |
 
 ```json
@@ -7179,6 +7434,59 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 }
 ```
 
+<a id="trialitem"></a>
+## TrialItem
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| topic | string | Ya | minLength=0; maxLength=80 | Nama topik. |
+| correct | boolean | Ya | — | Flag benar; pada respons siswa null sebelum scoring/ketika tidak dijawab. |
+
+```json
+{
+  "topic": "TIU",
+  "correct": true
+}
+```
+
+<a id="trialresult"></a>
+## TrialResult
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| category | string | Ya | pattern=UTBK\|CPNS\|KEDINASAN\|SEKOLAH | Kode kategori; filter opsional pada read API. |
+| completedAt | string (date-time) | Ya | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| items | array<TrialItem> | Ya | minItems=5; maxItems=5 | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+
+```json
+{
+  "category": "CPNS",
+  "completedAt": "2026-12-30T08:15:00Z",
+  "items": [
+    {
+      "topic": "TWK",
+      "correct": true
+    },
+    {
+      "topic": "TIU",
+      "correct": false
+    },
+    {
+      "topic": "TIU",
+      "correct": true
+    },
+    {
+      "topic": "TKP",
+      "correct": false
+    },
+    {
+      "topic": "TKP",
+      "correct": true
+    }
+  ]
+}
+```
+
 <a id="tryoutcard"></a>
 ## TryoutCard
 
@@ -7260,6 +7568,49 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 }
 ```
 
+<a id="tryoutpage"></a>
+## TryoutPage
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| items | array<TryoutCard> | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| total | integer (int64) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| offset | integer (int32) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| limit | integer (int32) | Tidak ditandai | — | Batas halaman atau kuota sesuai konteks DTO; baca catatan endpoint. |
+| counts | object | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+
+```json
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "code": "DEMO_TRYOUT",
+      "title": "Tryout UTBK Contoh",
+      "category": "UTBK",
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "examType": "TPS",
+      "blueprintVersionId": "00000000-0000-4000-8000-000000000003",
+      "durationSeconds": 5400,
+      "questionCount": 3,
+      "ready": true,
+      "attemptCount": 2,
+      "latestScore": 80,
+      "latestCompletedAt": "2026-11-21T07:00:00Z",
+      "packageNumber": 1,
+      "editionYear": 2027,
+      "description": "Paket latihan UTBK edisi 2027"
+    }
+  ],
+  "total": 1,
+  "offset": 0,
+  "limit": 12,
+  "counts": {
+    "CPNS": 14,
+    "UTBK": 22
+  }
+}
+```
+
 <a id="tryoutresponse"></a>
 ## TryoutResponse
 
@@ -7330,12 +7681,17 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 | totalQuota | integer (int32) \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | perAccountLimit | integer (int32) \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | active | boolean \| null | Tidak ditandai | — | Hak/grant masih berlaku saat server membaca. |
+| showToStudents | boolean \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| showBanner | boolean \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| showPopup | boolean \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| repeatAfterDays | integer \| null (int32) \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | reason | string | Ya | minLength=0; maxLength=500 | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 
 ```json
 {
   "totalQuota": 150,
   "active": false,
+  "repeatAfterDays": null,
   "reason": "Promo akhir tahun yang sudah disetujui"
 }
 ```
@@ -7837,6 +8193,66 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 }
 ```
 
+<a id="voucheroffer"></a>
+## VoucherOffer
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| code | string | Tidak ditandai | — | Kode resource atau kode opsi sesuai konteks. |
+| discountMinor | integer (int64) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| endsAt | string (date-time) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| showBanner | boolean | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| showPopup | boolean | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| repeatAfterDays | integer (int32) \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| plan | OfferPlan | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+
+```json
+{
+  "code": "HEMAT10",
+  "discountMinor": 10000,
+  "endsAt": "2027-01-31T16:59:59Z",
+  "showBanner": true,
+  "showPopup": true,
+  "repeatAfterDays": 3,
+  "plan": {
+    "id": "00000000-0000-4000-8000-000000000060",
+    "name": "Premium 1 bulan",
+    "months": 1,
+    "amountMinor": 39000,
+    "currency": "IDR"
+  }
+}
+```
+
+<a id="voucheroffersresponse"></a>
+## VoucherOffersResponse
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| items | array<VoucherOffer> | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+
+```json
+{
+  "items": [
+    {
+      "code": "HEMAT10",
+      "discountMinor": 10000,
+      "endsAt": "2027-01-31T16:59:59Z",
+      "showBanner": true,
+      "showPopup": true,
+      "repeatAfterDays": 3,
+      "plan": {
+        "id": "00000000-0000-4000-8000-000000000060",
+        "name": "Premium 1 bulan",
+        "months": 1,
+        "amountMinor": 39000,
+        "currency": "IDR"
+      }
+    }
+  ]
+}
+```
+
 <a id="voucherresponse"></a>
 ## VoucherResponse
 
@@ -7855,6 +8271,10 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 | reserved | integer (int64) | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | used | integer (int64) | Tidak ditandai | — | Start tryout yang sudah memakai kuota tanggal ini. |
 | available | integer (int64) | Tidak ditandai | — | Jumlah stok global terbit, belum mengurangi exposure personal. |
+| showToStudents | boolean | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| showBanner | boolean | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| showPopup | boolean | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| repeatAfterDays | integer (int32) \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 
 ```json
 {
@@ -7870,7 +8290,11 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
   "archivedAt": null,
   "reserved": 1,
   "used": 4,
-  "available": 95
+  "available": 95,
+  "showToStudents": true,
+  "showBanner": true,
+  "showPopup": true,
+  "repeatAfterDays": 3
 }
 ```
 

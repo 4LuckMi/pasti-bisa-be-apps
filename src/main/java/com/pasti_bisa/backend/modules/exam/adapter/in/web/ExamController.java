@@ -8,6 +8,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import com.pasti_bisa.backend.modules.exam.application.ExamService;
 import com.pasti_bisa.backend.modules.exam.application.AttemptQuestionService;
+import com.pasti_bisa.backend.modules.exam.application.PracticeCategoryService;
 import com.pasti_bisa.backend.modules.exam.application.dto.ExamDtos.*;
 import com.pasti_bisa.backend.modules.exam.application.dto.AttemptQuestionDtos.QuestionQuery;
 import com.pasti_bisa.backend.modules.exam.application.dto.AttemptQuestionDtos.QuestionResponse;
@@ -19,12 +20,17 @@ import com.pasti_bisa.backend.shared.web.BusinessException;
 public class ExamController {
     private final ExamService exams;
     private final AttemptQuestionService questions;
-    public ExamController(ExamService exams,AttemptQuestionService questions) { this.exams=exams;this.questions=questions; }
+    private final PracticeCategoryService practice;
+    public ExamController(ExamService exams,AttemptQuestionService questions,PracticeCategoryService practice) { this.exams=exams;this.questions=questions;this.practice=practice; }
     @GetMapping("/tryouts/{id}") public TryoutDetail detail(@PathVariable UUID id) { return exams.detail(id); }
     @PostMapping("/attempts") public SessionResponse start(Authentication auth,@RequestHeader("Idempotency-Key") String key,
             @Valid @RequestBody StartTryoutRequest request) { return exams.startTryout(auth.getName(),key,request); }
     @PostMapping("/practice/attempts") public SessionResponse practice(Authentication auth,@RequestHeader("Idempotency-Key") String key,
-            @Valid @RequestBody StartPracticeRequest request) { return exams.startPractice(auth.getName(),key,request); }
+            @Valid @RequestBody StartPracticeRequest request) {
+        return request.category() == null
+                ? exams.startPractice(auth.getName(), key, request)
+                : practice.start(auth.getName(), key, request);
+    }
     @GetMapping("/users/current/attempts/active") public SessionResponse active(Authentication auth) { return exams.active(auth.getName()); }
     @GetMapping("/users/current/attempts/{id}") public SessionResponse get(Authentication auth,@PathVariable UUID id) { return exams.get(auth.getName(),id); }
     @PutMapping("/users/current/attempts/{id}/answers/{position}") public AnswerResponse answer(Authentication auth,@PathVariable UUID id,

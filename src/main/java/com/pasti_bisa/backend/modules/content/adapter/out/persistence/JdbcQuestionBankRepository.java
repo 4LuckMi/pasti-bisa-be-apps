@@ -52,7 +52,7 @@ public class JdbcQuestionBankRepository implements QuestionBankRepository {
         var current=draft(id);
         if(!current.question().status().equals("DRAFT")) throw new BusinessException(409,"VERSION_NOT_DRAFT","Create a new version before editing published content");
         if(!current.question().versionId().equals(body.expectedVersionId()) || current.revision()!=body.expectedRevision()) throw new BusinessException(409,"REVISION_CONFLICT","Draft changed; reload before saving");
-        var params=p("id",body.expectedVersionId()).addValue("stem",json.writeValueAsString(json.createObjectNode().put("text",body.content().stemText())))
+        var params=p("id",body.expectedVersionId()).addValue("stem",json.writeValueAsString(JdbcContentRepository.stem(json,body.content().keepPassage(current.question().content()))))
             .addValue("explanation",body.content().explanation()).addValue("shuffle",body.content().shuffleAllowed())
             .addValue("answerKey",json.writeValueAsString(answerKey(body.content())));
         jdbc.update("UPDATE question_version SET stem=:stem::jsonb,explanation=:explanation,shuffle_allowed=:shuffle,answer_type=:answerType,answer_key=:answerKey::jsonb,editor_revision=editor_revision+1 WHERE id=:id",params.addValue("answerType",body.content().answerType()));

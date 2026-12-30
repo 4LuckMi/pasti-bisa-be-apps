@@ -123,7 +123,7 @@
     ],
     "notes": [
       "displayName jika dikirim harus non-null dan minimal dua karakter setelah trim. targetCategory: UTBK→CAMPUS, CPNS→CIVIL_SERVICE, KEDINASAN→ACADEMY, SEKOLAH→SCHOOL.",
-      "Target terpilih memerlukan institusi. Sekolah/kelas wajib untuk target UTBK/SEKOLAH; opsional untuk CPNS/KEDINASAN. Ganti kategori harus menyertakan institusi baru. targetCategory:null menghapus target; targetScore dapat dihapus terpisah dengan null.",
+      "Institusi, sekolah, dan kelas opsional untuk semua kategori, jadi target bisa disimpan dulu lalu dilengkapi. targetCategory:null menghapus target; targetScore dapat dihapus terpisah dengan null.",
       "leaderboardOptIn hanya lewat endpoint privacy; email, roles dan userType tidak bisa diedit lewat profil."
     ],
     "index": 8,
@@ -306,7 +306,7 @@
     "group": "Lifecycle tryout dan practice",
     "auth": "customer",
     "response": "SessionResponse",
-    "description": "Memulai latihan dalam satu topik, memakai blueprint internal dan pool yang sama.",
+    "description": "Memulai latihan campuran per kategori, atau latihan satu topik dengan cara lama.",
     "status": 200,
     "request": "StartPracticeRequest",
     "idempotency": true,
@@ -363,11 +363,14 @@
     "errors": [
       "400 IDEMPOTENCY_KEY_REQUIRED",
       "409 IDEMPOTENCY_CONFLICT",
-      "409 POOL_NOT_READY"
+      "409 POOL_NOT_READY",
+      "400 INVALID_PRACTICE_SELECTION"
     ],
     "notes": [
       "questionCount wajib dikirim 1–50. Durasi saat ini questionCount × 120 detik; tidak mengambil quota tryout.",
-      "Satu sesi aktif dibagi dengan tryout. tryoutId response tetap ID blueprint internal demi kompatibilitas; link kembali ke detail latihan menggunakan context.topicId."
+      "Satu sesi aktif dibagi dengan tryout. tryoutId response tetap ID blueprint internal demi kompatibilitas; link kembali ke detail latihan menggunakan context.topicId.",
+      "Latihan campuran: kirim category (UTBK, CPNS, KEDINASAN, SEKOLAH) tanpa topicId. subtestId wajib untuk SEKOLAH dan ditolak untuk kategori lain.",
+      "Soal dibagi ke subtes menurut porsi pemetaan admin. questionCount di atas maxQuestionCount dari GET /practice/categories mendapat 409 POOL_NOT_READY."
     ],
     "index": 18,
     "runtimeController": true
@@ -417,6 +420,7 @@
       "position dimulai dari 1. selectedOptionId adalah UUID opsi, bukan huruf display.",
       "Sebelum score tersedia, options[].correct, correct dan explanation bernilai null. Tidak mengirim score_weight.",
       "Setelah scoring, correct null juga dapat berarti soal belum dijawab. Response siswa tidak berisi sumber PDF/kunci file.",
+      "Jika soal punya bacaan terpisah, passage berisi bacaannya dan stem.text hanya pertanyaannya. Tampilkan keduanya. Soal lama tetap satu teks dengan passage null.",
       "Kunci dan pembahasan sesi EVENT atau WEEKLY_CHALLENGE tetap null sampai peringkat diumumkan."
     ],
     "errors": [],
@@ -603,7 +607,8 @@
           "00000000-0000-4000-8000-000000000012"
         ],
         "response": null,
-        "images": []
+        "images": [],
+        "passage": null
       }
     ],
     "errors": [
@@ -834,7 +839,8 @@
         "shuffleAllowed": false,
         "images": [],
         "answerType": "SINGLE_CHOICE",
-        "answerPayload": null
+        "answerPayload": null,
+        "passage": null
       }
     },
     "errors": [
@@ -920,7 +926,8 @@
         "shuffleAllowed": false,
         "images": [],
         "answerType": "SINGLE_CHOICE",
-        "answerPayload": null
+        "answerPayload": null,
+        "passage": null
       }
     },
     "notes": [
@@ -970,7 +977,8 @@
         "shuffleAllowed": false,
         "images": [],
         "answerType": "SINGLE_CHOICE",
-        "answerPayload": null
+        "answerPayload": null,
+        "passage": null
       }
     },
     "errors": [
@@ -1214,9 +1222,9 @@
     "path": "/api/v1/plans",
     "title": "Daftar paket aktif",
     "group": "Pengalaman siswa terbaru",
-    "auth": "customer",
+    "auth": "public",
     "response": "PageResponsePlan",
-    "description": "Harga integer amountMinor dan currency dari database. Hanya versi paket active. Default limit 12 maksimal 100. Tidak membuat checkout atau pembayaran.",
+    "description": "Harga integer amountMinor dan currency dari database. Hanya versi paket active. Default limit 12 maksimal 100. Tidak membuat checkout atau pembayaran. Bisa dibaca tanpa login.",
     "status": 200,
     "errors": [
       "400 INVALID_FILTER"
@@ -1245,13 +1253,15 @@
     "title": "Katalog tryout berhalaman",
     "group": "Pengalaman siswa terbaru",
     "auth": "customer",
-    "response": "PageResponseTryoutCard",
-    "description": "Filter category, examTypeId, subtestId, search dan ready. sort NEWEST (default) atau TITLE; default limit 12 maksimal 100. Stok readiness mengikuti versi soal PUBLISHED terbaru dan taksonomi aktif; start tetap memeriksa stock/exposure personal. Tidak mengarang editionYear dari sourceYear soal.",
+    "response": "TryoutPage",
+    "description": "Filter category, examTypeId, subtestId, search dan ready. sort NEWEST (default), POPULAR (paling banyak dicoba siswa berbeda) atau TITLE; default limit 12 maksimal 100. Stok readiness mengikuti versi soal PUBLISHED terbaru dan taksonomi aktif; start tetap memeriksa stock/exposure personal. Tidak mengarang editionYear dari sourceYear soal.",
     "status": 200,
     "errors": [
       "400 INVALID_FILTER"
     ],
     "notes": [
+      "status=COMPLETED berarti sudah pernah dicoba (attemptCount di atas 0), NOT_STARTED berarti belum.",
+      "counts berisi jumlah paket per kategori untuk pencarian yang sama, tanpa saringan category dan status. Kategori tanpa paket tidak muncul.",
       "Skor sesi EVENT dan WEEKLY_CHALLENGE belum dihitung di sini sampai peringkat diumumkan."
     ],
     "index": 53,
@@ -1264,7 +1274,7 @@
     "group": "Pengalaman siswa terbaru",
     "auth": "customer",
     "response": "PageResponseTopicCard",
-    "description": "Filter category, examTypeId, subtestId, search dan ready. Urutan TITLE; NEWEST ditolak. Default limit 12 maksimal 100. ready berarti stok global >0; batas/jumlah personal tetap diperiksa saat start.",
+    "description": "Filter category, examTypeId, subtestId, search dan ready. Urutan TITLE; NEWEST, POPULAR dan status ditolak. Default limit 12 maksimal 100. ready berarti stok global >0; batas/jumlah personal tetap diperiksa saat start.",
     "status": 200,
     "errors": [
       "400 INVALID_FILTER"
@@ -3851,7 +3861,11 @@
       "archivedAt": null,
       "reserved": 0,
       "used": 0,
-      "available": 100
+      "available": 100,
+      "showToStudents": true,
+      "showBanner": true,
+      "showPopup": true,
+      "repeatAfterDays": 3
     },
     "errors": [
       "400 INVALID_VOUCHER_CODE",
@@ -3859,11 +3873,13 @@
       "422 INVALID_VOUCHER_PERIOD",
       "422 INVALID_VOUCHER_QUOTA",
       "422 VOUCHER_PLAN_INVALID",
-      "422 VOUCHER_DISCOUNT_INVALID"
+      "422 VOUCHER_DISCOUNT_INVALID",
+      "422 INVALID_VOUCHER_DISPLAY"
     ],
     "notes": [
       "Kode disimpan huruf besar, 2-40 karakter: huruf, angka, tanda hubung, atau garis bawah.",
-      "Potongan harus menyisakan nominal yang tetap dibayar."
+      "Potongan harus menyisakan nominal yang tetap dibayar.",
+      "showToStudents=true memerlukan showBanner atau showPopup."
     ],
     "index": 187,
     "runtimeController": true
@@ -3891,7 +3907,11 @@
       "archivedAt": null,
       "reserved": 1,
       "used": 4,
-      "available": 145
+      "available": 145,
+      "showToStudents": true,
+      "showBanner": true,
+      "showPopup": true,
+      "repeatAfterDays": null
     },
     "errors": [
       "404 VOUCHER_NOT_FOUND",
@@ -3899,7 +3919,12 @@
       "422 INVALID_VOUCHER_PERIOD",
       "422 INVALID_VOUCHER_QUOTA",
       "422 VOUCHER_PLAN_INVALID",
-      "422 VOUCHER_DISCOUNT_INVALID"
+      "422 VOUCHER_DISCOUNT_INVALID",
+      "422 INVALID_VOUCHER_DISPLAY"
+    ],
+    "notes": [
+      "repeatAfterDays: kirim null untuk menampilkan popup sekali saja. Tidak mengirim field berarti nilai lama dipakai.",
+      "showToStudents=true memerlukan showBanner atau showPopup."
     ],
     "index": 188,
     "runtimeController": true
@@ -3933,7 +3958,9 @@
     "status": 200,
     "notes": [
       "status: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.",
-      "strengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements."
+      "strengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements.",
+      "availability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.",
+      "Soal dan availability.sections diurutkan per subtes."
     ],
     "index": 190,
     "runtimeController": true
@@ -3949,7 +3976,9 @@
     "status": 200,
     "notes": [
       "status: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.",
-      "Jenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404."
+      "Jenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404.",
+      "availability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.",
+      "Soal dan availability.sections diurutkan per subtes."
     ],
     "index": 191,
     "runtimeController": true
@@ -4829,6 +4858,104 @@
       "Kirim ulang dengan eventId, body, dan key yang sama agar tidak dihitung dua kali."
     ],
     "index": 220,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/practice/categories",
+    "title": "Kategori latihan campuran",
+    "group": "Latihan per kategori",
+    "auth": "customer",
+    "response": "PracticeCategoriesResponse",
+    "description": "Kategori ujian aktif beserta batas soal per sesi, stok, daftar subtes, dan nilai latihan terakhir milik akun.",
+    "status": 200,
+    "notes": [
+      "Hanya menghitung sumber yang diterbitkan admin dan subtes yang ikut latihan menurut pemetaan admin.",
+      "maxQuestionCount adalah angka terkecil antara batas admin per jenis ujian dan stok. Nilai 0 berarti belum bisa dimulai.",
+      "Untuk SEKOLAH, siswa memilih satu mapel. Pakai maxQuestionCount pada subtes, dan kelompokkan dengan examTypeId karena nama mapel berulang antarjenjang.",
+      "Selain SEKOLAH, jika satu kategori punya beberapa jenis ujian, yang dipakai adalah jenis dengan stok terbanyak."
+    ],
+    "index": 221,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/admin/practice-limits",
+    "title": "Batas soal latihan per jenis ujian",
+    "group": "Latihan per kategori",
+    "auth": "admin",
+    "response": "PracticeLimitsResponse",
+    "description": "Daftar jenis ujian aktif dan batas soal per sesi latihan campuran. Tanpa pengaturan, batasnya 50.",
+    "status": 200,
+    "index": 222,
+    "runtimeController": true
+  },
+  {
+    "method": "put",
+    "path": "/api/v1/admin/practice-limits/{examTypeId}",
+    "title": "Ubah batas soal latihan",
+    "group": "Latihan per kategori",
+    "auth": "admin",
+    "response": "PracticeLimit",
+    "description": "Mengatur batas 10 sampai 50 soal untuk satu jenis ujian. Aksi dicatat di audit.",
+    "status": 200,
+    "request": "PracticeLimitRequest",
+    "errors": [
+      "404 EXAM_TYPE_NOT_FOUND"
+    ],
+    "notes": [
+      "Berlaku untuk latihan campuran yang baru dimulai. Latihan per topik dan per sumber soal tidak berubah."
+    ],
+    "index": 223,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/users/current/voucher-offers",
+    "title": "Voucher yang ditampilkan ke siswa",
+    "group": "Checkout dan pembayaran",
+    "auth": "customer",
+    "response": "VoucherOffersResponse",
+    "description": "Voucher yang dipilih admin untuk ditampilkan dan masih bisa dipakai akun ini, dari potongan terbesar.",
+    "status": 200,
+    "notes": [
+      "items kosong untuk akun Premium, atau jika kuota maupun batas per akun sudah habis.",
+      "repeatAfterDays=null berarti popup cukup tampil sekali."
+    ],
+    "index": 224,
+    "runtimeController": true
+  },
+  {
+    "method": "get",
+    "path": "/api/v1/users/current/trial-result",
+    "title": "Baca skor coba 5 soal",
+    "group": "Skor coba 5 soal",
+    "auth": "customer",
+    "response": "TrialResult",
+    "description": "Mengembalikan skor yang tersimpan untuk akun ini.",
+    "status": 200,
+    "notes": [
+      "Akun tanpa skor mendapat 204 tanpa body."
+    ],
+    "index": 225,
+    "runtimeController": true
+  },
+  {
+    "method": "put",
+    "path": "/api/v1/users/current/trial-result",
+    "title": "Simpan skor coba 5 soal",
+    "group": "Skor coba 5 soal",
+    "auth": "customer",
+    "response": "TrialResult",
+    "description": "Menyimpan skor yang dikerjakan sebelum mendaftar. Satu hasil per akun.",
+    "status": 200,
+    "request": "TrialResult",
+    "notes": [
+      "Hasil pertama yang dipakai. Jika sudah ada, respons berisi hasil yang tersimpan, bukan yang baru dikirim.",
+      "completedAt harus dalam 7 hari terakhir. items tepat 5.",
+      "Skor dihitung di browser, jadi tidak dipakai untuk poin, peringkat, riwayat, asesmen, atau kuota."
+    ],
+    "index": 226,
     "runtimeController": true
   }
 ]

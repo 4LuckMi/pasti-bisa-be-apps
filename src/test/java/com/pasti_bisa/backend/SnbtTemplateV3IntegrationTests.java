@@ -61,6 +61,8 @@ class SnbtTemplateV3IntegrationTests extends WorkbookV3TestSupport {
         // Kunci tetap ada setelah bacaan digabungkan ke soal.
         assertThat(candidates.get(4).get("extractedContent").get("answerPayload").get("B").asBoolean(true)).isFalse();
         assertThat(candidates.get(4).get("extractedContent").get("stemText").asString()).startsWith("A best before date");
+        assertThat(candidates.get(4).get("extractedContent").get("passage").asString()).startsWith("A best before date");
+        assertThat(candidates.get(0).get("extractedContent").get("passage").isNull()).isTrue();
 
         publish(staff, batch);
 
@@ -69,7 +71,13 @@ class SnbtTemplateV3IntegrationTests extends WorkbookV3TestSupport {
         assertThat(practice(topic, 4, question -> answer(question, false))).isEqualTo(0);
         // Semua pernyataan bernilai salah tetap soal yang sah.
         String allFalse = candidates.get(4).get("topicId").asString();
-        assertThat(practice(allFalse, 1, question -> answer(question, true))).isEqualTo(100);
+        assertThat(practice(allFalse, 1, question -> {
+            // Siswa menerima bacaan terpisah dari pertanyaannya.
+            assertThat(question.get("passage").get("text").asString()).startsWith("A best before date");
+            assertThat(question.get("stem").get("text").asString()).startsWith("Decide whether");
+            assertThat(question.get("stem").has("passage")).isFalse();
+            return answer(question, true);
+        })).isEqualTo(100);
     }
 
     private static Map<String, Object> answer(JsonNode question, boolean right) {

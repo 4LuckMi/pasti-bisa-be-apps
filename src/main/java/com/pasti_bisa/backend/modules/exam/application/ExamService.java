@@ -23,6 +23,7 @@ import com.pasti_bisa.backend.shared.web.BusinessException;
 
 @Service
 public class ExamService {
+    static final int ASSESSMENT_QUESTIONS = 12;
     private final ExamRepository repository;
     private final Clock clock;
     private final SourceLearningRepository sources;
@@ -46,6 +47,9 @@ public class ExamService {
     }
     @Transactional
     public SessionResponse startPractice(String email,String key,StartPracticeRequest request) {
+        if (request.topicId() == null || request.subtestId() != null) {
+            throw new BusinessException(400, "INVALID_PRACTICE_SELECTION", "Send either topicId or category");
+        }
         return start(email,key,"PRACTICE",request.topicId(),request.questionCount());
     }
     @Transactional
@@ -80,7 +84,7 @@ public class ExamService {
         var blueprint=assessment.blueprint();
         validatePolicy(blueprint);
         var fixed=assessments.items(assessment.id());
-        if(fixed.size()!=12)throw new BusinessException(409,"ASSESSMENT_NOT_READY","Published assessment must contain exactly 12 questions");
+        if(fixed.size()!=ASSESSMENT_QUESTIONS)throw new BusinessException(409,"ASSESSMENT_NOT_READY","Published assessment must contain exactly 12 questions");
         Instant now=clock.instant();UUID id=UUID.randomUUID();
         repository.insertAttempt(id,userId,blueprint,"ASSESSMENT",key,hash,now,now.plusSeconds(blueprint.durationSeconds()));
         assessments.attachAttempt(id,assessment.id());
@@ -96,7 +100,8 @@ public class ExamService {
         return start(email,key,mode,target+":"+count,
                 ()->mode.equals("TRYOUT")?repository.blueprint(target):repository.practiceBlueprint(target,count));
     }
-    private SessionResponse start(String email,String key,String mode,String selection,java.util.function.Supplier<Blueprint> blueprintSupplier) {
+    /** Dipanggil service lain di modul ini, di dalam transaksinya. */
+    SessionResponse start(String email,String key,String mode,String selection,java.util.function.Supplier<Blueprint> blueprintSupplier) {
         if(key==null || !key.matches("[A-Za-z0-9._:-]{8,128}"))
             throw new BusinessException(400,"IDEMPOTENCY_KEY_REQUIRED","Send an Idempotency-Key with 8 to 128 safe characters");
         UUID userId=repository.lockUser(email);
@@ -138,7 +143,15 @@ public class ExamService {
         if(mode.equals("TRYOUT")&&!useBonus) repository.consumeQuota(userId,id,day);
         return session(repository.lock(id));
     }
-    private void validatePolicy(Blueprint blueprint){
+    static boolean supportsPolicy(Blueprint blueprint) {
+        try {
+            validatePolicy(blueprint);
+            return true;
+        } catch (BusinessException exception) {
+            return false;
+        }
+    }
+    private static void validatePolicy(Blueprint blueprint){
         if(!List.of("BINARY","OPTION_WEIGHT").contains(blueprint.method()))
             throw new BusinessException(409,"UNSUPPORTED_SCORING_POLICY","This scoring policy is not supported yet");
         try {
