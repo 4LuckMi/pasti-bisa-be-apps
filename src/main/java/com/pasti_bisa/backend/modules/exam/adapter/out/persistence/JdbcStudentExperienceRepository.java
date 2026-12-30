@@ -130,16 +130,16 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
               AND a.started_at<:dayEnd AND coalesce(a.last_activity_at,a.finalized_at,:now)>=:dayStart
             """,goalParams.addValue("now",offset(now)),Long.class);
         var dailyBreakdown=jdbc.query("""
-            SELECT day::date AS day,
+            SELECT (day AT TIME ZONE 'Asia/Jakarta')::date AS day_wib,
               count(a.id) FILTER(WHERE a.status='COMPLETED' AND a.terminal_reason IN ('SUBMITTED','TIMED_OUT') AND a.leaderboard_cohort_id IS NULL) sessions,
               coalesce(sum(greatest(0,extract(epoch from least(coalesce(a.last_activity_at,a.finalized_at,a.started_at),a.deadline_at,day+interval '1 day')
-                -greatest(a.started_at,day)))),0)::bigint seconds
+                -greatest(a.started_at,day)))) FILTER(WHERE a.id IS NOT NULL),0)::bigint seconds
             FROM generate_series(:weekStart::timestamptz,(:weekEnd::timestamptz-interval '1 day'),interval '1 day') day
             LEFT JOIN attempt a ON a.user_id=(SELECT id FROM app_user WHERE email_canonical=:email)
               AND a.started_at<day+interval '1 day' AND coalesce(a.last_activity_at,a.finalized_at,a.started_at)>=day
             GROUP BY day ORDER BY day
             """,goalParams,(r,n)->{
-                LocalDate date=r.getObject("day",LocalDate.class);
+                LocalDate date=r.getObject("day_wib",LocalDate.class);
                 return new WeeklyDay(date,date.getDayOfWeek().name(),r.getInt("sessions"),r.getLong("seconds"),date.equals(day));
             });
         var points=jdbc.query("""
@@ -164,10 +164,11 @@ public class JdbcStudentExperienceRepository implements StudentExperienceReposit
             WHERE u.email_canonical=:email AND a.status='IN_PROGRESS' ORDER BY a.started_at DESC LIMIT 1
             """,new MapSqlParameterSource("email",email),(r,n)->new Recommendation("ATTEMPT",r.getObject(1,UUID.class),r.getString(2),"RESUME_ATTEMPT","Lanjutkan sesi yang sedang berjalan"));
         if(!active.isEmpty())return active.getFirst();
-        return jdbc.query("""
-            SELECT b.id,b.title FROM blueprint b JOIN blueprint_version v ON v.blueprint_id=b.id AND v.status='PUBLISHED'
-            WHERE b.status='PUBLISHED' ORDER BY b.created_at DESC,b.id LIMIT 1
-            """,new MapSqlParameterSource(),(r,n)->new Recommendation("TRYOUT",r.getObject(1,UUID.class),r.getString(2),"START_TRYOUT","Mulai tryout yang tersedia"))
+        // Hanya paket yang bisa langsung dimulai. Siswa yang punya target hanya disarankan paket kategorinya.
+        var filters = catalogParams(new CatalogQuery(null, null, null, null, null, null, null, null, null))
+                .addValue("email", email);
+        return jdbc.query(TRYOUT_CTE + "SELECT id,title FROM cards WHERE ready AND category=coalesce("
+                + StudentTargetSql.CATEGORY + ",category) ORDER BY created_at DESC,id LIMIT 1", filters,(r,n)->new Recommendation("TRYOUT",r.getObject(1,UUID.class),r.getString(2),"START_TRYOUT","Mulai tryout yang tersedia"))
             .stream().findFirst().orElse(null);
     }
     @Override public Membership membership(String email,Instant now){

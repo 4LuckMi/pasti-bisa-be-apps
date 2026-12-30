@@ -65,6 +65,7 @@ function setExamples(e) {
   e.PracticeLimitsResponse = {items: [e.PracticeLimit]};
   e.VoucherOffer = {code: 'HEMAT10', discountMinor: 10000, endsAt: '2027-01-31T16:59:59Z', showBanner: true, showPopup: true, repeatAfterDays: 3, plan: e.OfferPlan};
   e.VoucherOffersResponse = {items: [e.VoucherOffer]};
+  e.AvailableAssessment = {examTypeId: id(25), category: 'UTBK', examType: 'UTBK-SNBT (7 Subtes)', questionCount: 12, durationSeconds: 900};
   e.AssessmentAvailability = {ready: true, questionCount: 12, durationSeconds: 900, versionId: id(151), reasonCode: null, sections: [e.AssessmentSection]};
   e.TryoutPage = {items: [e.TryoutCard], total: 1, offset: 0, limit: 12, counts: {CPNS: 14, UTBK: 22}};
 }
@@ -101,7 +102,8 @@ function updateExisting(existing) {
 
   const availability = 'availability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.';
   for (const path of ['/users/current/initial-assessment', '/users/current/initial-assessments/{examTypeId}']) {
-    find('get', path).notes.push(availability, 'Soal dan availability.sections diurutkan per subtes.');
+    find('get', path).notes.push(availability, 'Soal dan availability.sections diurutkan per subtes.',
+      'available berisi asesmen aktif untuk kategori target siswa, atau semua yang aktif jika target belum dipilih.');
   }
   find('get', '/users/current/attempts/{attemptId}/questions/{position}').notes = [
     ...(find('get', '/users/current/attempts/{attemptId}/questions/{position}').notes ?? []),

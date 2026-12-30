@@ -60,4 +60,23 @@ class ContentRulesTests {
         var weighted=ScoreCalculator.calculate(new ScorePolicy(UUID.randomUUID(),"OPTION_WEIGHT","test",1,BigDecimal.valueOf(100),json.readTree("{}")),items);
         assertThat(weighted.total()).isEqualByComparingTo("46.6667");
     }
+    @Test void fullSkdPackageScoresUpTo550() {
+        var json = JsonMapper.builder().build();
+        var policy = new ScorePolicy(UUID.randomUUID(), "OPTION_WEIGHT", "SKD_TRYOUT", 1, BigDecimal.valueOf(550), json.readTree("{\"emptyPoints\":0}"));
+        var five = BigDecimal.valueOf(5);
+        var best = new java.util.ArrayList<ScoringItem>();
+        var mixed = new java.util.ArrayList<ScoringItem>();
+        for (int count : List.of(30, 35, 45)) {
+            UUID subtest = UUID.randomUUID();
+            for (int item = 0; item < count; item++) {
+                best.add(new ScoringItem(subtest, UUID.randomUUID(), true, five, five));
+                // TWK dan TIU salah bernilai 0, TKP skor 4 tetap mendapat 4.
+                var weight = count == 45 ? BigDecimal.valueOf(4) : BigDecimal.ZERO;
+                mixed.add(new ScoringItem(subtest, UUID.randomUUID(), false, weight, five));
+            }
+        }
+        assertThat(ScoreCalculator.calculate(policy, best).total()).isEqualByComparingTo("550");
+        assertThat(ScoreCalculator.calculate(policy, best).sections()).extracting(section -> section.points().intValue()).containsExactly(150, 175, 225);
+        assertThat(ScoreCalculator.calculate(policy, mixed).total()).isEqualByComparingTo("180");
+    }
 }

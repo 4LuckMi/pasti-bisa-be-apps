@@ -10,7 +10,7 @@ services:
     <<: *backend
     environment:
       SERVER_PORT: "8080"
-      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      SERVER_FORWARD_HEADERS_STRATEGY: native
       COOKIE_SECURE: "true"
       DEPLOYMENT_ENV: ${DEPLOYMENT_ENV:?Set DEPLOYMENT_ENV to staging or production}
       API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}

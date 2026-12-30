@@ -242,7 +242,7 @@ public class JdbcWorkbookRepository implements WorkbookRepository {
             var c=lock(batch,id);
             if(c.resolvedVersionId()!=null){result.add(content.questionVersion(c.resolvedQuestionId(),c.resolvedVersionId()));continue;}
             require(c.validationErrors().isEmpty(),"INVALID_CANDIDATE","Correct all row errors before saving");content.validateScope(c.subtestId(),c.topicId());
-            var draft=c.draftContent()==null?c.extractedContent():c.draftContent();
+            var draft=content.withExamWeights(c.subtestId(),c.draftContent()==null?c.extractedContent():c.draftContent());
             require(QuestionValidator.publicationErrors(draft.toDomain()).isEmpty(),"INVALID_CANDIDATE","Question content is incomplete");
             UUID currentVersion=expected(source.id(),c.subtestId(),c.sourceItemCode());
             require(Objects.equals(currentVersion,c.expectedVersionId()),"CANDIDATE_STALE","Question changed after workbook extraction; upload or review a fresh revision");

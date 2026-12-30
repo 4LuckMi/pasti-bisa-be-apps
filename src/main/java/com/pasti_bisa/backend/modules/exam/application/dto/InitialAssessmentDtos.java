@@ -28,11 +28,14 @@ public final class InitialAssessmentDtos {
             return new AssessmentAvailability(false, 0, null, null, reasonCode, List.of());
         }
     }
+    /** Asesmen aktif yang cocok dengan kategori target siswa, atau semua yang aktif jika siswa belum punya target. */
+    public record AvailableAssessment(UUID examTypeId, String category, String examType, int questionCount,
+            int durationSeconds) {}
     public record AssessmentStatus(UUID trackId,UUID examTypeId,String status,UUID attemptId,Instant completedAt,AssessmentResult result,
-            AssessmentAvailability availability) {
-        public AssessmentStatus(UUID trackId,UUID examTypeId,String status,UUID attemptId,Instant completedAt,AssessmentResult result){this(trackId,examTypeId,status,attemptId,completedAt,result,null);}
-        public AssessmentStatus withAvailability(AssessmentAvailability value) {
-            return new AssessmentStatus(trackId, examTypeId, status, attemptId, completedAt, result, value);
+            AssessmentAvailability availability, List<AvailableAssessment> available) {
+        public AssessmentStatus(UUID trackId,UUID examTypeId,String status,UUID attemptId,Instant completedAt,AssessmentResult result){this(trackId,examTypeId,status,attemptId,completedAt,result,null,List.of());}
+        public AssessmentStatus withAvailability(AssessmentAvailability value, List<AvailableAssessment> choices) {
+            return new AssessmentStatus(trackId, examTypeId, status, attemptId, completedAt, result, value, choices);
         }
     }
     public record AssessmentQuestionQuery(@Size(max=120) String search,UUID examTypeId,UUID subtestId,

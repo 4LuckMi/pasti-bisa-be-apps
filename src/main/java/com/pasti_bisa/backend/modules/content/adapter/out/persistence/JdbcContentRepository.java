@@ -16,6 +16,7 @@ import com.pasti_bisa.backend.modules.content.application.ContentRepository;
 import com.pasti_bisa.backend.modules.content.application.StorageProvider;
 import com.pasti_bisa.backend.modules.content.application.dto.ContentDtos.*;
 import com.pasti_bisa.backend.modules.content.domain.QuestionValidator;
+import com.pasti_bisa.backend.modules.content.domain.SkdContentRules;
 import com.pasti_bisa.backend.modules.content.domain.ContentModels.ExtractedPage;
 import com.pasti_bisa.backend.modules.content.domain.ContentModels.ParsedCandidate;
 import com.pasti_bisa.backend.shared.web.BusinessException;
@@ -155,9 +156,22 @@ public class JdbcContentRepository implements ContentRepository {
         var params=p("id",id).addValue("subtest",request.subtestId()).addValue("topic",request.topicId())
                 .addValue("candidate",candidateId).addValue("code","Q-"+id);
         jdbc.update("INSERT INTO question(id,subtest_id,topic_id,candidate_id,code,usage_scope) VALUES (:id,:subtest,:topic,:candidate,:code,:usage)",params.addValue("usage",request.usageScope()==null?"BOTH":request.usageScope()));
-        insertVersion(actor,id,1,request.content(),request.sourceYear(),request.sourceTitle(),sourcePage);
+        insertVersion(actor,id,1,withExamWeights(request.subtestId(),request.content()),request.sourceYear(),request.sourceTitle(),sourcePage);
         audit(actor,"QUESTION_DRAFT_CREATED",id);
         return question(id);
+    }
+    private String skdScoring(UUID subtestId) {
+        return jdbc.queryForObject("SELECT subtest_skd_scoring(:id)", p("id", subtestId), String.class);
+    }
+    @Override public QuestionContent withExamWeights(UUID subtestId, QuestionContent content) {
+        if (!content.answerType().equals("SINGLE_CHOICE") || !"SINGLE_KEY".equals(skdScoring(subtestId))) {
+            return content;
+        }
+        var options = content.options().stream()
+                .map(option -> new OptionDraft(option.code(), option.text(), option.correct(), SkdContentRules.keyWeight(option.correct())))
+                .toList();
+        return new QuestionContent(content.stemText(), options, content.explanation(), content.shuffleAllowed(), content.images(),
+                content.answerType(), content.answerPayload(), content.passage());
     }
     static ObjectNode stem(JsonMapper json, QuestionContent content) {
         var stem = json.createObjectNode().put("text", content.stemText());
@@ -213,7 +227,7 @@ public class JdbcContentRepository implements ContentRepository {
     @Override public QuestionResponse newVersion(UUID actor,UUID id,QuestionContent content) {
         jdbc.queryForObject("SELECT id FROM question WHERE id=:id AND archived_at IS NULL FOR UPDATE",p("id",id),UUID.class);
         var current=question(id);
-        insertVersion(actor,id,current.version()+1,content.keepPassage(current.content()),current.sourceYear(),current.sourceTitle(),current.sourcePage());
+        insertVersion(actor,id,current.version()+1,withExamWeights(current.subtestId(),content.keepPassage(current.content())),current.sourceYear(),current.sourceTitle(),current.sourcePage());
         String difficulty=jdbc.queryForObject("SELECT difficulty FROM question_version WHERE id=:id",p("id",current.versionId()),String.class);
         jdbc.update("UPDATE question_version SET difficulty=:difficulty WHERE question_id=:id AND version=:version AND status='DRAFT'",p("id",id).addValue("version",current.version()+1).addValue("difficulty",difficulty,java.sql.Types.VARCHAR));
         audit(actor,"QUESTION_VERSION_CREATED",id);
@@ -226,6 +240,9 @@ public class JdbcContentRepository implements ContentRepository {
         if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT withdrawn_at IS NOT NULL FROM question WHERE id=:id",p("id",id),Boolean.class)))throw new BusinessException(409,"QUESTION_WITHDRAWN","Use guarded republish after reviewing the publication state");
         if(current.status().equals("PUBLISHED")) return current;
         var errors=new ArrayList<>(QuestionValidator.publicationErrors(current.content().toDomain()));
+        if ("SCORED".equals(skdScoring(current.subtestId()))) {
+            errors.addAll(SkdContentRules.scoreErrors(current.content().toDomain().options()));
+        }
         if(current.sourceTitle()==null||current.sourceTitle().isBlank()) errors.add("SOURCE_MISSING");
         if(!errors.isEmpty()) throw new BusinessException(409,"QUESTION_INCOMPLETE","Cannot publish: "+String.join(", ",errors));
         jdbc.update("UPDATE question_version SET status='PUBLISHED' WHERE id=:id AND status='DRAFT'",p("id",current.versionId()));

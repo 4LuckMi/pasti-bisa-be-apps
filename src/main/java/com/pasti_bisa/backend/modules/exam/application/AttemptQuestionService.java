@@ -30,7 +30,8 @@ public class AttemptQuestionService {
         } else ordered.addAll(options);
 
         List<OptionResponse> responseOptions = ordered.stream().map(option -> new OptionResponse(
-                option.id().toString(), option.code(), option.content(), question.finalized() ? option.correct() : null)).toList();
+                option.id().toString(), option.code(), option.content(), question.finalized() ? option.correct() : null,
+                question.finalized() && question.scoredByOption() ? option.weight() : null)).toList();
         UUID selected = question.selectedOptionId();
         Boolean correct = question.finalized() && !question.selectedOptionIds().isEmpty()
                 ? new java.util.HashSet<>(question.selectedOptionIds()).equals(options.stream().filter(OptionRow::correct).map(OptionRow::id).collect(java.util.stream.Collectors.toSet())) : null;

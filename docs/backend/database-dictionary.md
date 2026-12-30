@@ -2,7 +2,7 @@
 
 [Indeks](README.md) · [ERD dan model data](02-database.md) · [Metadata JSON](database-schema.json)
 
-Snapshot schema public V55, 30 Desember 2026: **81 tabel**, **679 kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.
+Snapshot schema public V56, 30 Desember 2026: **81 tabel**, **679 kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.
 
 Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadang juga mempunyai index; keduanya ditampilkan untuk audit. Foreign key composite jangan disederhanakan menjadi FK tunggal saat mengubah schema.
 

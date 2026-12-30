@@ -185,6 +185,55 @@ class StudentExperienceIntegrationTests {
         b.send("GET","/catalog/practice-topics?sort=POPULAR",null,400);
         b.send("GET","/catalog/practice-topics?status=COMPLETED",null,400);
     }
+    @Test void quotaFollowsTheActivePlan()throws Exception{
+        var b=new Browser().register();
+        assertThat(b.send("GET","/users/current/tryout-quota",null,200).get("limit").asInt()).isEqualTo(2);
+        paid(b,true);
+        var quota=b.send("GET","/users/current/tryout-quota",null,200);
+        assertThat(quota.get("limit").asInt()).isEqualTo(5);
+        assertThat(quota.get("remaining").asInt()).isEqualTo(5);
+        assertThat(b.send("GET","/users/current/dashboard",null,200).get("quota").get("limit").asInt()).isEqualTo(5);
+    }
+    @Test void weeklyGoalUsesWibDatesAndLeavesEmptyDaysAtZero()throws Exception{
+        var b=new Browser().register();
+        LocalDate today=LocalDate.now(ZoneId.of("Asia/Jakarta")),monday=today.with(DayOfWeek.MONDAY);
+        var empty=b.send("GET","/users/current/dashboard",null,200).get("weeklyGoal").get("days");
+        assertThat(empty).hasSize(7);
+        for(int n=0;n<7;n++){
+            assertThat(empty.get(n).get("date").asString()).isEqualTo(monday.plusDays(n).toString());
+            assertThat(empty.get(n).get("studySeconds").asLong()).isZero();
+            assertThat(empty.get(n).get("active").asBoolean()).isEqualTo(monday.plusDays(n).equals(today));
+        }
+        // Satu sesi 60 detik pada Senin siang WIB hanya mengisi hari Senin.
+        completed(b,"UTBK",monday.atTime(12,0).atZone(ZoneId.of("Asia/Jakarta")).toInstant(),null,80);
+        jdbc.update("UPDATE attempt SET last_activity_at=finalized_at WHERE user_id=?",b.id);
+        var days=b.send("GET","/users/current/dashboard",null,200).get("weeklyGoal").get("days");
+        assertThat(days.get(0).get("studySeconds").asLong()).isEqualTo(60);
+        assertThat(days.get(0).get("completedSessions").asInt()).isEqualTo(1);
+        for(int n=1;n<7;n++)assertThat(days.get(n).get("studySeconds").asLong()).isZero();
+    }
+    @Test void dashboardSuggestsAReadyTryoutForTheTargetExam()throws Exception{
+        var b=new Browser().register();
+        assertSuggested(b,"/catalog/tryouts?ready=true&sort=NEWEST&limit=1");
+        b.send("PATCH","/users/current/profile","{\"targetCategory\":\"CPNS\"}",200);
+        assertSuggested(b,"/catalog/tryouts?category=CPNS&ready=true&sort=NEWEST&limit=1");
+    }
+    private void assertSuggested(Browser b,String catalogPath)throws Exception{
+        var expected=b.send("GET",catalogPath,null,200).get("items");
+        assertThat(expected).hasSize(1);
+        var suggestion=b.send("GET","/users/current/dashboard",null,200).get("recommendation");
+        assertThat(suggestion.get("reasonCode").asString()).isEqualTo("START_TRYOUT");
+        assertThat(suggestion.get("resourceId").asString()).isEqualTo(expected.get(0).get("id").asString());
+    }
+    @Test void registrationRejectsCommonPasswordsWithAFieldMessage()throws Exception{
+        var visitor=new Browser();visitor.token=visitor.send("GET","/csrf",null,200).get("token").asString();
+        for(String password:List.of("Password123","1234567")){
+            var error=visitor.send("POST","/auth/register",json.writeValueAsString(Map.of("email","weak-"+UUID.randomUUID()+"@example.com",
+                "displayName","Test Student","password",password)),400);
+            assertThat(error.get("code").asString()).isEqualTo("VALIDATION_FAILED");
+            assertThat(error.get("fieldErrors").has("password")).isTrue();
+        }
+    }
     @Test void onlyThePlanListIsReadableWithoutLogin()throws Exception{
         UUID plan=paid(new Browser().register(),false);
         var visitor=new Browser();

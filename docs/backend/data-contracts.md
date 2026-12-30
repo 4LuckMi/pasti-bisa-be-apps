@@ -517,6 +517,7 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 | completedAt | string (date-time) \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | result | AssessmentResult \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
 | availability | AssessmentAvailability \| null | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| available | array<AvailableAssessment> | Tidak ditandai | — | Jumlah stok global terbit, belum mengurangi exposure personal. |
 
 ```json
 {
@@ -547,7 +548,16 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
         "questionCount": 12
       }
     ]
-  }
+  },
+  "available": [
+    {
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "category": "UTBK",
+      "examType": "UTBK-SNBT (7 Subtes)",
+      "questionCount": 12,
+      "durationSeconds": 900
+    }
+  ]
 }
 ```
 
@@ -745,7 +755,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
       "content": {
         "text": "4"
       },
-      "correct": null
+      "correct": null,
+      "score": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000012",
@@ -753,7 +764,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
       "content": {
         "text": "5"
       },
-      "correct": null
+      "correct": null,
+      "score": null
     }
   ],
   "selectedOptionId": null,
@@ -824,6 +836,27 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
       "CUSTOMER"
     ]
   }
+}
+```
+
+<a id="availableassessment"></a>
+## AvailableAssessment
+
+| Key | Tipe JSON | Wajib input | Batas dari schema | Makna |
+|---|---|---|---|---|
+| examTypeId | string (uuid) | Tidak ditandai | — | UUID jenis ujian. |
+| category | string | Tidak ditandai | — | Kode kategori; filter opsional pada read API. |
+| examType | string | Tidak ditandai | — | Data sesuai konteks resource; lihat contoh dan endpoint pemakai. |
+| questionCount | integer (int32) | Tidak ditandai | — | Jumlah soal diminta pada practice atau kebutuhan section. |
+| durationSeconds | integer (int32) | Tidak ditandai | — | Durasi konfigurasi dalam detik. |
+
+```json
+{
+  "examTypeId": "00000000-0000-4000-8000-000000000025",
+  "category": "UTBK",
+  "examType": "UTBK-SNBT (7 Subtes)",
+  "questionCount": 12,
+  "durationSeconds": 900
 }
 ```
 
@@ -3236,7 +3269,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 | id | string | Tidak ditandai | — | Identitas resource/record pada konteks DTO. |
 | code | string | Tidak ditandai | — | Kode resource atau kode opsi sesuai konteks. |
 | content | JsonNode | Tidak ditandai | — | JSON konten opsi siswa atau QuestionContent authoring sesuai DTO. |
-| correct | boolean \| null | Tidak ditandai | — | null sebelum hasil; true/false setelah penilaian. |
+| correct | boolean \| null | Tidak ditandai | — | null sebelum hasil; true/false setelah penilaian. Untuk TKP, true hanya berarti pilihan bernilai 5. |
+| score | number \| null | Tidak ditandai | — | Nilai jika pilihan ini dipilih, misalnya 1 sampai 5 pada TKP. null sebelum hasil dan pada sesi yang dinilai benar/salah. |
 
 ```json
 {
@@ -3245,7 +3279,8 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
   "content": {
     "text": "4"
   },
-  "correct": null
+  "correct": null,
+  "score": null
 }
 ```
 
@@ -5913,7 +5948,7 @@ Primitive boolean/numeric request dikirim eksplisit. FinalizeRequest.abandon dan
 |---|---|---|---|---|
 | email | string (email) | Ya | minLength=0; maxLength=320 | Alamat email akun; bukan provider subject. |
 | displayName | string | Ya | minLength=2; maxLength=120 | Nama tampil pengguna. |
-| password | string | Ya | minLength=7; maxLength=72 | Password input saja; tidak pernah dikembalikan. Contoh bukan kredensial akun nyata. |
+| password | string | Ya | minLength=8; maxLength=72 | Password input saja; tidak pernah dikembalikan. Contoh bukan kredensial akun nyata. |
 
 ```json
 {

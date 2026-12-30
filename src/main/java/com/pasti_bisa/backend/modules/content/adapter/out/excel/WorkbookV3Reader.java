@@ -413,7 +413,8 @@ final class WorkbookV3Reader {
                 correct = score.equals("5");
             } else {
                 correct = answer.payload() == null ? answer.letters().contains(letter) : answer.payload().path(letter).asBoolean(false);
-                weight = correct ? BigDecimal.ONE : BigDecimal.ZERO;
+                BigDecimal key = kind == WorkbookSheetKind.SINGLE_KEY ? SkdContentRules.KEY_SCORE : BigDecimal.ONE;
+                weight = correct ? key : BigDecimal.ZERO;
             }
             options.add(new OptionDraft(letter, text, correct, weight));
         }

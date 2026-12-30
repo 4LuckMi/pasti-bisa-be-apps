@@ -11778,7 +11778,7 @@
           "password": {
             "type": "string",
             "maxLength": 72,
-            "minLength": 7
+            "minLength": 8
           }
         },
         "required": [
@@ -14234,6 +14234,35 @@
           },
           "availability": {
             "$ref": "#/components/schemas/AssessmentAvailability"
+          },
+          "available": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailableAssessment"
+            }
+          }
+        }
+      },
+      "AvailableAssessment": {
+        "type": "object",
+        "properties": {
+          "examTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "type": "string"
+          },
+          "examType": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -14615,6 +14644,10 @@
           },
           "correct": {
             "type": "boolean"
+          },
+          "score": {
+            "type": "number",
+            "description": "Points for choosing this option. Null before the result and for attempts scored right or wrong"
           }
         }
       },

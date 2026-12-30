@@ -103,6 +103,7 @@ scoring dan pemeriksaan expiry. Pemisahan antrean/kapasitas worker termasuk road
 | V53 | Target siswa boleh disimpan tanpa instansi |
 | V54 | Membersihkan titik penomoran di awal pilihan hasil impor lama; cadangkan database sebelum menjalankannya |
 | V55 | Skor coba 5 soal per akun |
+| V56 | Nilai SKD: bobot kunci TWK dan TIU menjadi 5, soal TKP wajib punya skor 1 sampai 5 untuk dipakai siswa, dan aturan nilai SKD_TRYOUT; cadangkan database sebelum menjalankannya |
 
 Migrasi berjalan otomatis saat startup aplikasi. File migration harus berada dalam JAR image terbaru.
 

@@ -79,15 +79,15 @@ function addStudentAssessments(e, add) {
   const statusNote = 'status: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.';
 
   add('GET', '/api/v1/users/current/initial-assessment', 'Status asesmen terakhir', group, 'customer', 'AssessmentStatus',
-    'Membaca asesmen terbaru milik akun dari semua jenis ujian.',
+    'Membaca asesmen yang cocok dengan kategori target di profil siswa.',
     {notes: [statusNote, 'strengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements.']});
   add('GET', '/api/v1/users/current/initial-assessments/{examTypeId}', 'Status asesmen per jenis ujian', group, 'customer', 'AssessmentStatus',
     'Membaca asesmen terbaru milik akun untuk satu jenis ujian.',
     {notes: [statusNote, 'Jenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404.']});
   add('POST', '/api/v1/initial-assessments/attempts', 'Mulai asesmen tanpa memilih jenis ujian', group, 'customer', 'SessionResponse',
-    'Memulai asesmen aktif jika hanya ada satu jenis ujian yang tersedia.',
+    'Memulai asesmen aktif yang cocok dengan kategori target di profil siswa.',
     {idempotency: true, example: session, errors: ['400 ASSESSMENT_EXAM_TYPE_REQUIRED', ...startErrors],
-      notes: ['Jika tersedia lebih dari satu jenis ujian, pakai endpoint dengan examTypeId.']});
+      notes: ['Jika available berisi lebih dari satu jenis ujian, pakai endpoint dengan examTypeId.', 'Kategori target yang belum punya asesmen aktif menghasilkan 409 ASSESSMENT_NOT_READY.', 'Asesmen yang sedang berjalan selalu dilanjutkan, walau target sudah diganti.']});
   add('POST', '/api/v1/initial-assessments/{examTypeId}/attempts', 'Mulai asesmen per jenis ujian', group, 'customer', 'SessionResponse',
     'Membuat sesi 12 soal tetap, atau melanjutkan sesi asesmen yang masih berjalan.',
     {idempotency: true, example: session, errors: startErrors,

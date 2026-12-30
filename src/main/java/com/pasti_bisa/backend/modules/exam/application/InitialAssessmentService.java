@@ -15,18 +15,24 @@ public class InitialAssessmentService {
     private final InitialAssessmentRepository assessments; private final AdministrationRepository administration;private final ContentRepository content;
     public InitialAssessmentService(InitialAssessmentRepository assessments,AdministrationRepository administration,ContentRepository content){this.assessments=assessments;this.administration=administration;this.content=content;}
     public AssessmentStatus status(String email) {
-        return status(email, null);
+        var selection = AssessmentSelection.forStudent(assessments, email);
+        if (selection.examTypeId() == null) {
+            return assessments.status(email, null, selection.category()).withAvailability(
+                    AssessmentAvailability.unavailable(selection.reasonCode()), selection.available());
+        }
+        return assessments.status(email, selection.examTypeId(), null)
+                .withAvailability(availability(selection.examTypeId()), selection.available());
     }
     public AssessmentStatus status(String email, UUID examTypeId) {
-        return assessments.status(email, examTypeId).withAvailability(availability(examTypeId));
+        var available = assessments.available(assessments.targetCategory(email).orElse(null));
+        return assessments.status(email, examTypeId, null).withAvailability(availability(examTypeId), available);
     }
     private AssessmentAvailability availability(UUID examTypeId) {
         InitialAssessmentRepository.ActiveAssessment active;
         try {
             active = assessments.active(examTypeId);
         } catch (BusinessException exception) {
-            return AssessmentAvailability.unavailable(
-                    "ASSESSMENT_EXAM_TYPE_REQUIRED".equals(exception.code()) ? "EXAM_TYPE_REQUIRED" : "NO_ACTIVE_VERSION");
+            return AssessmentAvailability.unavailable(AssessmentSelection.NO_ACTIVE_VERSION);
         }
         var sections = assessments.sections(active.id());
         int questions = sections.stream().mapToInt(AssessmentSection::questionCount).sum();

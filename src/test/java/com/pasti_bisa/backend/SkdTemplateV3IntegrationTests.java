@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 class SkdTemplateV3IntegrationTests extends WorkbookV3TestSupport {
     private static final String PASSAGE = "Perpustakaan Desa Mekar menambah jam layanan. Jumlah pengunjung naik dari 40 menjadi 100 orang.";
@@ -82,6 +84,90 @@ class SkdTemplateV3IntegrationTests extends WorkbookV3TestSupport {
         var changed = staff.process(title, fill(staff, title, workbook ->
                 choice(workbook, "TIU", 2, "Silogisme", null, "Dokter berbanding rumah sakit seperti guru dengan ....")));
         assertThat(codes(staff.candidates(changed).getFirst())).containsExactly("TOPIC_CHANGED");
+    }
+
+    @Test
+    void practiceUsesSkdScoresAndTheReviewShowsThem() throws Exception {
+        var staff = new Browser().login("QUESTION_STAFF");
+        String title = title("Paket nilai SKD");
+        var batch = staff.process(title, fill(staff, title, workbook -> {
+            choice(workbook, "TWK", 2, "Pilar Negara", null, "Sila ketiga Pancasila dilambangkan dengan ....");
+            scored(workbook, 2, "Rekan kerja meminta bantuan mendadak. Sikap Anda adalah ....");
+        }));
+        assertThat(staff.candidates(batch).getFirst().get("extractedContent").get("options").get(3).get("weight").asInt()).isEqualTo(5);
+        publish(staff, batch);
+        UUID source = jdbc.queryForObject("SELECT id FROM question_set WHERE title=?", UUID.class, title);
+
+        var student = new Browser().login(null);
+        var attempt = student.send("POST", "/question-sets/" + source + "/attempts", Map.of("mode", "PRACTICE", "questionCount", 2), 200,
+                UUID.randomUUID().toString());
+        String path = "/users/current/attempts/" + attempt.get("attemptId").asString();
+        int attitude = 0;
+        for (int position = 1; position <= 2; position++) {
+            var question = student.send("GET", path + "/questions/" + position, null, 200);
+            assertThat(question.get("options").get(0).get("score").isNull()).isTrue();
+            boolean scored = question.get("scope").get("subtestName").asString().equals("Tes Karakteristik Pribadi");
+            attitude = scored ? position : attitude;
+            // TWK salah bernilai 0, TKP pilihan D bernilai 4.
+            student.send("PUT", path + "/answers/" + position, Map.of("expectedRevision", question.get("revision").asInt(), "flagged", false,
+                    "selectedOptionId", optionIds(question, scored ? "D" : "A").getFirst()), 200);
+        }
+        student.send("POST", path + "/finalize", Map.of(), 200);
+        for (var claim = jobs.claim(); claim.isPresent(); claim = jobs.claim()) {
+            exams.score(UUID.fromString(claim.get().payload().get("attemptId").asString()));
+            jobs.succeeded(claim.get());
+        }
+        var result = student.send("GET", path + "/result", null, 200);
+        assertThat(result.get("totalScore").asDouble()).isEqualTo(40);
+        assertThat(result.get("sections")).extracting(section -> section.get("points").asInt()).containsExactlyInAnyOrder(0, 4);
+        assertThat(result.get("sections")).extracting(section -> section.get("maxPoints").asInt()).containsExactly(5, 5);
+        var scores = new ArrayList<String>();
+        student.send("GET", path + "/questions/" + attitude, null, 200).get("options")
+                .forEach(option -> scores.add(option.get("code").asString() + option.get("score").asInt()));
+        assertThat(scores).containsExactlyInAnyOrder("A1", "B2", "C3", "D4", "E5");
+        assertThat(jdbc.queryForObject("""
+            SELECT p.code FROM score_run s JOIN scoring_policy p ON p.id=s.scoring_policy_id WHERE s.attempt_id=?
+            """, String.class, UUID.fromString(attempt.get("attemptId").asString()))).isEqualTo("SKD_PRACTICE");
+    }
+
+    @Test
+    void manualQuestionsFollowTheSkdScores() throws Exception {
+        var staff = new Browser().login("QUESTION_STAFF");
+        // Petugas mengisi bobot 1, tetapi kunci TWK selalu disimpan bernilai 5.
+        var knowledge = manual(staff, "TWK", List.of(1, 0, 0, 0, 0));
+        assertThat(knowledge.get("content").get("options").get(0).get("weight").asInt()).isEqualTo(5);
+        staff.send("POST", "/staff/questions/" + knowledge.get("id").asString() + "/publish", null, 200);
+        assertThat(inPool(knowledge)).isTrue();
+
+        var incomplete = manual(staff, "TKP", List.of(5, 0, 0, 0, 0));
+        String path = "/staff/questions/" + incomplete.get("id").asString() + "/publish";
+        assertThat(staff.send("POST", path, null, 409).get("message").asString()).contains("SCORES_INVALID");
+        // Soal lama yang terbit sebelum aturan ini tetap tidak boleh masuk ke siswa.
+        jdbc.update("UPDATE question_version SET status='PUBLISHED' WHERE id=?::uuid", incomplete.get("versionId").asString());
+        assertThat(inPool(incomplete)).isFalse();
+
+        var complete = manual(staff, "TKP", List.of(5, 4, 3, 2, 1));
+        staff.send("POST", "/staff/questions/" + complete.get("id").asString() + "/publish", null, 200);
+        assertThat(inPool(complete)).isTrue();
+    }
+
+    /** Pilihan A selalu menjadi kunci. */
+    private JsonNode manual(Browser staff, String subtest, List<Integer> weights) throws Exception {
+        UUID id = jdbc.queryForObject("SELECT id FROM subtest WHERE exam_type_id=? AND code=?", UUID.class, examType(), subtest);
+        var options = new ArrayList<Map<String, Object>>();
+        for (int index = 0; index < weights.size(); index++) {
+            String code = String.valueOf((char) ('A' + index));
+            options.add(Map.of("code", code, "text", "Pilihan " + code, "correct", index == 0, "weight", weights.get(index)));
+        }
+        var content = Map.of("stemText", "Soal manual " + UUID.randomUUID(), "options", options, "explanation", "Jawaban: A. Penjelasan soal manual.",
+                "shuffleAllowed", false, "answerType", "SINGLE_CHOICE");
+        return staff.send("POST", "/staff/questions", Map.of("subtestId", id, "sourceTitle", "Soal manual SKD", "sourceYear", 2027,
+                "usageScope", "BOTH", "content", content), 201);
+    }
+
+    private boolean inPool(JsonNode question) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM published_question_pool WHERE question_id=?::uuid)",
+                Boolean.class, question.get("id").asString()));
     }
 
     @Test

@@ -218,7 +218,8 @@
     "content": {
       "text": "4"
     },
-    "correct": null
+    "correct": null,
+    "score": null
   },
   "AttemptQuestionResponse": {
     "position": 1,
@@ -232,7 +233,8 @@
         "content": {
           "text": "4"
         },
-        "correct": null
+        "correct": null,
+        "score": null
       },
       {
         "id": "00000000-0000-4000-8000-000000000012",
@@ -240,7 +242,8 @@
         "content": {
           "text": "5"
         },
-        "correct": null
+        "correct": null,
+        "score": null
       }
     ],
     "selectedOptionId": null,
@@ -2746,7 +2749,23 @@
           "questionCount": 12
         }
       ]
-    }
+    },
+    "available": [
+      {
+        "examTypeId": "00000000-0000-4000-8000-000000000025",
+        "category": "UTBK",
+        "examType": "UTBK-SNBT (7 Subtes)",
+        "questionCount": 12,
+        "durationSeconds": 900
+      }
+    ]
+  },
+  "AvailableAssessment": {
+    "examTypeId": "00000000-0000-4000-8000-000000000025",
+    "category": "UTBK",
+    "examType": "UTBK-SNBT (7 Subtes)",
+    "questionCount": 12,
+    "durationSeconds": 900
   },
   "DailyGoal": {
     "targetQuestions": 30,

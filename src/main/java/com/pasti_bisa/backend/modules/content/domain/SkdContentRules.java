@@ -20,6 +20,9 @@ public final class SkdContentRules {
     public static final int INLINE_PASSAGE_LENGTH = 200;
     public static final String SCAN_SYMBOLS = "\u00AE\u00A9\u00BB\u00AB\uFFFD";
 
+    /** Nilai jawaban benar TWK dan TIU. Pilihan TKP bernilai 1 sampai 5. */
+    public static final BigDecimal KEY_SCORE = BigDecimal.valueOf(5);
+
     private static final List<BigDecimal> SCORES = Stream.of("1", "2", "3", "4", "5").map(BigDecimal::new).toList();
     private static final Pattern OPTION_PREFIX = Pattern.compile("^(?:[.,;:)]|.\\. |[A-Ea-e]\\) )");
     private static final Pattern EXPLANATION_START = Pattern.compile("^Jawaban: ([A-E])\\.");
@@ -100,6 +103,17 @@ public final class SkdContentRules {
                 errors.add("OPTION_PREFIX");
             }
         }
+    }
+
+    public static BigDecimal keyWeight(boolean correct) {
+        return correct ? KEY_SCORE : BigDecimal.ZERO;
+    }
+
+    /** Kode error skor TKP. Kosong kalau skor 1 sampai 5 lengkap dan kuncinya bernilai 5. */
+    public static List<String> scoreErrors(List<Option> options) {
+        var errors = new LinkedHashSet<String>();
+        topScoredOption(options, errors);
+        return List.copyOf(errors);
     }
 
     private static String topScoredOption(List<Option> options, Set<String> errors) {

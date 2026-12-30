@@ -85,7 +85,14 @@ class MidtransApiClient {
             return recoverCharge(orderId, providerError(e.getMessage()), "TRANSPORT");
         }
 
-        JsonNode body = readBody(response);
+        JsonNode body;
+        try {
+            body = readBody(response);
+        } catch (BusinessException e) {
+            log.warn("Midtrans charge rejected orderId={} httpStatus={} providerCode=UNKNOWN {}", orderId,
+                response.statusCode(), MidtransRejection.describe(response.headers(), null));
+            throw e;
+        }
         String providerCode = field(body, "status_code");
         if ((response.statusCode() == 200 || response.statusCode() == 201) && semanticSuccess(providerCode)) {
             return body;
@@ -93,8 +100,8 @@ class MidtransApiClient {
         if (response.statusCode() == 406 || "406".equals(providerCode)) {
             return recoverCharge(orderId, providerError("Midtrans rejected charge creation"), "DUPLICATE_ORDER");
         }
-        log.warn("Midtrans charge rejected orderId={} httpStatus={} providerCode={}", orderId,
-            response.statusCode(), safeCode(providerCode));
+        log.warn("Midtrans charge rejected orderId={} httpStatus={} providerCode={} {}", orderId,
+            response.statusCode(), safeCode(providerCode), MidtransRejection.describe(response.headers(), body));
         throw providerError("Midtrans rejected charge creation");
     }
 

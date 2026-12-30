@@ -7966,7 +7966,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/users/current/initial-assessment",
-            "description": "Membaca asesmen terbaru milik akun dari semua jenis ujian.\n\nstatus: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.\n\nstrengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements.\n\navailability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.\n\nSoal dan availability.sections diurutkan per subtes."
+            "description": "Membaca asesmen yang cocok dengan kategori target di profil siswa.\n\nstatus: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.\n\nstrengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements.\n\navailability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.\n\nSoal dan availability.sections diurutkan per subtes.\n\navailable berisi asesmen aktif untuk kategori target siswa, atau semua yang aktif jika target belum dipilih."
           },
           "event": [
             {
@@ -7987,7 +7987,7 @@
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/api/v1/users/current/initial-assessments/{{examTypeId}}",
-            "description": "Membaca asesmen terbaru milik akun untuk satu jenis ujian.\n\nstatus: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.\n\nJenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404.\n\navailability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.\n\nSoal dan availability.sections diurutkan per subtes."
+            "description": "Membaca asesmen terbaru milik akun untuk satu jenis ujian.\n\nstatus: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.\n\nJenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404.\n\navailability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.\n\nSoal dan availability.sections diurutkan per subtes.\n\navailable berisi asesmen aktif untuk kategori target siswa, atau semua yang aktif jika target belum dipilih."
           },
           "event": [
             {
@@ -8019,7 +8019,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/initial-assessments/attempts",
-            "description": "Memulai asesmen aktif jika hanya ada satu jenis ujian yang tersedia.\n\nJika tersedia lebih dari satu jenis ujian, pakai endpoint dengan examTypeId."
+            "description": "Memulai asesmen aktif yang cocok dengan kategori target di profil siswa.\n\nJika available berisi lebih dari satu jenis ujian, pakai endpoint dengan examTypeId.\n\nKategori target yang belum punya asesmen aktif menghasilkan 409 ASSESSMENT_NOT_READY.\n\nAsesmen yang sedang berjalan selalu dilanjutkan, walau target sudah diganti."
           },
           "event": [
             {

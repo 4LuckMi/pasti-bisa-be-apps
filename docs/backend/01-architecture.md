@@ -232,6 +232,9 @@ Sesi abandon tetap menghabiskan kuota dan boleh memiliki hasil pribadi.
 - BINARY: poin benar/salah/kosong dari policy; default 1/0/0. Maksimum per soal adalah `correctPoints`.
 - OPTION_WEIGHT: poin opsi terpilih; maksimum per soal adalah bobot opsi tertinggi. Opsi kosong memakai `emptyPoints` default 0.
 - `totalScore = jumlahPoin × scale / jumlahMaksimum`, dibulatkan 4 desimal HALF_UP.
+- SKD (CPNS dan Kedinasan): kunci TWK/TIU bernilai 5, pilihan TKP 1 sampai 5, jawaban salah TWK/TIU dan jawaban kosong 0.
+  Latihan memakai policy `SKD_PRACTICE` (skala 100). Tryout memakai `SKD_TRYOUT` (skala 550) jika admin memilihnya pada versi paket.
+  Bobot kunci TWK/TIU ditetapkan server saat soal disimpan. Soal TKP tanpa skor 1 sampai 5 lengkap tidak bisa terbit atau masuk pool.
 - Akurasi section = benar/jumlah soal × 100, terpisah dari nilai berbobot.
 - Policy awal hanya mendukung agregasi SUM, rounding HALF_UP dan rule yang dikenali; selain itu start ditolak.
 

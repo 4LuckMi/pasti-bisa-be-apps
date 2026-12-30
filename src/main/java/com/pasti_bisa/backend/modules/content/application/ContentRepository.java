@@ -22,6 +22,8 @@ public interface ContentRepository {
     void correctCandidate(UUID batchId,UUID candidateId,QuestionContent content,List<String> errors);
     QuestionResponse saveCandidate(UUID actor,UUID batchId,UUID candidateId);
     QuestionResponse createQuestion(UUID actor,CreateQuestionRequest request,UUID candidateId,Integer sourcePage);
+    /** Bobot pilihan TWK dan TIU ditentukan aturan SKD, bukan isian petugas. Subtes lain tidak berubah. */
+    QuestionContent withExamWeights(UUID subtestId,QuestionContent content);
     QuestionResponse question(UUID questionId);
     QuestionResponse questionVersion(UUID questionId,UUID versionId);
     List<QuestionResponse> questions(UUID subtestId,String search,int offset,int limit);

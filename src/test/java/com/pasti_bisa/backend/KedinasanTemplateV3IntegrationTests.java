@@ -48,6 +48,7 @@ class KedinasanTemplateV3IntegrationTests extends WorkbookV3TestSupport {
         assertThat(practice(choice, 1, question -> Map.of("selectedOptionId", optionIds(question, "A").getFirst()))).isEqualTo(0);
         String attitude = candidates.getLast().get("topicId").asString();
         assertThat(practice(attitude, 1, question -> Map.of("selectedOptionId", optionIds(question, "E").getFirst()))).isEqualTo(100);
+        assertThat(practice(attitude, 1, question -> Map.of("selectedOptionId", optionIds(question, "D").getFirst()))).isEqualTo(80);
     }
 
     @Test

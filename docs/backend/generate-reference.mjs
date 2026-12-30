@@ -50,8 +50,8 @@ e.StartTryoutRequest={tryoutId:id.tryout};
 e.StartPracticeRequest={topicId:id.topic,questionCount:3};
 e.Navigation={position:1,answered:false,flagged:false,revision:0};
 e.SessionResponse={attemptId:id.attempt,tryoutId:id.tryout,mode:'TRYOUT',status:'IN_PROGRESS',terminalReason:null,serverNow:date,startedAt:date,deadlineAt:'2026-11-19T08:30:00Z',questions:[1,2,3].map(position=>({...e.Navigation,position}))};
-e.OptionResponse={id:id.optionA,code:'A',content:{text:'4'},correct:null};
-e.AttemptQuestionResponse={position:1,stem:{text:'Berapa hasil 2 + 3?'},options:[e.OptionResponse,{id:id.optionB,code:'B',content:{text:'5'},correct:null}],selectedOptionId:null,flagged:false,revision:0,correct:null,explanation:null};
+e.OptionResponse={id:id.optionA,code:'A',content:{text:'4'},correct:null,score:null};
+e.AttemptQuestionResponse={position:1,stem:{text:'Berapa hasil 2 + 3?'},options:[e.OptionResponse,{id:id.optionB,code:'B',content:{text:'5'},correct:null,score:null}],selectedOptionId:null,flagged:false,revision:0,correct:null,explanation:null};
 e.AnswerRequest={selectedOptionId:id.optionB,flagged:false,expectedRevision:0};
 e.AnswerResponse={position:1,selectedOptionId:id.optionB,flagged:false,revision:1,receivedAt:'2026-11-19T07:01:00Z'};
 e.FinalizeRequest={abandon:false};
@@ -82,7 +82,7 @@ function add(method,url,title,group,auth,response,description,extra={}) {
 }
 add('GET','/api/v1/health','Health aplikasi','Publik dan identity','public','ServiceStatus','Memeriksa proses API dan waktu UTC. Ini bukan pemeriksaan lengkap semua dependency.');
 add('GET','/api/v1/csrf','Ambil token CSRF','Publik dan identity','public','CsrfResponse','Membuat/menggunakan session dan memberikan headerName serta token untuk mutasi.',{notes:['Simpan cookie dari respons; kirim token dengan cookie session yang sama. Token contoh dalam dokumen tidak dapat dipakai.']});
-add('POST','/api/v1/auth/register','Registrasi password','Publik dan identity','public','AuthResponse','Membuat SISWA dengan role CUSTOMER dan login otomatis.',{status:201,request:'RegisterRequest',errors:['409 EMAIL_ALREADY_REGISTERED'],notes:['Password 7–72 karakter, displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.','Respons membuat/merotasi cookie session. Tidak ada accessToken atau refreshToken.']});
+add('POST','/api/v1/auth/register','Registrasi password','Publik dan identity','public','AuthResponse','Membuat SISWA dengan role CUSTOMER dan login otomatis.',{status:201,request:'RegisterRequest',errors:['409 EMAIL_ALREADY_REGISTERED'],notes:['Password 8–72 karakter dan maksimal 72 byte. Kata sandi yang umum ditolak dengan 400 VALIDATION_FAILED pada fieldErrors.password. Login tetap menerima kata sandi lama.','Aturan lain: displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.','Respons membuat/merotasi cookie session. Tidak ada accessToken atau refreshToken.']});
 add('POST','/api/v1/auth/login','Login password','Publik dan identity','public','AuthResponse','Memverifikasi email/password lalu membentuk session.',{request:'LoginRequest',errors:['401 INVALID_CREDENTIALS'],notes:['Login password untuk akun SSO tanpa password tidak tersedia. Email dinormalisasi oleh service.']});
 add('POST','/api/v1/auth/logout','Logout','Publik dan identity','csrf',null,'Ditangani filter Spring Security; menghapus session saat ini.',{status:204,manual:true,notes:['Body respons kosong; jangan memanggil response.json(). Logout juga bisa mengembalikan 204 jika tidak ada autentikasi aktif, selama CSRF valid.']});
 add('GET','/api/v1/users/current','Ringkasan akun aktif','Profil dan read API siswa','session','UserProfileResponse','Membaca akun dari principal session, tanpa user ID dari client.');
@@ -131,7 +131,7 @@ add('GET','/api-docs','OpenAPI runtime','OAuth dan infrastruktur','public',null,
 
 const raw=read('openapi-runtime.json');
 const spec=clone(raw);
-spec.info={title:'PastiSiap Backend - documented implementation',version:'2026-12-30',description:'Kontrak berdasarkan source dan runtime V55; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan.'};
+spec.info={title:'PastiSiap Backend - documented implementation',version:'2026-12-30',description:'Kontrak berdasarkan source dan runtime V56; semua contoh sintetis. Perilaku/catatan tiap endpoint ada di 03-api-reference.md. Tidak menyatakan semua roadmap PRD telah diimplementasikan.'};
 spec.servers=[{url:'http://localhost:8080',description:'Docker development'}];
 spec.components??={};spec.components.schemas??={};
 const schemas=spec.components.schemas;
@@ -142,7 +142,7 @@ spec.components.securitySchemes={SessionCookie:{type:'apiKey',in:'cookie',name:'
 const nullable={AnswerRequest:['selectedOptionId','flagged'],AnswerResponse:['selectedOptionId'],FinalizeRequest:['abandon'],
  StudentProfileResponse:['schoolName','schoolGrade','targetScore','targetKind','targetInstitution','targetProgram'],UpdateStudentProfileRequest:['targetProgram','targetScore'],
  TryoutResponse:['latest_score','latest_completed_at'],
- SessionResponse:['terminalReason','finalizedAt'],CourseContext:['topicId','topicName'],QuestionScope:['topicId','topicName'],AttemptHistoryResponse:['finalized_at','total_score','details','topic_id','topic_name','terminal_reason'],AttemptQuestionResponse:['selectedOptionId','correct','explanation'],OptionResponse:['correct'],
+ SessionResponse:['terminalReason','finalizedAt'],CourseContext:['topicId','topicName'],QuestionScope:['topicId','topicName'],AttemptHistoryResponse:['finalized_at','total_score','details','topic_id','topic_name','terminal_reason'],AttemptQuestionResponse:['selectedOptionId','correct','explanation'],OptionResponse:['correct','score'],
  ResultResponse:['method','policyVersion','totalScore','details','finalizedAt'],QuestionContent:['explanation'],ImportMetadata:['topicId','sourceYear'],
  ImportResponse:['topicId','sourceYear','pageCount','errorCode','jobStatus','jobErrorCode'],CandidateResponse:['draftContent','questionId'],
  CreateQuestionRequest:['topicId','sourceYear'],StaffQuestionResponse:['topicId','sourceYear','sourceTitle','sourcePage'],TaxonomyResponse:['topicId','topicName']};
@@ -227,7 +227,8 @@ const specific={
  'SectionResult.correct':'Jumlah jawaban benar dalam subtes, bukan boolean.',
  'QuestionContent.options':'2–5 OptionDraft untuk request; pada hasil ekstraksi kandidat bisa belum lengkap.',
  'OptionDraft.correct':'Kunci opsi; tepat satu true saat publish. Wajib dikirim eksplisit.',
- 'OptionResponse.correct':'null sebelum hasil; true/false setelah penilaian.',
+ 'OptionResponse.correct':'null sebelum hasil; true/false setelah penilaian. Untuk TKP, true hanya berarti pilihan bernilai 5.',
+ 'OptionResponse.score':'Nilai jika pilihan ini dipilih, misalnya 1 sampai 5 pada TKP. null sebelum hasil dan pada sesi yang dinilai benar/salah.',
  'ApiError.code':'Kode error stabil untuk branching frontend, bukan status HTTP.',
  'CandidateResponse.id':'UUID kandidat, bukan questionId atau batchId.',
  'ImportResponse.id':'UUID batch impor.',
@@ -360,7 +361,7 @@ Object.assign(purposes,{
 });
 Object.assign(purposes,addedTablePurposes);
 const dictionary=['# Kamus tabel PostgreSQL','', '[Indeks](README.md) · [ERD dan model data](02-database.md) · [Metadata JSON](database-schema.json)','',
- `Snapshot schema public V55, 30 Desember 2026: **${tables.length} tabel**, **${db.columns.length} kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.`, '',
+ `Snapshot schema public V56, 30 Desember 2026: **${tables.length} tabel**, **${db.columns.length} kolom**. Metadata diambil tanpa baris pengguna/kredensial. flyway_schema_history tidak dimasukkan.`, '',
  'Constraint dan index ditulis sebagai definisi PostgreSQL aktual. PK/unique kadang juga mempunyai index; keduanya ditampilkan untuk audit. Foreign key composite jangan disederhanakan menjadi FK tunggal saat mengubah schema.', '',
  '## Inventaris','', '| Tabel | Status implementasi | Tanggung jawab |','|---|---|---|'];
 for(const table of tables){if(!purposes[table])throw Error('Missing table description '+table);dictionary.push(`| [${table}](#${table.replaceAll('_','-')}) | ${purposes[table][0]} | ${purposes[table][1]} |`);}

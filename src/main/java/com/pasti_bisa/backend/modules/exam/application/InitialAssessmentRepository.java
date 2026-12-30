@@ -1,6 +1,7 @@
 package com.pasti_bisa.backend.modules.exam.application;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import com.pasti_bisa.backend.modules.exam.application.dto.ExamDtos.*;
 import com.pasti_bisa.backend.modules.exam.application.dto.InitialAssessmentDtos.*;
@@ -12,9 +13,14 @@ public interface InitialAssessmentRepository {
     AssessmentVersion version(UUID id);
     List<AssessmentVersion> versions();
     ActiveAssessment active(UUID examTypeId);
-    default ActiveAssessment active(){return active(null);}
-    AssessmentStatus status(String email,UUID examTypeId);
-    default AssessmentStatus status(String email){return status(email,null);}
+    /** Kategori null berarti semua kategori. */
+    List<AvailableAssessment> available(String category);
+    /** Kategori ujian dari target di profil, kosong jika target belum dipilih. */
+    Optional<String> targetCategory(String email);
+    /** Jenis ujian dari asesmen yang sedang dikerjakan siswa. */
+    Optional<UUID> ongoingExamType(String email);
+    /** Asesmen terakhir siswa. Filter yang null diabaikan. */
+    AssessmentStatus status(String email, UUID examTypeId, String category);
     boolean completed(UUID userId,UUID trackId);
     List<FixedItem> items(UUID assessmentVersionId);
     List<AssessmentSection> sections(UUID assessmentVersionId);

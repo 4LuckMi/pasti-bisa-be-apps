@@ -40,7 +40,8 @@
       "409 EMAIL_ALREADY_REGISTERED"
     ],
     "notes": [
-      "Password 7–72 karakter, displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.",
+      "Password 8–72 karakter dan maksimal 72 byte. Kata sandi yang umum ditolak dengan 400 VALIDATION_FAILED pada fieldErrors.password. Login tetap menerima kata sandi lama.",
+      "Aturan lain: displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.",
       "Respons membuat/merotasi cookie session. Tidak ada accessToken atau refreshToken."
     ],
     "index": 3,
@@ -580,7 +581,8 @@
             "content": {
               "text": "4"
             },
-            "correct": false
+            "correct": false,
+            "score": null
           },
           {
             "id": "00000000-0000-4000-8000-000000000012",
@@ -588,7 +590,8 @@
             "content": {
               "text": "5"
             },
-            "correct": true
+            "correct": true,
+            "score": null
           }
         ],
         "selectedOptionId": "00000000-0000-4000-8000-000000000012",
@@ -3954,13 +3957,14 @@
     "group": "Asesmen awal siswa",
     "auth": "customer",
     "response": "AssessmentStatus",
-    "description": "Membaca asesmen terbaru milik akun dari semua jenis ujian.",
+    "description": "Membaca asesmen yang cocok dengan kategori target di profil siswa.",
     "status": 200,
     "notes": [
       "status: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.",
       "strengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements.",
       "availability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.",
-      "Soal dan availability.sections diurutkan per subtes."
+      "Soal dan availability.sections diurutkan per subtes.",
+      "available berisi asesmen aktif untuk kategori target siswa, atau semua yang aktif jika target belum dipilih."
     ],
     "index": 190,
     "runtimeController": true
@@ -3978,7 +3982,8 @@
       "status: NOT_STARTED, IN_PROGRESS, atau COMPLETED. IN_PROGRESS juga dipakai selama penilaian. result hanya terisi saat COMPLETED.",
       "Jenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404.",
       "availability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.",
-      "Soal dan availability.sections diurutkan per subtes."
+      "Soal dan availability.sections diurutkan per subtes.",
+      "available berisi asesmen aktif untuk kategori target siswa, atau semua yang aktif jika target belum dipilih."
     ],
     "index": 191,
     "runtimeController": true
@@ -3990,7 +3995,7 @@
     "group": "Asesmen awal siswa",
     "auth": "customer",
     "response": "SessionResponse",
-    "description": "Memulai asesmen aktif jika hanya ada satu jenis ujian yang tersedia.",
+    "description": "Memulai asesmen aktif yang cocok dengan kategori target di profil siswa.",
     "status": 200,
     "idempotency": true,
     "example": {
@@ -4052,7 +4057,9 @@
       "409 UNSUPPORTED_SCORING_POLICY"
     ],
     "notes": [
-      "Jika tersedia lebih dari satu jenis ujian, pakai endpoint dengan examTypeId."
+      "Jika available berisi lebih dari satu jenis ujian, pakai endpoint dengan examTypeId.",
+      "Kategori target yang belum punya asesmen aktif menghasilkan 409 ASSESSMENT_NOT_READY.",
+      "Asesmen yang sedang berjalan selalu dilanjutkan, walau target sudah diganti."
     ],
     "index": 192,
     "runtimeController": true

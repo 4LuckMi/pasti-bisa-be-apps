@@ -14,10 +14,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class StudentLearningService {
     private final StudentLearningRepository repository;
+    private final StudentExperienceRepository experience;
     private final Clock clock;
 
-    public StudentLearningService(StudentLearningRepository repository, Clock clock) {
+    public StudentLearningService(StudentLearningRepository repository, StudentExperienceRepository experience,
+            Clock clock) {
         this.repository = repository;
+        this.experience = experience;
         this.clock = clock;
     }
 
@@ -37,6 +40,7 @@ public class StudentLearningService {
     public QuotaResponse quota(String email) {
         LocalDate day = LocalDate.now(clock.withZone(ZoneId.of("Asia/Jakarta")));
         int used = repository.findUsedQuota(email, day);
-        return new QuotaResponse(day, used, 2, Math.max(0, 2 - used));
+        int limit = experience.membership(email, clock.instant()).dailyTryoutLimit();
+        return new QuotaResponse(day, used, limit, Math.max(0, limit - used));
     }
 }

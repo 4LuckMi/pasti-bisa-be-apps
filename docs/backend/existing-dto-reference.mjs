@@ -45,7 +45,7 @@ function addedFields(e) {
     SessionResponse: {integrity: e.IntegrityPolicy},
     AnswerResponse: {response: null},
     AttemptQuestionResponse: {response: null, images: [], passage: null},
-    AssessmentStatus: {availability: e.AssessmentAvailability},
+    AssessmentStatus: {availability: e.AssessmentAvailability, available: [e.AvailableAssessment]},
     Membership: {accessEndsAt: '2026-12-01T00:00:00Z', scheduledRenewals: []},
     StudentDashboard: {dailyGoal: e.DailyGoal, weeklyGoal: e.WeeklyGoal, dailyStudyGoal: e.DailyStudyGoal, points: e.PointsSummary, recommendation: e.Recommendation},
     Cohort: {cohortType: 'WEEKLY_PERFORMANCE', code: 'UTBK_2026_11', eventStatus: 'OPEN', registrationStart: null, registrationEnd: null,

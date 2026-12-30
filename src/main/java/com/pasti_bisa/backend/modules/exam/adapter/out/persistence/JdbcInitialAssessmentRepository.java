@@ -119,11 +119,10 @@ public class JdbcInitialAssessmentRepository implements InitialAssessmentReposit
             FROM initial_assessment_version a JOIN initial_assessment_track t ON t.id=a.track_id AND t.active
             JOIN blueprint b ON b.id=a.blueprint_id AND b.mode='ASSESSMENT'
             JOIN blueprint_version bv ON bv.id=a.blueprint_version_id JOIN scoring_policy p ON p.id=a.scoring_policy_id
-            WHERE a.status='ACTIVE' AND b.status='ACTIVE' AND bv.status='ACTIVE' AND (:type::uuid IS NULL OR t.exam_type_id=:type)
+            WHERE a.status='ACTIVE' AND b.status='ACTIVE' AND bv.status='ACTIVE' AND t.exam_type_id=:type
             ORDER BY a.published_at DESC,a.id
             """,params,(r,n)->new ActiveAssessment(r.getObject("id",UUID.class),r.getObject("track_id",UUID.class),new Blueprint(r.getObject("blueprint_version_id",UUID.class),r.getObject("blueprint_id",UUID.class),r.getObject("exam_type_id",UUID.class),r.getInt("duration_seconds"),r.getObject("policy_id",UUID.class),r.getString("method"),r.getBigDecimal("scale"),json.readTree(r.getString("rules")),r.getString("code"),r.getInt("version")),r.getString("title")));
         if(rows.isEmpty())throw new BusinessException(409,"ASSESSMENT_NOT_READY","No active initial assessment exists for this exam type");
-        if(examTypeId==null&&rows.size()>1)throw new BusinessException(400,"ASSESSMENT_EXAM_TYPE_REQUIRED","Choose an exam type before starting the initial assessment");
         return rows.getFirst();
     }
     @Override public boolean completed(UUID userId,UUID trackId){return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM attempt WHERE user_id=:id AND assessment_track_id=:track AND mode='ASSESSMENT' AND status='COMPLETED')",p("id",userId).addValue("track",trackId),Boolean.class));}
@@ -151,14 +150,45 @@ public class JdbcInitialAssessmentRepository implements InitialAssessmentReposit
         """,p("id",attemptId).addValue("assessment",assessmentVersionId));}
     @Override public boolean attemptUsesTrack(UUID attemptId,UUID trackId){return Boolean.TRUE.equals(jdbc.queryForObject(
         "SELECT assessment_track_id=:track FROM attempt WHERE id=:id",p("id",attemptId).addValue("track",trackId),Boolean.class));}
-    @Override public AssessmentStatus status(String email,UUID examTypeId){
+    @Override public List<AvailableAssessment> available(String category) {
+        return jdbc.query("""
+            SELECT e.id,c.code AS category,e.name,a.duration_seconds,
+              (SELECT count(*) FROM initial_assessment_item i WHERE i.assessment_version_id=a.id)::int AS question_count
+            FROM initial_assessment_version a
+            JOIN initial_assessment_track t ON t.id=a.track_id AND t.active
+            JOIN blueprint b ON b.id=a.blueprint_id AND b.mode='ASSESSMENT' AND b.status='ACTIVE'
+            JOIN blueprint_version bv ON bv.id=a.blueprint_version_id AND bv.status='ACTIVE'
+            JOIN exam_type e ON e.id=t.exam_type_id
+            JOIN exam_category c ON c.id=e.category_id
+            WHERE a.status='ACTIVE' AND (:category::varchar IS NULL OR c.code=:category)
+            ORDER BY c.code,e.name,e.id
+            """, p("category", category), (r, n) -> new AvailableAssessment(r.getObject("id", UUID.class),
+                r.getString("category"), r.getString("name"), r.getInt("question_count"), r.getInt("duration_seconds")));
+    }
+    @Override public Optional<String> targetCategory(String email) {
+        return jdbc.query("SELECT " + StudentTargetSql.CATEGORY + " AS category", p("email", email),
+                (r, n) -> Optional.ofNullable(r.getString("category"))).getFirst();
+    }
+    @Override public Optional<UUID> ongoingExamType(String email) {
+        return jdbc.query("""
+            SELECT t.exam_type_id FROM attempt a
+            JOIN app_user u ON u.id=a.user_id
+            JOIN initial_assessment_track t ON t.id=a.assessment_track_id
+            WHERE u.email_canonical=:email AND a.mode='ASSESSMENT' AND a.status='IN_PROGRESS'
+            ORDER BY a.started_at DESC LIMIT 1
+            """, p("email", email), (r, n) -> r.getObject("exam_type_id", UUID.class)).stream().findFirst();
+    }
+    @Override public AssessmentStatus status(String email,UUID examTypeId,String category){
         var rows=jdbc.query("""
             SELECT a.id,a.status,a.finalized_at,s.total_score,a.assessment_track_id,t.exam_type_id FROM attempt a JOIN app_user u ON u.id=a.user_id
             LEFT JOIN initial_assessment_track t ON t.id=a.assessment_track_id
             LEFT JOIN score_run s ON s.attempt_id=a.id WHERE u.email_canonical=:email AND a.mode='ASSESSMENT'
               AND (:type::uuid IS NULL OR t.exam_type_id=:type)
+              AND (:category::varchar IS NULL OR EXISTS(
+                SELECT 1 FROM exam_type e JOIN exam_category c ON c.id=e.category_id
+                WHERE e.id=t.exam_type_id AND c.code=:category))
             ORDER BY a.started_at DESC,s.computed_at DESC LIMIT 1
-            """,p("email",email).addValue("type",examTypeId),(r,n)->new Object[]{r.getObject("id",UUID.class),r.getString("status"),r.getTimestamp("finalized_at"),r.getBigDecimal("total_score"),r.getObject("assessment_track_id",UUID.class),r.getObject("exam_type_id",UUID.class)});
+            """,p("email",email).addValue("type",examTypeId).addValue("category",category),(r,n)->new Object[]{r.getObject("id",UUID.class),r.getString("status"),r.getTimestamp("finalized_at"),r.getBigDecimal("total_score"),r.getObject("assessment_track_id",UUID.class),r.getObject("exam_type_id",UUID.class)});
         if(rows.isEmpty())return new AssessmentStatus(null,examTypeId,"NOT_STARTED",null,null,null);
         var row=rows.getFirst();String state="COMPLETED".equals(row[1])?"COMPLETED":"IN_PROGRESS";var time=(java.sql.Timestamp)row[2];
         AssessmentResult result=null;if("COMPLETED".equals(state)){

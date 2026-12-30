@@ -57,7 +57,8 @@ public class JdbcQuestionBankRepository implements QuestionBankRepository {
             .addValue("answerKey",json.writeValueAsString(answerKey(body.content())));
         jdbc.update("UPDATE question_version SET stem=:stem::jsonb,explanation=:explanation,shuffle_allowed=:shuffle,answer_type=:answerType,answer_key=:answerKey::jsonb,editor_revision=editor_revision+1 WHERE id=:id",params.addValue("answerType",body.content().answerType()));
         jdbc.update("DELETE FROM question_option WHERE question_version_id=:id",params);
-        int position=1;for(var option:body.content().options()) {
+        var weighted=content.withExamWeights(current.question().subtestId(),body.content());
+        int position=1;for(var option:weighted.options()) {
             jdbc.update("""
                 INSERT INTO question_option(id,question_version_id,option_code,content,original_position,correct_key,score_weight)
                 VALUES(gen_random_uuid(),:version,:code,:content::jsonb,:position,:correct,:weight)

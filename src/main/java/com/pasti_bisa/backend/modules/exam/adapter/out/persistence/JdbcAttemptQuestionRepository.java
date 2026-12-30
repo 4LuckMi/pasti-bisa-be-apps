@@ -31,7 +31,9 @@ public class JdbcAttemptQuestionRepository implements AttemptQuestionRepository 
                        EXISTS (SELECT 1 FROM score_run WHERE attempt_id = attempt.id)
                          AND
                 """ + CompetitionEmbargoSql.resultReleased("attempt.id") + """
-                         AS finalized
+                         AS finalized,
+                       EXISTS (SELECT 1 FROM score_run score JOIN scoring_policy policy ON policy.id = score.scoring_policy_id
+                               WHERE score.attempt_id = attempt.id AND policy.method = 'OPTION_WEIGHT') AS scored_by_option
                 FROM attempt
                 JOIN app_user account ON account.id = attempt.user_id
                 JOIN attempt_item item ON item.attempt_id = attempt.id
@@ -44,16 +46,18 @@ public class JdbcAttemptQuestionRepository implements AttemptQuestionRepository 
                     rs.getObject("question_version_id", UUID.class), rs.getInt("position"), parseJson(rs.getString("stem")),
                     parseJson(rs.getString("option_order")), rs.getObject("selected_option_id", UUID.class),
                     rs.getBoolean("flagged"), rs.getInt("revision"), rs.getBoolean("finalized"), rs.getString("explanation"),
-                    new QuestionScope(rs.getObject("subtest_id",UUID.class),rs.getString("subtest_name"),rs.getObject("topic_id",UUID.class),rs.getString("topic_name")),rs.getString("answer_type"),java.util.Arrays.stream((Object[])rs.getArray("selected_ids").getArray()).map(UUID.class::cast).toList(),rs.getString("response_payload")==null?null:parseJson(rs.getString("response_payload"))));
+                    new QuestionScope(rs.getObject("subtest_id",UUID.class),rs.getString("subtest_name"),rs.getObject("topic_id",UUID.class),rs.getString("topic_name")),rs.getString("answer_type"),java.util.Arrays.stream((Object[])rs.getArray("selected_ids").getArray()).map(UUID.class::cast).toList(),rs.getString("response_payload")==null?null:parseJson(rs.getString("response_payload")),
+                    rs.getBoolean("scored_by_option")));
     }
 
     @Override
     public List<OptionRow> findOptions(UUID questionVersionId) {
         return jdbc.query("""
-                SELECT id, option_code, content, correct_key FROM question_option
+                SELECT id, option_code, content, correct_key, score_weight FROM question_option
                 WHERE question_version_id = :versionId ORDER BY original_position
                 """, new MapSqlParameterSource("versionId", questionVersionId), (rs, row) -> new OptionRow(
-                    rs.getObject("id", UUID.class), rs.getString("option_code"), parseJson(rs.getString("content")), rs.getBoolean("correct_key")));
+                    rs.getObject("id", UUID.class), rs.getString("option_code"), parseJson(rs.getString("content")), rs.getBoolean("correct_key"),
+                    rs.getBigDecimal("score_weight")));
     }
 
     @Override public List<ImageRow> findImages(UUID version){return jdbc.query("SELECT id,target,option_code,position FROM question_asset WHERE question_version_id=:id ORDER BY target,option_code NULLS FIRST,position,id",new MapSqlParameterSource("id",version),

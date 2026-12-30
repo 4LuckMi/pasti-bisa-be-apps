@@ -68,7 +68,10 @@ public class ExamService {
     public SessionResponse startAssessment(String email,String key,UUID examTypeId) {
         if(key==null || !key.matches("[A-Za-z0-9._:-]{8,128}"))
             throw new BusinessException(400,"IDEMPOTENCY_KEY_REQUIRED","Send an Idempotency-Key with 8 to 128 safe characters");
-        UUID userId=repository.lockUser(email);var assessment=assessments.active(examTypeId);String hash=hash("ASSESSMENT:"+assessment.trackId());
+        UUID userId=repository.lockUser(email);
+        UUID selectedType=examTypeId!=null?examTypeId:AssessmentSelection.forStudent(assessments,email).requireExamType();
+        var assessment=assessments.active(selectedType);
+        String hash=hash("ASSESSMENT:"+assessment.trackId());
         var replay=repository.findByKey(userId,key);
         if(replay.isPresent()){
             if(!hash.equals(replay.get().requestHash()))throw new BusinessException(409,"IDEMPOTENCY_CONFLICT","Key was used for another request");

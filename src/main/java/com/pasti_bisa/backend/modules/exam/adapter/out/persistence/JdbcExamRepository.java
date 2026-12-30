@@ -27,7 +27,14 @@ public class JdbcExamRepository implements ExamRepository {
     private final NamedParameterJdbcTemplate jdbc;
     private final JsonMapper json;
     private final com.pasti_bisa.backend.modules.exam.application.QuestionPoolRepository pool;
-    public JdbcExamRepository(NamedParameterJdbcTemplate jdbc, JsonMapper json,com.pasti_bisa.backend.modules.exam.application.QuestionPoolRepository pool) { this.jdbc = jdbc; this.json = json;this.pool=pool; }
+    private final PracticeScoringPolicies policies;
+    public JdbcExamRepository(NamedParameterJdbcTemplate jdbc, JsonMapper json,
+            com.pasti_bisa.backend.modules.exam.application.QuestionPoolRepository pool, PracticeScoringPolicies policies) {
+        this.jdbc = jdbc;
+        this.json = json;
+        this.pool = pool;
+        this.policies = policies;
+    }
     private MapSqlParameterSource p(String name, Object value) { return new MapSqlParameterSource(name, value); }
     private static Instant instant(ResultSet rs, String column) throws SQLException {
         var timestamp = rs.getTimestamp(column); return timestamp == null ? null : timestamp.toInstant();
@@ -87,25 +94,17 @@ public class JdbcExamRepository implements ExamRepository {
                     rs.getObject("exam_type_id", UUID.class), rs.getString("name")));
         // Serialize blueprint creation across different users requesting the same topic.
         jdbc.queryForObject("SELECT id FROM topic WHERE id = :id FOR UPDATE", p("id", topicId), UUID.class);
-        String code = "practice:" + topicId + ":" + count;
+        var policy = policies.forExam(topic.examTypeId(), "PRACTICE_BINARY");
+        // Latihan SKD memakai kode sendiri karena blueprint lama terikat pada aturan benar/salah.
+        String prefix = policy.method().equals("OPTION_WEIGHT") ? "practice-weighted:" : "practice:";
+        String code = prefix + topicId + ":" + count;
         var params = p("code", code).addValue("typeId", topic.examTypeId());
         var existing = jdbc.query("SELECT active_version_id FROM blueprint WHERE code = :code AND exam_type_id = :typeId",
                 params, (rs, row) -> rs.getObject(1, UUID.class));
-        UUID policyId;
-        var policies = jdbc.query("SELECT id FROM scoring_policy WHERE code = 'PRACTICE_BINARY' AND version = 1",
-                p("unused", 0), (rs, row) -> rs.getObject(1, UUID.class));
-        if (policies.isEmpty()) {
-            jdbc.update("""
-                    INSERT INTO scoring_policy(id, code, version, method, rules, aggregation, scale, rounding, code_hash, status)
-                    VALUES (gen_random_uuid(),'PRACTICE_BINARY',1,'BINARY','{"correctPoints":1,"wrongPoints":0,"emptyPoints":0}',
-                            'SUM',100,'HALF_UP','practice-binary-v1','ACTIVE') ON CONFLICT (code,version) DO NOTHING
-                    """, p("unused", 0));
-        }
-        policyId = jdbc.queryForObject("SELECT id FROM scoring_policy WHERE code = 'PRACTICE_BINARY' AND version = 1", p("unused", 0), UUID.class);
         UUID blueprintId, versionId;
         if (existing.isEmpty()) {
             blueprintId = UUID.randomUUID(); versionId = UUID.randomUUID();
-            params.addValue("id", blueprintId).addValue("versionId", versionId).addValue("policyId", policyId)
+            params.addValue("id", blueprintId).addValue("versionId", versionId).addValue("policyId", policy.id())
                     .addValue("title", "Latihan " + topic.name()).addValue("duration", count * 120)
                     .addValue("subtestId", topic.subtestId()).addValue("count", count).addValue("topicId", topicId.toString());
             jdbc.update("INSERT INTO blueprint(id,exam_type_id,code,title,mode) VALUES (:id,:typeId,:code,:title,'PRACTICE')", params);
@@ -123,8 +122,8 @@ public class JdbcExamRepository implements ExamRepository {
             versionId = existing.getFirst();
             blueprintId = jdbc.queryForObject("SELECT blueprint_id FROM blueprint_version WHERE id=:id", p("id", versionId), UUID.class);
         }
-        return new Blueprint(versionId, blueprintId, topic.examTypeId(), count * 120, policyId, "BINARY", BigDecimal.valueOf(100),
-                json.readTree("{\"correctPoints\":1,\"wrongPoints\":0,\"emptyPoints\":0}"), "PRACTICE_BINARY", 1);
+        return new Blueprint(versionId, blueprintId, topic.examTypeId(), count * 120, policy.id(), policy.method(), policy.scale(),
+                policy.rules(), policy.code(), policy.version());
     }
     private record PracticeTopic(UUID subtestId, UUID examTypeId, String name) {}
 

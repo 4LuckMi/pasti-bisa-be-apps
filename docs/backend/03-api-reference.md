@@ -393,7 +393,8 @@ Schema: [AuthResponse](data-contracts.md#authresponse).
 }
 ```
 
-- Password 7–72 karakter, displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.
+- Password 8–72 karakter dan maksimal 72 byte. Kata sandi yang umum ditolak dengan 400 VALIDATION_FAILED pada fieldErrors.password. Login tetap menerima kata sandi lama.
+- Aturan lain: displayName 2–120, email valid maksimal 320. Tidak menerima pilihan role/userType/premium.
 - Respons membuat/merotasi cookie session. Tidak ada accessToken atau refreshToken.
 
 #### Error/kondisi yang perlu ditangani
@@ -1519,7 +1520,8 @@ Schema: [AttemptQuestionResponse](data-contracts.md#attemptquestionresponse).
       "content": {
         "text": "4"
       },
-      "correct": null
+      "correct": null,
+      "score": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000012",
@@ -1527,7 +1529,8 @@ Schema: [AttemptQuestionResponse](data-contracts.md#attemptquestionresponse).
       "content": {
         "text": "5"
       },
-      "correct": null
+      "correct": null,
+      "score": null
     }
   ],
   "selectedOptionId": null,
@@ -1897,7 +1900,8 @@ Schema: array dari [AttemptQuestionResponse](data-contracts.md#attemptquestionre
         "content": {
           "text": "4"
         },
-        "correct": false
+        "correct": false,
+        "score": null
       },
       {
         "id": "00000000-0000-4000-8000-000000000012",
@@ -1905,7 +1909,8 @@ Schema: array dari [AttemptQuestionResponse](data-contracts.md#attemptquestionre
         "content": {
           "text": "5"
         },
-        "correct": true
+        "correct": true,
+        "score": null
       }
     ],
     "selectedOptionId": "00000000-0000-4000-8000-000000000012",
@@ -13241,7 +13246,7 @@ HTTP 204, **body kosong**.
 
 **GET `/api/v1/users/current/initial-assessment`**
 
-Membaca asesmen terbaru milik akun dari semua jenis ujian.
+Membaca asesmen yang cocok dengan kategori target di profil siswa.
 
 Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
 
@@ -13288,7 +13293,16 @@ Schema: [AssessmentStatus](data-contracts.md#assessmentstatus).
         "questionCount": 12
       }
     ]
-  }
+  },
+  "available": [
+    {
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "category": "UTBK",
+      "examType": "UTBK-SNBT (7 Subtes)",
+      "questionCount": 12,
+      "durationSeconds": 900
+    }
+  ]
 }
 ```
 
@@ -13296,6 +13310,7 @@ Schema: [AssessmentStatus](data-contracts.md#assessmentstatus).
 - strengths berisi subtes dengan akurasi minimal 70 persen. Sisanya masuk improvements.
 - availability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.
 - Soal dan availability.sections diurutkan per subtes.
+- available berisi asesmen aktif untuk kategori target siswa, atau semua yang aktif jika target belum dipilih.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -13360,7 +13375,16 @@ Schema: [AssessmentStatus](data-contracts.md#assessmentstatus).
         "questionCount": 12
       }
     ]
-  }
+  },
+  "available": [
+    {
+      "examTypeId": "00000000-0000-4000-8000-000000000025",
+      "category": "UTBK",
+      "examType": "UTBK-SNBT (7 Subtes)",
+      "questionCount": 12,
+      "durationSeconds": 900
+    }
+  ]
 }
 ```
 
@@ -13368,6 +13392,7 @@ Schema: [AssessmentStatus](data-contracts.md#assessmentstatus).
 - Jenis ujian yang belum dikerjakan menghasilkan NOT_STARTED, bukan 404.
 - availability menunjukkan apakah asesmen bisa dimulai. reasonCode: NO_ACTIVE_VERSION, EXAM_TYPE_REQUIRED, INVALID_QUESTION_COUNT, atau INVALID_SCORING_POLICY.
 - Soal dan availability.sections diurutkan per subtes.
+- available berisi asesmen aktif untuk kategori target siswa, atau semua yang aktif jika target belum dipilih.
 
 #### Error/kondisi yang perlu ditangani
 
@@ -13380,7 +13405,7 @@ Schema: [AssessmentStatus](data-contracts.md#assessmentstatus).
 
 **POST `/api/v1/initial-assessments/attempts`**
 
-Memulai asesmen aktif jika hanya ada satu jenis ujian yang tersedia.
+Memulai asesmen aktif yang cocok dengan kategori target di profil siswa.
 
 Akses: **Session + role CUSTOMER**. Sukses utama: **HTTP 200**.
 
@@ -13457,7 +13482,9 @@ Schema: [SessionResponse](data-contracts.md#sessionresponse).
 }
 ```
 
-- Jika tersedia lebih dari satu jenis ujian, pakai endpoint dengan examTypeId.
+- Jika available berisi lebih dari satu jenis ujian, pakai endpoint dengan examTypeId.
+- Kategori target yang belum punya asesmen aktif menghasilkan 409 ASSESSMENT_NOT_READY.
+- Asesmen yang sedang berjalan selalu dilanjutkan, walau target sudah diganti.
 
 #### Error/kondisi yang perlu ditangani
 

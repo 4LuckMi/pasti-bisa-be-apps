@@ -448,6 +448,104 @@ class AdministrationIntegrationTests {
             jdbc.update("UPDATE exam_type SET active=false WHERE id=?",type);
         }
     }
+    @Test void assessmentFollowsTheTargetExamOfTheStudent() throws Exception {
+        Browser staff=new Browser().register();jdbc.update("INSERT INTO user_role(user_id,role_code) VALUES(?,'QUESTION_STAFF')",staff.id);staff.login();
+        String path="/api/v1/users/current/initial-assessment",start="/api/v1/initial-assessments/attempts";
+        // Asesmen dari test lain dimatikan sementara, supaya hanya yang dibuat di sini yang aktif.
+        var others=jdbc.queryForList("SELECT id FROM initial_assessment_track WHERE active",UUID.class);
+        jdbc.update("UPDATE initial_assessment_track SET active=false");
+        var types=new ArrayList<UUID>();
+        try{
+            UUID utbk=publishAssessment(staff,"UTBK",types),cpns=publishAssessment(staff,"CPNS",types);
+
+            Browser student=new Browser().register();
+            var undecided=student.send("GET",path,null,200);
+            assertThat(undecided.get("availability").get("reasonCode").asString()).isEqualTo("EXAM_TYPE_REQUIRED");
+            assertThat(undecided.get("available")).hasSize(2);
+            assertThat(student.send("POST",start,null,400,UUID.randomUUID().toString()).get("code").asString()).isEqualTo("ASSESSMENT_EXAM_TYPE_REQUIRED");
+
+            target(student,"CPNS");
+            var ready=student.send("GET",path,null,200);
+            assertThat(ready.get("status").asString()).isEqualTo("NOT_STARTED");
+            assertThat(ready.get("examTypeId").asString()).isEqualTo(cpns.toString());
+            assertThat(ready.get("availability").get("ready").asBoolean()).isTrue();
+            assertThat(ready.get("available")).hasSize(1);
+            var choice=ready.get("available").get(0);
+            assertThat(choice.get("examTypeId").asString()).isEqualTo(cpns.toString());
+            assertThat(choice.get("category").asString()).isEqualTo("CPNS");
+            assertThat(choice.get("questionCount").asInt()).isEqualTo(12);
+            assertThat(choice.get("durationSeconds").asInt()).isEqualTo(900);
+            UUID attempt=UUID.fromString(student.send("POST",start,null,200,UUID.randomUUID().toString()).get("attemptId").asString());
+            assertThat(jdbc.queryForList("""
+                SELECT DISTINCT s.exam_type_id FROM attempt_item i JOIN question q ON q.id=i.question_id
+                JOIN subtest s ON s.id=q.subtest_id WHERE i.attempt_id=?
+                """,UUID.class,attempt)).containsExactly(cpns);
+
+            // Sesi yang sudah berjalan tetap dilanjutkan walau target diganti.
+            target(student,"UTBK");
+            assertThat(student.send("GET",path,null,200).get("attemptId").asString()).isEqualTo(attempt.toString());
+            assertThat(student.send("POST",start,null,200,UUID.randomUUID().toString()).get("attemptId").asString()).isEqualTo(attempt.toString());
+            student.send("POST",start+"/"+attempt+"/finalize",null,200);exams.score(attempt);
+            var next=student.send("GET",path,null,200);
+            assertThat(next.get("status").asString()).isEqualTo("NOT_STARTED");
+            assertThat(next.get("examTypeId").asString()).isEqualTo(utbk.toString());
+            target(student,"CPNS");
+            assertThat(student.send("GET",path,null,200).get("status").asString()).isEqualTo("COMPLETED");
+
+            Browser cadet=new Browser().register();target(cadet,"KEDINASAN");
+            var missing=cadet.send("GET",path,null,200);
+            assertThat(missing.get("availability").get("ready").asBoolean()).isFalse();
+            assertThat(missing.get("availability").get("reasonCode").asString()).isEqualTo("NO_ACTIVE_VERSION");
+            assertThat(missing.get("available")).isEmpty();
+            assertThat(cadet.send("POST",start,null,409,UUID.randomUUID().toString()).get("code").asString()).isEqualTo("ASSESSMENT_NOT_READY");
+
+            // Dua jenis ujian di satu kategori: siswa memilih dari daftar.
+            UUID second=publishAssessment(staff,"CPNS",types);
+            Browser chooser=new Browser().register();target(chooser,"CPNS");
+            var choices=chooser.send("GET",path,null,200);
+            assertThat(choices.get("availability").get("reasonCode").asString()).isEqualTo("EXAM_TYPE_REQUIRED");
+            assertThat(choices.get("available")).hasSize(2);
+            chooser.send("POST",start,null,400,UUID.randomUUID().toString());
+            chooser.send("POST","/api/v1/initial-assessments/"+second+"/attempts",null,200,UUID.randomUUID().toString());
+        }finally{
+            for(UUID type:types){
+                jdbc.update("UPDATE initial_assessment_track SET active=false WHERE exam_type_id=?",type);
+                jdbc.update("UPDATE subtest SET active=false WHERE exam_type_id=?",type);
+                jdbc.update("UPDATE exam_type SET active=false WHERE id=?",type);
+            }
+            for(UUID track:others)jdbc.update("UPDATE initial_assessment_track SET active=true WHERE id=?",track);
+        }
+    }
+    private void target(Browser student,String category) throws Exception {
+        student.send("PATCH","/api/v1/users/current/profile",body(Map.of("targetCategory",category)),200);
+    }
+    /** Membuat jenis ujian baru di satu kategori beserta asesmen 12 soal yang sudah terbit. */
+    private UUID publishAssessment(Browser staff,String category,List<UUID> types) throws Exception {
+        UUID type=UUID.randomUUID(),subtest=UUID.randomUUID();
+        jdbc.update("INSERT INTO exam_type(id,category_id,code,name) SELECT ?,id,?,? FROM exam_category WHERE code=?",
+            type,"TARGET_"+type.toString().substring(0,8),"Target "+type,category);
+        types.add(type);
+        jdbc.update("INSERT INTO subtest(id,exam_type_id,code,name) VALUES(?,?,'S0','Subtes target')",subtest,type);
+        String reason="Assessment target fixture";
+        String source="/api/v1/staff/question-sets/"+staff.send("POST","/api/v1/staff/question-sets",body(Map.of("examTypeId",type,
+            "code","TARGET_"+type.toString().replace("-","").toUpperCase(Locale.ROOT),"usageScope","BOTH","sourceYear",2026,"title","Target "+type,"reason",reason)),201).get("id").asString();
+        var versions=new ArrayList<String>();var questions=new ArrayList<String>();
+        for(int n=0;n<12;n++){
+            var question=staff.send("POST","/api/v1/staff/questions",body(Map.of("subtestId",subtest,"sourceTitle","Target fixture",
+                "sourceYear",2026,"content",content("Target "+type+" "+n))),201);
+            String id=question.get("id").asString();questions.add(id);versions.add(question.get("versionId").asString());
+            staff.send("POST",source+"/items",body(Map.of("questionId",id,"sourceItemCode","TARGET-Q"+n,"reason",reason)),200);
+            staff.send("POST","/api/v1/staff/questions/"+id+"/publish",null,200);
+        }
+        String release=staff.send("POST",source+"/releases",body(Map.of("questionIds",questions,"reason",reason)),201).get("id").asString();
+        staff.send("POST",source+"/releases/"+release+"/submit",body(Map.of("expectedRevision",0,"reason",reason)),200);
+        admin.send("POST","/api/v1/admin/question-set-releases/"+release+"/approve",body(Map.of("expectedRevision",1,"reason",reason)),200);
+        var assessment=staff.send("POST","/api/v1/staff/initial-assessments",body(Map.of("title","Target assessment","durationSeconds",900,
+            "scoringPolicyId",demo("policy"),"questionVersionIds",versions,"reason",reason)),201);
+        staff.send("POST","/api/v1/staff/initial-assessments/"+assessment.get("id").asString()+"/publish",body(Map.of(
+            "expectedRevision",assessment.get("revision").asLong(),"reason",reason)),200);
+        return type;
+    }
     private static void assertGrouped(List<String> subtests){
         assertThat(subtests).hasSize(12);
         assertThat(new HashSet<>(subtests.subList(0,6))).hasSize(1);
